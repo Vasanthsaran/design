@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,7 +8,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;600;700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap"
+    rel="stylesheet">
   <link rel="stylesheet" href="services.css">
   <style>
     :root {
@@ -27,7 +30,9 @@
       --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    *, *::before, *::after {
+    *,
+    *::before,
+    *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -121,12 +126,10 @@
       content: "";
       position: absolute;
       inset: 0;
-      background: linear-gradient(
-        180deg,
-        rgba(5, 5, 5, 0.28) 0%,
-        rgba(5, 5, 5, 0.14) 40%,
-        rgba(5, 5, 5, 0.34) 100%
-      );
+      background: linear-gradient(180deg,
+          rgba(5, 5, 5, 0.28) 0%,
+          rgba(5, 5, 5, 0.14) 40%,
+          rgba(5, 5, 5, 0.34) 100%);
       pointer-events: none;
     }
 
@@ -291,14 +294,17 @@
         transform-origin: right center;
         transform: scaleX(1);
       }
+
       45% {
         transform-origin: right center;
         transform: scaleX(0);
       }
+
       55% {
         transform-origin: left center;
         transform: scaleX(0);
       }
+
       100% {
         transform-origin: left center;
         transform: scaleX(1);
@@ -516,6 +522,7 @@
     .js-motion .hero-media img {
       transform: scale(1.04);
     }
+
     .js-motion .hero.is-loaded .hero-media img {
       transform: scale(1);
       transition: transform 1200ms var(--ease-out-soft);
@@ -524,6 +531,7 @@
     .js-motion .site-nav-rule {
       transform: scaleX(0);
     }
+
     .js-motion .hero.is-loaded .site-nav-rule {
       transform: scaleX(1);
       transition: transform 600ms var(--ease-out-firm) 200ms;
@@ -533,10 +541,12 @@
     .js-motion .nav-links {
       opacity: 0;
     }
+
     .js-motion .hero.is-loaded .brand {
       opacity: 1;
       transition: opacity 400ms ease-out 260ms;
     }
+
     .js-motion .hero.is-loaded .nav-links {
       opacity: 1;
       transition: opacity 400ms ease-out 420ms;
@@ -545,6 +555,7 @@
     .js-motion .hero-headline {
       transform: translateY(105%);
     }
+
     .js-motion .hero.is-loaded .hero-headline {
       transform: translateY(0);
       transition: transform 700ms var(--ease-out-firm) 400ms;
@@ -553,6 +564,7 @@
     .js-motion .hero-caption {
       opacity: 0;
     }
+
     .js-motion .hero.is-loaded .hero-caption {
       opacity: 1;
       transition: opacity 500ms ease-out 1100ms;
@@ -562,14 +574,17 @@
     .js-motion .studio-band .ruler-tick {
       transform: scaleY(0);
     }
+
     .js-motion .studio-band.is-inview .ruler-tick {
       transform: scaleY(1);
       transition: transform 280ms var(--ease-out-firm);
       transition-delay: var(--tick-delay, 0ms);
     }
+
     .js-motion .studio-statement {
       opacity: 0;
     }
+
     .js-motion .studio-band.is-inview .studio-statement {
       opacity: 1;
       transition: opacity 500ms ease-out 360ms;
@@ -579,30 +594,37 @@
     .js-motion .work-band .ruler-tick {
       transform: scaleY(0);
     }
+
     .js-motion .work-band.is-inview .ruler-tick {
       transform: scaleY(1);
       transition: transform 240ms var(--ease-out-firm);
       transition-delay: var(--tick-delay, 0ms);
     }
+
     .js-motion .work-row-rule {
       transform: scaleX(0);
     }
+
     .js-motion .work-band.is-inview .work-row-rule {
       transform: scaleX(1);
       transition: transform 500ms var(--ease-out-firm);
       transition-delay: var(--row-delay, 0ms);
     }
+
     .js-motion .work-title {
       transform: translateY(105%);
     }
+
     .js-motion .work-band.is-inview .work-title {
       transform: translateY(0);
       transition: transform 450ms var(--ease-out-firm);
       transition-delay: calc(var(--row-delay, 0ms) + 120ms);
     }
+
     .js-motion .pill-tag {
       opacity: 0;
     }
+
     .js-motion .work-band.is-inview .pill-tag {
       opacity: 1;
       transition: opacity 260ms ease-out;
@@ -613,14 +635,17 @@
     .js-motion .footer-rule {
       transform: scaleX(0);
     }
+
     .js-motion .site-footer.is-inview .footer-rule {
       transform: scaleX(1);
       transition: transform 600ms var(--ease-out-firm);
     }
+
     .js-motion .footer-lines,
     .js-motion .footer-social {
       opacity: 0;
     }
+
     .js-motion .site-footer.is-inview .footer-lines,
     .js-motion .site-footer.is-inview .footer-social {
       opacity: 1;
@@ -763,6 +788,7 @@
       html {
         scroll-behavior: auto;
       }
+
       .js-motion .hero-media img,
       .js-motion .site-nav-rule,
       .js-motion .brand,
@@ -787,6 +813,7 @@
     }
   </style>
 </head>
+
 <body>
   <script>
     (function () {
@@ -794,7 +821,7 @@
         if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           document.documentElement.classList.add('js-motion');
         }
-      } catch (e) {}
+      } catch (e) { }
     })();
   </script>
 
@@ -805,13 +832,9 @@
     <div class="band-ruler" aria-hidden="true" data-ruler></div>
 
     <div class="hero-media">
-      <img
-        src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/0.jpg"
+      <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/0.jpg"
         alt="Modern single-storey house at dusk with warm amber light spilling from tall glazing, dark vertical timber screening, flat roofline and pale paved forecourt"
-        width="1440"
-        height="763"
-        data-img="0"
-      >
+        width="1440" height="763" data-img="0">
     </div>
 
     <nav class="site-nav" aria-label="Primary">
@@ -843,7 +866,8 @@
     <section class="band studio-band" id="about" data-reveal>
       <div class="band-ruler" aria-hidden="true" data-ruler></div>
       <p class="studio-statement">
-        GharDone is an architectural studio driven by innovation, precision, and timeless design. We create spaces that inspire, endure, and elevate everyday living.
+        GharDone is an architectural studio driven by innovation, precision, and timeless design. We create spaces that
+        inspire, endure, and elevate everyday living.
       </p>
     </section>
 
@@ -863,14 +887,9 @@
         <li class="work-row work-row--first" style="--row-delay: 480ms;">
           <a href="#contact" class="work-row-link">
             <div class="work-thumb">
-              <img
-                src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/4.jpg"
+              <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/4.jpg"
                 alt="Lulu Residency — low dark-roofed house set among lush tropical trees under an overcast sky"
-                width="100"
-                height="68"
-                loading="lazy"
-                data-img="1"
-              >
+                width="100" height="68" loading="lazy" data-img="1">
             </div>
             <div class="work-title-mask">
               <h2 class="work-title">Lulu Residency</h2>
@@ -883,14 +902,9 @@
         <li class="work-row" style="--row-delay: 560ms;">
           <a href="#contact" class="work-row-link">
             <div class="work-thumb">
-              <img
-                src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/5.jpg"
-                alt="Devanshi Residency — pale contemporary house with flat roof and warm-lit openings"
-                width="100"
-                height="68"
-                loading="lazy"
-                data-img="2"
-              >
+              <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/5.jpg"
+                alt="Devanshi Residency — pale contemporary house with flat roof and warm-lit openings" width="100"
+                height="68" loading="lazy" data-img="2">
             </div>
             <div class="work-title-mask">
               <h2 class="work-title">Devanshi Residency</h2>
@@ -903,14 +917,9 @@
         <li class="work-row" style="--row-delay: 640ms;">
           <a href="#contact" class="work-row-link">
             <div class="work-thumb">
-              <img
-                src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/6.jpg"
-                alt="Suraj Residency — white gabled house with pitched roof and dark window frames"
-                width="100"
-                height="68"
-                loading="lazy"
-                data-img="3"
-              >
+              <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/6.jpg"
+                alt="Suraj Residency — white gabled house with pitched roof and dark window frames" width="100"
+                height="68" loading="lazy" data-img="3">
             </div>
             <div class="work-title-mask">
               <h2 class="work-title">Suraj Residency</h2>
@@ -923,14 +932,9 @@
         <li class="work-row" style="--row-delay: 720ms;">
           <a href="#contact" class="work-row-link">
             <div class="work-thumb">
-              <img
-                src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/7.jpg"
+              <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/7.jpg"
                 alt="Mohan Saji Residency — white multi-storey building with dark balcony railings against a deep blue sky"
-                width="100"
-                height="68"
-                loading="lazy"
-                data-img="4"
-              >
+                width="100" height="68" loading="lazy" data-img="4">
             </div>
             <div class="work-title-mask">
               <h2 class="work-title">Mohan Saji Residency</h2>
@@ -943,14 +947,9 @@
         <li class="work-row" style="--row-delay: 800ms;">
           <a href="#contact" class="work-row-link">
             <div class="work-thumb">
-              <img
-                src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/8.jpg"
-                alt="Om Residency — pale house with dark pitched roof and tree in the foreground"
-                width="100"
-                height="68"
-                loading="lazy"
-                data-img="5"
-              >
+              <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/8.jpg"
+                alt="Om Residency — pale house with dark pitched roof and tree in the foreground" width="100"
+                height="68" loading="lazy" data-img="5">
             </div>
             <div class="work-title-mask">
               <h2 class="work-title">Om Residency</h2>
@@ -963,14 +962,9 @@
         <li class="work-row" style="--row-delay: 880ms;">
           <a href="#contact" class="work-row-link">
             <div class="work-thumb">
-              <img
-                src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/9.jpg"
+              <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/9.jpg"
                 alt="Narayan Residency — pale contemporary house seen through green foliage with warm-lit upper window"
-                width="100"
-                height="68"
-                loading="lazy"
-                data-img="6"
-              >
+                width="100" height="68" loading="lazy" data-img="6">
             </div>
             <div class="work-title-mask">
               <h2 class="work-title">Narayan Residency</h2>
@@ -991,25 +985,31 @@
         <div class="section-rule reveal-rule" aria-hidden="true" data-reveal></div>
 
         <div class="recent-grid">
-          <a href="services.html#construction-works" class="project-card reveal-card" data-reveal style="--card-delay: 0ms;">
+          <a href="services.html#construction-works" class="project-card reveal-card" data-reveal
+            style="--card-delay: 0ms;">
             <div class="photo-box">
-              <img src="service-photos/construction-works.webp" alt="Reference image of a brick and concrete house under construction" loading="lazy">
+              <img src="service-photos/construction-works.webp"
+                alt="Reference image of a brick and concrete house under construction" loading="lazy">
             </div>
             <div class="project-title">Construction Works</div>
             <div class="project-loc">New builds, extensions and structural work.</div>
           </a>
 
-          <a href="services.html#interior-designs" class="project-card reveal-card" data-reveal style="--card-delay: 80ms;">
+          <a href="services.html#interior-designs" class="project-card reveal-card" data-reveal
+            style="--card-delay: 80ms;">
             <div class="photo-box">
-              <img src="service-photos/interior-designs.webp" alt="Reference image of a sunlit living room with oak joinery" loading="lazy">
+              <img src="service-photos/interior-designs.webp"
+                alt="Reference image of a sunlit living room with oak joinery" loading="lazy">
             </div>
             <div class="project-title">Interior Designs</div>
             <div class="project-loc">Complete interiors for every room of your home.</div>
           </a>
 
-          <a href="services.html#doors-and-windows" class="project-card reveal-card" data-reveal style="--card-delay: 160ms;">
+          <a href="services.html#doors-and-windows" class="project-card reveal-card" data-reveal
+            style="--card-delay: 160ms;">
             <div class="photo-box">
-              <img src="service-photos/doors-and-windows.webp" alt="Reference image of a timber entry door beside a tall window" loading="lazy">
+              <img src="service-photos/doors-and-windows.webp"
+                alt="Reference image of a timber entry door beside a tall window" loading="lazy">
             </div>
             <div class="project-title">Doors and Windows</div>
             <div class="project-loc">Main doors, internal doors and window systems.</div>
@@ -1017,15 +1017,18 @@
 
           <a href="services.html#paint-works" class="project-card reveal-card" data-reveal style="--card-delay: 240ms;">
             <div class="photo-box">
-              <img src="service-photos/paint-works.webp" alt="Reference image of a painter rolling ivory paint onto a wall" loading="lazy">
+              <img src="service-photos/paint-works.webp"
+                alt="Reference image of a painter rolling ivory paint onto a wall" loading="lazy">
             </div>
             <div class="project-title">Paint Works</div>
             <div class="project-loc">Interior and exterior painting and finishes.</div>
           </a>
 
-          <a href="services.html#fabrication-works" class="project-card reveal-card" data-reveal style="--card-delay: 0ms;">
+          <a href="services.html#fabrication-works" class="project-card reveal-card" data-reveal
+            style="--card-delay: 0ms;">
             <div class="photo-box">
-              <img src="service-photos/fabrication-works.webp" alt="Reference image of a metal staircase railing and handrail" loading="lazy">
+              <img src="service-photos/fabrication-works.webp"
+                alt="Reference image of a metal staircase railing and handrail" loading="lazy">
             </div>
             <div class="project-title">Fabrication Works (Iron &amp; Stainless Steel)</div>
             <div class="project-loc">Gates, railings and custom metalwork.</div>
@@ -1033,7 +1036,8 @@
 
           <a href="services.html#electrical" class="project-card reveal-card" data-reveal style="--card-delay: 80ms;">
             <div class="photo-box">
-              <img src="service-photos/electrical.webp" alt="Reference image of ceiling lights and wall switches in a hallway" loading="lazy">
+              <img src="service-photos/electrical.webp"
+                alt="Reference image of ceiling lights and wall switches in a hallway" loading="lazy">
             </div>
             <div class="project-title">Electrical</div>
             <div class="project-loc">Wiring, fittings and lighting layouts.</div>
@@ -1041,15 +1045,18 @@
 
           <a href="services.html#plumbing" class="project-card reveal-card" data-reveal style="--card-delay: 160ms;">
             <div class="photo-box">
-              <img src="service-photos/plumbing.webp" alt="Reference image of supply lines and a drain trap below a sink" loading="lazy">
+              <img src="service-photos/plumbing.webp"
+                alt="Reference image of supply lines and a drain trap below a sink" loading="lazy">
             </div>
             <div class="project-title">Plumbing</div>
             <div class="project-loc">Water supply, drainage and fixtures.</div>
           </a>
 
-          <a href="services.html#tiles-and-granites" class="project-card reveal-card" data-reveal style="--card-delay: 240ms;">
+          <a href="services.html#tiles-and-granites" class="project-card reveal-card" data-reveal
+            style="--card-delay: 240ms;">
             <div class="photo-box">
-              <img class="photo-uncropped" src="service-photos/tiles-and-granites.webp" alt="Showroom display with tile samples on the left and granite slabs on the right" loading="lazy">
+              <img class="photo-uncropped" src="service-photos/tiles-and-granites.webp"
+                alt="Showroom display with tile samples on the left and granite slabs on the right" loading="lazy">
             </div>
             <div class="project-title">Tiles &amp; Granites</div>
             <div class="project-loc">Tiles for floors and walls, and granite for countertops.</div>
@@ -1070,8 +1077,7 @@
         <h3 class="footer-heading">Contact Us</h3>
         <div class="footer-rule" aria-hidden="true"></div>
         <div class="footer-lines">
-          <a href="tel:+919426163144" class="footer-link">+91 94261 63144</a>
-          <a href="tel:+919879414244" class="footer-link">+91 98794 14244</a>
+          <a href="tel:+919603406225" class="footer-link">+91 96034 06225</a>
           <a href="mailto:blubuildersanddesigners@gmail.com" class="footer-link">Email GharDone</a>
         </div>
       </div>
@@ -1225,4 +1231,5 @@
     })();
   </script>
 </body>
+
 </html>
