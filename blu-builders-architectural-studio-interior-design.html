@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,13 +8,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;600;700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="services.css">
   <style>
-    :root {
+    Modify the existing Services section to follow the exact same layout and visual pattern as the existing Recent Work section shown in the reference image. The required design already exists in the HTML code under Recent Work or Projects. Reuse that design for Services instead of creating a new layout. Preserve the exact: - Two-column image grid on mobile. - Portrait image proportions. - Image placement and alignment. - Typography and spacing. - Service title below each image. - Scroll-triggered image reveal animations. - Scrolling experience and transitions. - Responsive behaviour. Replace the project content with the following services: 1. Construction Works 2. Interior Designs 3. Doors and Windows 4. Paint Works 5. Fabrication Works (Iron & Stainless Steel) 6. Electrical 7. Plumbing 8. Services & Material Supply Each service should display a relevant photograph,
+    service title and a short description below the title,
+    following the same pattern as the existing project title and location. Replace the section heading with "Our Services" and retain the existing "Explore all" button,
+    linking it to the dedicated Services page. Make each service card clickable and link it to the corresponding service details. Do not add unnecessary icons,
+    borders,
+    shadows,
+    overlays or decorative elements. Keep the actual Recent Work section and Projects functionality separate and hidden until the admin publishes real completed projects. Do not modify the hero section,
+    navigation,
+    footer or other approved sections. The final Services section should look and behave exactly like the existing Recent Work layout,
+    with only the content changed from projects to services. :root {
       --paper: #ffffff;
       --hero-ground: #888888;
       --photo-ground-proj: #d1d1d1;
+      --photo-ground-serv: #cecece;
       --ink: #050505;
       --muted: #888888;
       --ruler-num: #777777;
@@ -27,7 +36,9 @@
       --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    *, *::before, *::after {
+    *,
+    *::before,
+    *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
@@ -121,12 +132,10 @@
       content: "";
       position: absolute;
       inset: 0;
-      background: linear-gradient(
-        180deg,
-        rgba(5, 5, 5, 0.28) 0%,
-        rgba(5, 5, 5, 0.14) 40%,
-        rgba(5, 5, 5, 0.34) 100%
-      );
+      background: linear-gradient(180deg,
+          rgba(5, 5, 5, 0.28) 0%,
+          rgba(5, 5, 5, 0.14) 40%,
+          rgba(5, 5, 5, 0.34) 100%);
       pointer-events: none;
     }
 
@@ -291,14 +300,17 @@
         transform-origin: right center;
         transform: scaleX(1);
       }
+
       45% {
         transform-origin: right center;
         transform: scaleX(0);
       }
+
       55% {
         transform-origin: left center;
         transform: scaleX(0);
       }
+
       100% {
         transform-origin: left center;
         transform: scaleX(1);
@@ -413,6 +425,144 @@
     }
 
     /* =========================================
+       SERVICES PHOTO BAND (FULL BLEED)
+       ========================================= */
+    .services-photo-band {
+      min-height: 510px;
+      padding: 60px 0 40px;
+      display: flex;
+      align-items: center;
+    }
+
+    .services-photo-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 25px;
+    }
+
+    .service-card {
+      display: block;
+    }
+
+    .service-card-media {
+      width: 100%;
+      aspect-ratio: 430 / 280;
+      background-color: var(--photo-ground-serv);
+      overflow: hidden;
+    }
+
+    .service-card-media img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: filter 240ms var(--ease-out-firm);
+    }
+
+    .service-card:hover .service-card-media img,
+    .service-card:focus-visible .service-card-media img {
+      filter: brightness(1.07);
+    }
+
+    .service-card-caption {
+      margin-top: 20px;
+      padding: 0 2px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      line-height: 16px;
+      font-weight: 400;
+      color: var(--ink);
+    }
+
+    .service-card:first-child .service-card-caption {
+      padding-left: var(--margin-x);
+    }
+
+    .service-card:last-child .service-card-caption {
+      padding-right: var(--margin-x);
+    }
+
+    .service-card-name {
+      display: inline-block;
+      transition: transform 200ms var(--ease-out-firm);
+    }
+
+    .service-card:hover .service-card-name,
+    .service-card:focus-visible .service-card-name {
+      transform: translateX(8px);
+    }
+
+    .service-card-explore {
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    /* =========================================
+       OUR SERVICES LIST
+       ========================================= */
+    .services-list-band {
+      padding: 22px var(--margin-x) 25px;
+    }
+
+    .services-heading {
+      font-size: 58px;
+      line-height: 58px;
+      font-weight: 400;
+      letter-spacing: -2.5px;
+      color: var(--ink);
+      margin-bottom: 22px;
+    }
+
+    .services-columns {
+      margin-top: 25px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 25px;
+    }
+
+    .services-col {
+      list-style: none;
+    }
+
+    .service-row {
+      position: relative;
+      min-height: 84px;
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    .service-row-link {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      min-height: 84px;
+      padding: 12px 0;
+    }
+
+    .service-row-label {
+      font-size: 58px;
+      line-height: 58px;
+      font-weight: 400;
+      letter-spacing: -2px;
+      color: var(--ink);
+      transition: transform 200ms var(--ease-out-firm);
+    }
+
+    .service-row-link:hover .service-row-label,
+    .service-row-link:focus-visible .service-row-label {
+      transform: translateX(8px);
+    }
+
+    .service-row--empty {
+      min-height: 84px;
+      border-bottom: 1px solid var(--rule);
+      pointer-events: none;
+    }
+
+    /* =========================================
        FOOTER
        ========================================= */
     .site-footer {
@@ -516,6 +666,7 @@
     .js-motion .hero-media img {
       transform: scale(1.04);
     }
+
     .js-motion .hero.is-loaded .hero-media img {
       transform: scale(1);
       transition: transform 1200ms var(--ease-out-soft);
@@ -524,6 +675,7 @@
     .js-motion .site-nav-rule {
       transform: scaleX(0);
     }
+
     .js-motion .hero.is-loaded .site-nav-rule {
       transform: scaleX(1);
       transition: transform 600ms var(--ease-out-firm) 200ms;
@@ -533,10 +685,12 @@
     .js-motion .nav-links {
       opacity: 0;
     }
+
     .js-motion .hero.is-loaded .brand {
       opacity: 1;
       transition: opacity 400ms ease-out 260ms;
     }
+
     .js-motion .hero.is-loaded .nav-links {
       opacity: 1;
       transition: opacity 400ms ease-out 420ms;
@@ -545,6 +699,7 @@
     .js-motion .hero-headline {
       transform: translateY(105%);
     }
+
     .js-motion .hero.is-loaded .hero-headline {
       transform: translateY(0);
       transition: transform 700ms var(--ease-out-firm) 400ms;
@@ -553,6 +708,7 @@
     .js-motion .hero-caption {
       opacity: 0;
     }
+
     .js-motion .hero.is-loaded .hero-caption {
       opacity: 1;
       transition: opacity 500ms ease-out 1100ms;
@@ -562,14 +718,17 @@
     .js-motion .studio-band .ruler-tick {
       transform: scaleY(0);
     }
+
     .js-motion .studio-band.is-inview .ruler-tick {
       transform: scaleY(1);
       transition: transform 280ms var(--ease-out-firm);
       transition-delay: var(--tick-delay, 0ms);
     }
+
     .js-motion .studio-statement {
       opacity: 0;
     }
+
     .js-motion .studio-band.is-inview .studio-statement {
       opacity: 1;
       transition: opacity 500ms ease-out 360ms;
@@ -579,48 +738,69 @@
     .js-motion .work-band .ruler-tick {
       transform: scaleY(0);
     }
+
     .js-motion .work-band.is-inview .ruler-tick {
       transform: scaleY(1);
       transition: transform 240ms var(--ease-out-firm);
       transition-delay: var(--tick-delay, 0ms);
     }
+
     .js-motion .work-row-rule {
       transform: scaleX(0);
     }
+
     .js-motion .work-band.is-inview .work-row-rule {
       transform: scaleX(1);
       transition: transform 500ms var(--ease-out-firm);
       transition-delay: var(--row-delay, 0ms);
     }
+
     .js-motion .work-title {
       transform: translateY(105%);
     }
+
     .js-motion .work-band.is-inview .work-title {
       transform: translateY(0);
       transition: transform 450ms var(--ease-out-firm);
       transition-delay: calc(var(--row-delay, 0ms) + 120ms);
     }
+
     .js-motion .pill-tag {
       opacity: 0;
     }
+
     .js-motion .work-band.is-inview .pill-tag {
       opacity: 1;
       transition: opacity 260ms ease-out;
       transition-delay: calc(var(--row-delay, 0ms) + 420ms);
     }
 
+    /* Services Photo Band Reveal */
+    .js-motion .service-card-media {
+      clip-path: inset(100% 0 0 0);
+    }
+
+    .js-motion .services-photo-band.is-inview .service-card-media {
+      clip-path: inset(0 0 0 0);
+      transition: clip-path 800ms var(--ease-out-firm);
+      transition-delay: var(--card-delay, 0ms);
+    }
+
     /* Footer Reveal */
     .js-motion .footer-rule {
       transform: scaleX(0);
     }
+
     .js-motion .site-footer.is-inview .footer-rule {
       transform: scaleX(1);
       transition: transform 600ms var(--ease-out-firm);
     }
+
     .js-motion .footer-lines,
     .js-motion .footer-social {
       opacity: 0;
     }
+
     .js-motion .site-footer.is-inview .footer-lines,
     .js-motion .site-footer.is-inview .footer-social {
       opacity: 1;
@@ -637,7 +817,9 @@
         white-space: normal;
       }
 
-      .work-title {
+      .work-title,
+      .services-heading,
+      .service-row-label {
         font-size: 42px;
         line-height: 44px;
         letter-spacing: -1.5px;
@@ -735,6 +917,48 @@
         right: 0;
       }
 
+      .services-photo-band {
+        min-height: auto;
+        padding: 40px 0 35px;
+      }
+
+      .services-photo-grid {
+        grid-template-columns: 1fr;
+        gap: 35px;
+      }
+
+      .service-card-caption,
+      .service-card:first-child .service-card-caption,
+      .service-card:last-child .service-card-caption {
+        padding: 0 var(--margin-x);
+        margin-top: 14px;
+      }
+
+      .services-heading {
+        font-size: 39px;
+        line-height: 41px;
+        letter-spacing: -1.5px;
+      }
+
+      .services-columns {
+        grid-template-columns: 1fr;
+      }
+
+      .service-row,
+      .service-row-link {
+        min-height: 70px;
+      }
+
+      .service-row-label {
+        font-size: 32px;
+        line-height: 35px;
+        letter-spacing: -1px;
+      }
+
+      .service-row--empty {
+        display: none;
+      }
+
       .footer-grid {
         grid-template-columns: 1fr;
         row-gap: 35px;
@@ -763,6 +987,7 @@
       html {
         scroll-behavior: auto;
       }
+
       .js-motion .hero-media img,
       .js-motion .site-nav-rule,
       .js-motion .brand,
@@ -775,6 +1000,7 @@
       .js-motion .work-row-rule,
       .js-motion .work-title,
       .js-motion .pill-tag,
+      .js-motion .service-card-media,
       .js-motion .footer-rule,
       .js-motion .footer-lines,
       .js-motion .footer-social {
@@ -784,9 +1010,15 @@
         transition: none !important;
         animation: none !important;
       }
+
+      .service-row-link:hover .service-row-label,
+      .service-card:hover .service-card-name {
+        transform: none;
+      }
     }
   </style>
 </head>
+
 <body>
   <script>
     (function () {
@@ -794,7 +1026,7 @@
         if (!window.matchMedia || !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           document.documentElement.classList.add('js-motion');
         }
-      } catch (e) {}
+      } catch (e) { }
     })();
   </script>
 
@@ -805,13 +1037,9 @@
     <div class="band-ruler" aria-hidden="true" data-ruler></div>
 
     <div class="hero-media">
-      <img
-        src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/0.jpg"
+      <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/0.jpg"
         alt="Modern single-storey house at dusk with warm amber light spilling from tall glazing, dark vertical timber screening, flat roofline and pale paved forecourt"
-        width="1440"
-        height="763"
-        data-img="0"
-      >
+        width="1440" height="763" data-img="0">
     </div>
 
     <nav class="site-nav" aria-label="Primary">
@@ -843,14 +1071,15 @@
     <section class="band studio-band" id="about" data-reveal>
       <div class="band-ruler" aria-hidden="true" data-ruler></div>
       <p class="studio-statement">
-        BLU.BUILDERS is an architectural studio driven by innovation, precision, and timeless design. We create spaces that inspire, endure, and elevate everyday living.
+        BLU.BUILDERS is an architectural studio driven by innovation, precision, and timeless design. We create spaces
+        that inspire, endure, and elevate everyday living.
       </p>
     </section>
 
     <!-- =========================================
          BAND 3: FEATURED WORK INDEX
          ========================================= -->
-    <section class="band work-band" id="work" data-reveal="signature" hidden>
+    <section class="band work-band" id="work" data-reveal="signature">
       <div class="band-ruler" aria-hidden="true" data-ruler></div>
 
       <div class="section-label-row">
@@ -863,14 +1092,9 @@
         <li class="work-row work-row--first" style="--row-delay: 480ms;">
           <a href="#contact" class="work-row-link">
             <div class="work-thumb">
-              <img
-                src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/4.jpg"
+              <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/4.jpg"
                 alt="Lulu Residency — low dark-roofed house set among lush tropical trees under an overcast sky"
-                width="100"
-                height="68"
-                loading="lazy"
-                data-img="1"
-              >
+                width="100" height="68" loading="lazy" data-img="1">
             </div>
             <div class="work-title-mask">
               <h2 class="work-title">Lulu Residency</h2>
@@ -883,14 +1107,9 @@
         <li class="work-row" style="--row-delay: 560ms;">
           <a href="#contact" class="work-row-link">
             <div class="work-thumb">
-              <img
-                src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/5.jpg"
-                alt="Devanshi Residency — pale contemporary house with flat roof and warm-lit openings"
-                width="100"
-                height="68"
-                loading="lazy"
-                data-img="2"
-              >
+              <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/5.jpg"
+                alt="Devanshi Residency — pale contemporary house with flat roof and warm-lit openings" width="100"
+                height="68" loading="lazy" data-img="2">
             </div>
             <div class="work-title-mask">
               <h2 class="work-title">Devanshi Residency</h2>
@@ -903,14 +1122,9 @@
         <li class="work-row" style="--row-delay: 640ms;">
           <a href="#contact" class="work-row-link">
             <div class="work-thumb">
-              <img
-                src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/6.jpg"
-                alt="Suraj Residency — white gabled house with pitched roof and dark window frames"
-                width="100"
-                height="68"
-                loading="lazy"
-                data-img="3"
-              >
+              <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/6.jpg"
+                alt="Suraj Residency — white gabled house with pitched roof and dark window frames" width="100"
+                height="68" loading="lazy" data-img="3">
             </div>
             <div class="work-title-mask">
               <h2 class="work-title">Suraj Residency</h2>
@@ -923,14 +1137,9 @@
         <li class="work-row" style="--row-delay: 720ms;">
           <a href="#contact" class="work-row-link">
             <div class="work-thumb">
-              <img
-                src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/7.jpg"
+              <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/7.jpg"
                 alt="Mohan Saji Residency — white multi-storey building with dark balcony railings against a deep blue sky"
-                width="100"
-                height="68"
-                loading="lazy"
-                data-img="4"
-              >
+                width="100" height="68" loading="lazy" data-img="4">
             </div>
             <div class="work-title-mask">
               <h2 class="work-title">Mohan Saji Residency</h2>
@@ -943,14 +1152,9 @@
         <li class="work-row" style="--row-delay: 800ms;">
           <a href="#contact" class="work-row-link">
             <div class="work-thumb">
-              <img
-                src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/8.jpg"
-                alt="Om Residency — pale house with dark pitched roof and tree in the foreground"
-                width="100"
-                height="68"
-                loading="lazy"
-                data-img="5"
-              >
+              <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/8.jpg"
+                alt="Om Residency — pale house with dark pitched roof and tree in the foreground" width="100"
+                height="68" loading="lazy" data-img="5">
             </div>
             <div class="work-title-mask">
               <h2 class="work-title">Om Residency</h2>
@@ -963,14 +1167,9 @@
         <li class="work-row" style="--row-delay: 880ms;">
           <a href="#contact" class="work-row-link">
             <div class="work-thumb">
-              <img
-                src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/9.jpg"
+              <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/9.jpg"
                 alt="Narayan Residency — pale contemporary house seen through green foliage with warm-lit upper window"
-                width="100"
-                height="68"
-                loading="lazy"
-                data-img="6"
-              >
+                width="100" height="68" loading="lazy" data-img="6">
             </div>
             <div class="work-title-mask">
               <h2 class="work-title">Narayan Residency</h2>
@@ -982,79 +1181,108 @@
       </ul>
     </section>
 
-    <section class="band recent" id="services" aria-labelledby="services-heading">
-      <div class="frame">
-        <div class="section-row">
-          <h2 class="section-heading reveal-up" id="services-heading" data-reveal>Our <em>Services</em></h2>
-          <a href="services.html" class="chip-btn">Explore all</a>
-        </div>
-        <div class="section-rule reveal-rule" aria-hidden="true" data-reveal></div>
+    <!-- =========================================
+         BAND 4: SERVICES PHOTO BAND (FULL BLEED)
+         ========================================= -->
+    <section class="band services-photo-band" aria-label="Featured Services" data-reveal>
+      <div class="band-ruler" aria-hidden="true" data-ruler></div>
 
-        <div class="recent-grid">
-          <a href="services.html#construction-works" class="project-card reveal-card" data-reveal style="--card-delay: 0ms;">
-            <div class="photo-box">
-              <img src="service-photos/construction-works.webp" alt="Reference image of a brick and concrete house under construction" loading="lazy">
-            </div>
-            <div class="project-title">Construction Works</div>
-            <div class="project-loc">New builds, extensions and structural work.</div>
-          </a>
+      <div class="services-photo-grid">
+        <a href="#services" class="service-card" style="--card-delay: 0ms;">
+          <div class="service-card-media">
+            <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/1.jpg"
+              alt="Construction works — looking up along tall vertical timber slats and pale fins toward a projecting white roof edge"
+              width="430" height="280" loading="lazy" data-img="7">
+          </div>
+          <div class="service-card-caption">
+            <span class="service-card-name">Construction works</span>
+            <span class="service-card-explore">Explore</span>
+          </div>
+        </a>
 
-          <a href="services.html#interior-designs" class="project-card reveal-card" data-reveal style="--card-delay: 80ms;">
-            <div class="photo-box">
-              <img src="service-photos/interior-designs.webp" alt="Reference image of a sunlit living room with oak joinery" loading="lazy">
-            </div>
-            <div class="project-title">Interior Designs</div>
-            <div class="project-loc">Complete interiors for every room of your home.</div>
-          </a>
+        <a href="#services" class="service-card" style="--card-delay: 120ms;">
+          <div class="service-card-media">
+            <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/2.jpg"
+              alt="Interior design — calm living room with cream sofa, low dark coffee table, brown lounge chair and warm recessed lighting"
+              width="430" height="280" loading="lazy" data-img="8">
+          </div>
+          <div class="service-card-caption">
+            <span class="service-card-name">Interior design</span>
+            <span class="service-card-explore">Explore</span>
+          </div>
+        </a>
 
-          <a href="services.html#doors-and-windows" class="project-card reveal-card" data-reveal style="--card-delay: 160ms;">
-            <div class="photo-box">
-              <img src="service-photos/doors-and-windows.webp" alt="Reference image of a timber entry door beside a tall window" loading="lazy">
-            </div>
-            <div class="project-title">Doors and Windows</div>
-            <div class="project-loc">Main doors, internal doors and window systems.</div>
-          </a>
+        <a href="#services" class="service-card" style="--card-delay: 240ms;">
+          <div class="service-card-media">
+            <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/3.jpg"
+              alt="Doors and windows — dark gridded glass door, narrow vertical window and solid dark panel in a pale textured plaster wall"
+              width="430" height="280" loading="lazy" data-img="9">
+          </div>
+          <div class="service-card-caption">
+            <span class="service-card-name">Doors and windows</span>
+            <span class="service-card-explore">Explore</span>
+          </div>
+        </a>
+      </div>
+    </section>
 
-          <a href="services.html#paint-works" class="project-card reveal-card" data-reveal style="--card-delay: 240ms;">
-            <div class="photo-box">
-              <img src="service-photos/paint-works.webp" alt="Reference image of a painter rolling ivory paint onto a wall" loading="lazy">
-            </div>
-            <div class="project-title">Paint Works</div>
-            <div class="project-loc">Interior and exterior painting and finishes.</div>
-          </a>
+    <!-- =========================================
+         BAND 5: OUR SERVICES LIST
+         ========================================= -->
+    <section class="band services-list-band" id="services">
+      <div class="band-ruler" aria-hidden="true" data-ruler></div>
 
-          <a href="services.html#fabrication-works" class="project-card reveal-card" data-reveal style="--card-delay: 0ms;">
-            <div class="photo-box">
-              <img src="service-photos/fabrication-works.webp" alt="Reference image of a metal staircase railing and handrail" loading="lazy">
-            </div>
-            <div class="project-title">Fabrication Works (Iron &amp; Stainless Steel)</div>
-            <div class="project-loc">Gates, railings and custom metalwork.</div>
-          </a>
+      <h2 class="services-heading">Our Services</h2>
+      <div class="hairline" aria-hidden="true"></div>
 
-          <a href="services.html#electrical" class="project-card reveal-card" data-reveal style="--card-delay: 80ms;">
-            <div class="photo-box">
-              <img src="service-photos/electrical.webp" alt="Reference image of ceiling lights and wall switches in a hallway" loading="lazy">
-            </div>
-            <div class="project-title">Electrical</div>
-            <div class="project-loc">Wiring, fittings and lighting layouts.</div>
-          </a>
+      <div class="services-columns">
+        <ul class="services-col">
+          <li class="service-row">
+            <a href="#contact" class="service-row-link">
+              <span class="service-row-label">Construction works</span>
+            </a>
+          </li>
+          <li class="service-row">
+            <a href="#contact" class="service-row-link">
+              <span class="service-row-label">Interior Designs</span>
+            </a>
+          </li>
+          <li class="service-row">
+            <a href="#contact" class="service-row-link">
+              <span class="service-row-label">Doors and windows</span>
+            </a>
+          </li>
+          <li class="service-row">
+            <a href="#contact" class="service-row-link">
+              <span class="service-row-label">Paint works</span>
+            </a>
+          </li>
+          <li class="service-row">
+            <a href="#contact" class="service-row-link">
+              <span class="service-row-label">Fabrication works ( Iron&amp; Stainless steel)</span>
+            </a>
+          </li>
+        </ul>
 
-          <a href="services.html#plumbing" class="project-card reveal-card" data-reveal style="--card-delay: 160ms;">
-            <div class="photo-box">
-              <img src="service-photos/plumbing.webp" alt="Reference image of supply lines and a drain trap below a sink" loading="lazy">
-            </div>
-            <div class="project-title">Plumbing</div>
-            <div class="project-loc">Water supply, drainage and fixtures.</div>
-          </a>
-
-          <a href="services.html#services-and-material-supply" class="project-card reveal-card" data-reveal style="--card-delay: 240ms;">
-            <div class="photo-box">
-              <img src="service-photos/services-and-material-supply.webp" alt="Reference image of wood, tile and hardware samples" loading="lazy">
-            </div>
-            <div class="project-title">Services &amp; Material Supply</div>
-            <div class="project-loc">Materials and fittings for your project.</div>
-          </a>
-        </div>
+        <ul class="services-col">
+          <li class="service-row">
+            <a href="#contact" class="service-row-link">
+              <span class="service-row-label">Electrical</span>
+            </a>
+          </li>
+          <li class="service-row">
+            <a href="#contact" class="service-row-link">
+              <span class="service-row-label">Plumbing</span>
+            </a>
+          </li>
+          <li class="service-row">
+            <a href="#contact" class="service-row-link">
+              <span class="service-row-label">Services &amp; Material supply</span>
+            </a>
+          </li>
+          <li class="service-row service-row--empty" aria-hidden="true"></li>
+          <li class="service-row service-row--empty" aria-hidden="true"></li>
+        </ul>
       </div>
     </section>
   </main>
@@ -1225,4 +1453,5 @@
     })();
   </script>
 </body>
+
 </html>

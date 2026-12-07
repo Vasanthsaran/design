@@ -1,0 +1,19 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "files": [
+          "ghardone-architectural-studio-interior-design.html",
+          "services.css",
+          "services.html"
+        ],
+        "createdAt": "2026-12-07T07:47:35.811Z",
+        "reason": "The requested Services grid reuses the existing Recent Work typography, including Roboto for body text and captions."
+      }
+    ]
+  }
+}
