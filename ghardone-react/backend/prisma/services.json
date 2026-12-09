@@ -1,0 +1,112 @@
+[
+  {
+    "id": "construction-works",
+    "title": "Construction Works",
+    "summary": "New builds, extensions and structural work.",
+    "alt": "Reference image of a brick and concrete house under construction",
+    "intro": "From foundations to finishing, we plan and carry out residential construction with attention to structure, safety and a clean handover.",
+    "items": [
+      "Residential construction",
+      "Extensions and additions",
+      "Renovation and structural repairs",
+      "Masonry, plastering and flooring",
+      "Site supervision"
+    ]
+  },
+  {
+    "id": "interior-designs",
+    "title": "Interior Designs",
+    "summary": "Complete interiors for every room of your home.",
+    "alt": "Reference image of a sunlit living room with oak joinery",
+    "intro": "Calm, practical interiors planned around your space, daylight and the way you live, from first layout to final styling.",
+    "items": [
+      "Space planning and layouts",
+      "Living, bedroom and dining interiors",
+      "Modular kitchens and wardrobes",
+      "False ceilings and lighting",
+      "TV units and pooja rooms"
+    ]
+  },
+  {
+    "id": "doors-and-windows",
+    "title": "Doors and Windows",
+    "summary": "Main doors, internal doors and window systems.",
+    "alt": "Reference image of a timber entry door beside a tall window",
+    "intro": "Doors and windows made and fitted to suit your openings, finishes and ventilation needs.",
+    "items": [
+      "Main and internal doors",
+      "Windows and sliding systems",
+      "Wood, aluminium and UPVC options",
+      "Frames, fittings and hardware",
+      "Repair and replacement"
+    ]
+  },
+  {
+    "id": "paint-works",
+    "title": "Paint Works",
+    "summary": "Interior and exterior painting and finishes.",
+    "alt": "Reference image of a painter rolling ivory paint onto a wall",
+    "intro": "Careful surface preparation and clean application for interior and exterior walls, woodwork and metal.",
+    "items": [
+      "Interior and exterior painting",
+      "Putty, primer and surface preparation",
+      "Texture and accent walls",
+      "Wood polish and finishes",
+      "Repainting and touch-ups"
+    ]
+  },
+  {
+    "id": "fabrication-works",
+    "title": "Fabrication Works (Iron & Stainless Steel)",
+    "summary": "Gates, railings and custom metalwork.",
+    "alt": "Reference image of a metal staircase railing and handrail",
+    "intro": "Custom iron and stainless steel fabrication, made to your measurements and fitted on site.",
+    "items": [
+      "Gates and grills",
+      "Staircase and balcony railings",
+      "Stainless steel handrails",
+      "Window grills and safety frames",
+      "Custom metal structures"
+    ]
+  },
+  {
+    "id": "electrical",
+    "title": "Electrical",
+    "summary": "Wiring, fittings and lighting layouts.",
+    "alt": "Reference image of ceiling lights and wall switches in a hallway",
+    "intro": "Safe, tidy electrical work for new homes and renovations, planned together with your interiors.",
+    "items": [
+      "New wiring and rewiring",
+      "Switchboards and fittings",
+      "Lighting layouts",
+      "Fan, appliance and point installation",
+      "Fault finding and repair"
+    ]
+  },
+  {
+    "id": "plumbing",
+    "title": "Plumbing",
+    "summary": "Water supply, drainage and fixtures.",
+    "alt": "Reference image of supply lines and a drain trap below a sink",
+    "intro": "Plumbing for kitchens, bathrooms and the whole home, from new lines to repairs.",
+    "items": [
+      "Water supply and drainage lines",
+      "Bathroom and sanitary fittings",
+      "Kitchen sinks and fixtures",
+      "Leakage detection and repair",
+      "Tank and motor connections"
+    ]
+  },
+  {
+    "id": "tiles-and-granites",
+    "title": "Tiles & Granites",
+    "summary": "Tiles for floors and walls, and granite for countertops.",
+    "alt": "Showroom display with tile samples on the left and granite slabs on the right",
+    "intro": "Explore tile and granite options for your floors, walls and countertops.",
+    "items": [
+      "Floor and wall tiles",
+      "Granite slabs for countertops"
+    ],
+    "uncropped": true
+  }
+]

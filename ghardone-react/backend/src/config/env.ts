@@ -1,0 +1,27 @@
+import { z } from 'zod'
+
+const httpUrl = z.url({ protocol: /^https?$/ })
+const schema = z.object({
+  DATABASE_URL: z.url({ protocol: /^(postgres|postgresql)$/ }),
+  HOST: z.string().min(1).default('127.0.0.1'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  ADMIN_ORIGIN: httpUrl.refine((value) => {
+    const url = new URL(value)
+    return value === url.origin && (url.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+  }, 'Use an HTTPS origin or a loopback HTTP origin').optional(),
+  FRONTEND_ORIGIN: httpUrl.transform((value) => new URL(value).origin).optional(),
+  S3_BUCKET: z.string().min(1).optional(),
+  S3_REGION: z.string().min(1).optional(),
+  S3_ENDPOINT: httpUrl.optional(),
+  S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
+}).refine(({ S3_BUCKET, S3_REGION, S3_ENDPOINT, S3_FORCE_PATH_STYLE }) => {
+  return Boolean(S3_BUCKET && S3_REGION) || (!S3_BUCKET && !S3_REGION && !S3_ENDPOINT && !S3_FORCE_PATH_STYLE)
+}, { path: ['S3_BUCKET'], message: 'Set S3_BUCKET and S3_REGION together' })
+
+const result = schema.safeParse(process.env)
+if (!result.success) {
+  const fields = result.error.issues.map(({ path }) => path.join('.'))
+  throw new Error(`Invalid environment variables: ${[...new Set(fields)].join(', ')}`)
+}
+
+export const env = result.data

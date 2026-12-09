@@ -1,0 +1,78 @@
+# GharDone
+
+GharDone has two public React entry points, the home page at `/` and the service directory at `/services.html`. Both read the published service catalogue from the API. They render the bundled catalogue immediately and keep it available if the API is unreachable. The home page retains its existing layout and reads editable business details from the API. The legacy HTML at the repository root has its own deployment configuration.
+
+## Local development
+
+Use Node.js 24 LTS and a running PostgreSQL server. Create a dedicated development database and a role that can create tables in its schema.
+
+Run these commands from the repository root.
+
+```sh
+cd ghardone-react
+npm ci
+npm --prefix backend ci
+cp backend/.env.example backend/.env
+```
+
+Set `DATABASE_URL` in `backend/.env` to the connection URI for your development database. Keep any credentials in that ignored file or your shell environment. The API defaults to `127.0.0.1:4000`.
+
+Run these commands from `ghardone-react`.
+
+```sh
+npm --prefix backend run build
+npm --prefix backend run db:migrate
+npm --prefix backend run db:seed
+npm --prefix backend run dev
+```
+
+In another terminal, run `npm run dev` from `ghardone-react` and open the URL printed by Vite. Vite forwards `/api` to the local API in dev and preview. If you change the API address, copy `.env.example` to `.env` in `ghardone-react` and set `API_PROXY_TARGET`. You can check the database connection through `/api/health`.
+
+## API and database
+
+| Endpoint | Response data |
+| --- | --- |
+| `GET /api/health` | Database readiness. Returns HTTP 503 if PostgreSQL is unavailable. |
+| `GET /api/services` | Published services ordered by position and slug. |
+| `GET /api/services/:slug` | One published service. Invalid slugs return HTTP 400 and missing services return HTTP 404. |
+
+Successful JSON responses use `{ "success": true, "data": ... }`. Errors use `{ "success": false, "error": { "code": "...", "message": "...", "requestId": "..." } }`. The response also carries `X-Request-Id` for correlation with JSON logs. The API logs request metadata without request bodies or headers.
+
+The backend separates routing, controllers, services, middleware, configuration, and database access under `backend/src`. The Prisma schema and SQL migrations in `backend/prisma` cover admins, projects, services, their ordered media, enquiries, business settings, and media assets. Use `npm --prefix backend run db:migrate:dev -- --name descriptive_name` to create migrations locally. Run `db:seed` on a fresh database to add the eight existing services and their image references. Re-running it preserves edits to existing service records.
+
+Run `FRONTEND_ORIGIN=https://frontend.example npm --prefix backend test` against a freshly migrated and seeded development database. The integration checks cover readiness, catalogue order and content, validation, 404 responses, and CORS.
+
+## Media storage
+
+The server-side storage service supports putting, reading, and deleting objects via the AWS SDK. In `backend/.env`, set `S3_BUCKET` and `S3_REGION` to configure an existing bucket. For S3-compatible providers, set `S3_ENDPOINT` and enable `S3_FORCE_PATH_STYLE=true` if the provider requires path-style addressing. Use a private bucket and credentials from the AWS SDK credential chain, such as a workload role or the `AWS_*` settings in the example. Scope access to the bucket and the object operations needed.
+
+The seeded catalogue uses its existing WebP files under React's `public/service-photos`. Phase 1 provides the storage service and asset records for a future media workflow. Public routes are read-only. The admin workspace supports image uploads when S3 storage is configured.
+
+## Deployment
+
+Build and serve the React `dist` directory, including `index.html`, `services.html`, and `admin.html`. Route `/api` to Express at the reverse proxy when serving both apps on the same origin. For separate origins, set `VITE_API_ORIGIN` when building React and set `FRONTEND_ORIGIN` in the backend environment to the public frontend origin.
+
+Build the backend with dev dependencies available for Prisma generation and TypeScript compilation. Apply migrations as a separate release step, then start the compiled server with `npm --prefix backend start`. Seed an empty deployment database once if it should start with the existing catalogue. The compiled server accepts runtime environment variables, supports `HOST=0.0.0.0` for a container, and handles termination signals. Use `/api/health` for container readiness.
+
+## Admin workspace
+
+After building the backend and applying migrations, provision the first super admin from a terminal on the server. From `ghardone-react`, enter the owner’s real email and a unique password of at least 15 characters. The password prompt hides input, and the command passes the password through standard input.
+
+```bash
+read -rp 'Admin email: ' ghardone_admin_email
+read -rsp 'Admin password: ' ghardone_admin_password; printf '\n'
+printf '%s' "$ghardone_admin_password" | npm --prefix backend run admin:create -- "$ghardone_admin_email"
+unset ghardone_admin_password ghardone_admin_email
+```
+
+Open `http://localhost:5173/admin.html` with Vite running. Sign in, then use the sidebar to edit projects and services, upload and select cover images, review enquiries, or change the business details shown on the home page. Dashboard counters come from PostgreSQL. Published, draft, and upcoming project totals are mutually exclusive. Recent activity records successful sign-ins, sign-outs, and workspace changes.
+
+Serve `admin.html` and proxy `/api/admin` on the same origin. For production, set `NODE_ENV=production` and `ADMIN_ORIGIN` to the exact HTTPS origin, with no trailing slash. Admin calls use that same origin even when the public API uses `VITE_API_ORIGIN`. For a custom local port, set `ADMIN_ORIGIN` to the exact loopback URL. Publish the React build through a server configured to reach the Express API.
+
+Sessions expire after eight hours and signing out revokes the session in PostgreSQL. The database stores a token hash while the browser receives an HTTP-only, SameSite cookie. Production cookies require HTTPS. The API also checks the origin of writes and limits the shared sign-in budget to eight attempts per five minutes. Keep the bootstrap command and database access restricted to deployment operators.
+
+The existing project showcase is hidden on the public home page. Project status is managed in the workspace. The public site continues to use phone and email contact links, and the Enquiries screen works with existing database records. Media uploads accept JPEG, PNG and WebP up to 8 MB. Unattached uploads stay private. Images attached to published services are served through the public media endpoint.
+
+### Admin integration check
+
+On a disposable, migrated and seeded database with a CLI-provisioned test admin, set `ADMIN_TEST_EMAIL` and `ADMIN_TEST_PASSWORD` and run `npm --prefix backend run test:admin`. Use a loopback HTTP admin origin or set `ADMIN_ORIGIN` to the test origin. The test signs in, signs out, and creates the corresponding activity records.

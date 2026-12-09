@@ -1,0 +1,24 @@
+export async function adminApi(path, { method = 'GET', data, file, signal } = {}) {
+  const response = await fetch(`/api/admin${path}`, {
+    method,
+    signal,
+    cache: 'no-store',
+    ...(file ? {
+      headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
+      body: file,
+    } : data ? {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    } : {}),
+  }).catch((error) => {
+    if (error.name === 'AbortError') throw error
+    throw new Error('The workspace could not connect. Try again.')
+  })
+  const payload = await response.json().catch(() => null)
+  if (!response.ok || payload?.success !== true) {
+    throw Object.assign(new Error(payload?.error?.message ?? 'The request could not be completed. Try again.'), {
+      status: response.status,
+    })
+  }
+  return payload.data
+}

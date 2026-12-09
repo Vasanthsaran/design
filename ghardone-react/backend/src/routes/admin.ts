@@ -1,0 +1,27 @@
+import express, { Router } from 'express'
+import { login, logout, session } from '../controllers/admin-auth.ts'
+import { getAdminImage, getMedia, uploadMedia } from '../controllers/admin-media.ts'
+import { getDashboard, getEnquiries, getProjects, getServices, getSettings, saveEnquiry, saveProject, saveService, saveSettings } from '../controllers/admin-workspace.ts'
+import { adminRequest, requireAdmin } from '../middleware/admin.ts'
+
+const json = express.json({ limit: '32kb' })
+export const admin = Router()
+admin.use(adminRequest)
+admin.post('/login', json, login)
+admin.use(requireAdmin)
+admin.post('/logout', logout)
+admin.get('/session', session)
+admin.get('/dashboard', getDashboard)
+admin.get('/projects', getProjects)
+admin.post('/projects', json, saveProject)
+admin.put('/projects/:id', json, saveProject)
+admin.get('/services', getServices)
+admin.post('/services', json, saveService)
+admin.put('/services/:id', json, saveService)
+admin.get('/media', getMedia)
+admin.post('/media', express.raw({ type: 'image/*', limit: '8mb', inflate: false }), uploadMedia)
+admin.get('/media/:id', getAdminImage)
+admin.get('/enquiries', getEnquiries)
+admin.put('/enquiries/:id', json, saveEnquiry)
+admin.get('/settings', getSettings)
+admin.put('/settings', json, saveSettings)
