@@ -1,4 +1,4 @@
-import { DateTime, Resource } from './ui.jsx'
+import { DateTime, Resource } from '../workspace-ui.jsx'
 
 const groups = [
   {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { adminApi } from './api.js'
+import { adminApi } from './adminApi.js'
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 

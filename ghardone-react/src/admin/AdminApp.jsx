@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adminApi } from './api.js'
-import { Content, Enquiries, Media, Settings } from './content.jsx'
-import { Dashboard } from './dashboard.jsx'
-import { Failed, Feedback, Field, Loading, Notice, useSave } from './ui.jsx'
-import './styles.css'
+import { adminApi } from './adminApi.js'
+import { BusinessSettings } from './screens/BusinessSettings.jsx'
+import { Dashboard } from './screens/Dashboard.jsx'
+import { Enquiries } from './screens/Enquiries.jsx'
+import { MediaLibrary } from './screens/MediaLibrary.jsx'
+import { ProjectServiceEditor } from './screens/ProjectServiceEditor.jsx'
+import { Failed, Feedback, Field, Loading, Notice, useSave } from './workspace-ui.jsx'
+import './admin-workspace.css'
 
 const pages = {
   dashboard: ['Dashboard', 'Projects, services and enquiries at a glance.'],
@@ -105,10 +108,10 @@ function Workspace({ admin, onExpired, onLogout }) {
             <p>{description}</p>
           </div>
           {page === 'dashboard' && <Dashboard onExpired={onExpired} />}
-          {(page === 'projects' || page === 'services') && <Content key={page} section={page} onExpired={onExpired} />}
-          {page === 'media' && <Media onExpired={onExpired} />}
+          {(page === 'projects' || page === 'services') && <ProjectServiceEditor key={page} section={page} onExpired={onExpired} />}
+          {page === 'media' && <MediaLibrary onExpired={onExpired} />}
           {page === 'enquiries' && <Enquiries onExpired={onExpired} />}
-          {page === 'settings' && <Settings onExpired={onExpired} />}
+          {page === 'settings' && <BusinessSettings onExpired={onExpired} />}
         </main>
       </div>
     </>

@@ -1,6 +1,6 @@
 # GharDone
 
-GharDone has two public React entry points, the home page at `/` and the service directory at `/services.html`. Both read the published service catalogue from the API. They render the bundled catalogue immediately and keep it available if the API is unreachable. The home page retains its existing layout and reads editable business details from the API. The legacy HTML at the repository root has its own deployment configuration.
+GharDone has two public React entry points, the home page at `/` and the service directory at `/services.html`. Both read the published service catalogue from the API. They render the bundled catalogue immediately and keep it available if the API is unreachable. The home page reads editable business details from the API. React keeps its public pages and shared service catalogue in `src/site` and the admin workspace and its screens in `src/admin`. The legacy HTML at the repository root has its own Vercel deployment configuration.
 
 ## Local development
 
@@ -71,7 +71,7 @@ Serve `admin.html` and proxy `/api/admin` on the same origin. For production, se
 
 Sessions expire after eight hours and signing out revokes the session in PostgreSQL. The database stores a token hash while the browser receives an HTTP-only, SameSite cookie. Production cookies require HTTPS. The API also checks the origin of writes and limits the shared sign-in budget to eight attempts per five minutes. Keep the bootstrap command and database access restricted to deployment operators.
 
-The existing project showcase is hidden on the public home page. Project status is managed in the workspace. The public site continues to use phone and email contact links, and the Enquiries screen works with existing database records. Media uploads accept JPEG, PNG and WebP up to 8 MB. Unattached uploads stay private. Images attached to published services are served through the public media endpoint.
+Project status is managed in the admin workspace. The public site continues to use phone and email contact links, and the Enquiries screen works with existing database records. Media uploads accept JPEG, PNG and WebP up to 8 MB. Unattached uploads stay private. Images attached to published services are served through the public media endpoint.
 
 ### Admin integration check
 

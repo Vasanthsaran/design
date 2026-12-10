@@ -1,8 +1,8 @@
 import type { RequestHandler } from 'express'
 import { z } from 'zod'
-import { db } from '../database/client.ts'
+import { db } from '../database/prisma-client.ts'
 import { HttpError, ok } from '../middleware/http.ts'
-import { coverFields, dashboard, readSettings, recordChange, serviceCoverFields, settingsFields } from '../services/admin-workspace.ts'
+import { coverFields, dashboard, readSettings, recordChange, serviceCoverFields, settingsFields } from '../services/workspace-data.ts'
 
 const text = (max: number) => z.string().trim().min(1).max(max)
 const uuid = z.uuid()

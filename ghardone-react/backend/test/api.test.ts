@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { after, before, test } from 'node:test'
 import { app } from '../src/app.ts'
-import { db } from '../src/database/client.ts'
+import { db } from '../src/database/prisma-client.ts'
 import fixture from '../prisma/services.json' with { type: 'json' }
 
 const server = app.listen(0, '127.0.0.1')

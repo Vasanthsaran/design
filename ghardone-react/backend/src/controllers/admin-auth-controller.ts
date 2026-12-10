@@ -1,10 +1,10 @@
 import type { RequestHandler } from 'express'
 import { z } from 'zod'
-import { db } from '../database/client.ts'
-import { cookieName, cookieOptions, requestSessionHash } from '../middleware/admin.ts'
+import { db } from '../database/prisma-client.ts'
+import { cookieName, cookieOptions, requestSessionHash } from '../middleware/admin-session.ts'
 import { HttpError, ok } from '../middleware/http.ts'
-import { signIn } from '../services/admin-auth.ts'
-import { adminEmail, loginPassword } from '../services/password.ts'
+import { signIn } from '../services/admin-sessions.ts'
+import { adminEmail, loginPassword } from '../services/admin-passwords.ts'
 
 const credentials = z.strictObject({ email: adminEmail, password: loginPassword })
 

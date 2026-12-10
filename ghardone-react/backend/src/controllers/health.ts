@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express'
-import { db } from '../database/client.ts'
+import { db } from '../database/prisma-client.ts'
 import { HttpError, ok } from '../middleware/http.ts'
 
 export const getHealth: RequestHandler = async (_request, response) => {

@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
-import { useServices } from './useServices.js'
-import './theme.css'
-import './services.css'
-import './services-page.css'
+import { useServiceCatalogue } from './useServiceCatalogue.js'
+import '../shared/site-theme.css'
+import './service-catalogue.css'
+import './directory-reset.css'
 
-function Services() {
-  const services = useServices()
+function ServiceDirectory() {
+  const services = useServiceCatalogue()
   const initialHash = useRef(location.hash.slice(1))
 
   useEffect(() => {
@@ -43,4 +43,4 @@ function Services() {
   )
 }
 
-createRoot(document.getElementById('root')).render(<Services />)
+createRoot(document.getElementById('root')).render(<ServiceDirectory />)

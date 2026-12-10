@@ -1,13 +1,13 @@
 import { useState } from 'react'
-import { adminApi } from './api.js'
-import { DateTime, Feedback, Field, Resource, useSave } from './ui.jsx'
+import { adminApi } from '../adminApi.js'
+import { Feedback, Field, Resource, useSave } from '../workspace-ui.jsx'
+import { imageName } from './MediaLibrary.jsx'
 
 const states = { published: 'Published', draft: 'Draft', upcoming: 'Upcoming', active: 'Active', hidden: 'Hidden' }
 const blank = { title: '', slug: '', position: 0, category: '', description: '', summary: '', intro: '', published: false }
 const statusOf = (item, service) => service ? item.published ? 'active' : 'hidden' : item.upcoming ? 'upcoming' : item.published ? 'published' : 'draft'
-const imageName = (asset) => asset.name || asset.publicPath?.split('/').at(-1) || `Image ${asset.id.slice(0, 8)}`
 
-export function Content({ section, onExpired }) {
+export function ProjectServiceEditor({ section, onExpired }) {
   const service = section === 'services'
   const noun = service ? 'service' : 'project'
   const path = `/${section}`
@@ -20,7 +20,7 @@ export function Content({ section, onExpired }) {
       <Resource path={path} onExpired={onExpired}>
         {(data, reload) => selected ? (
           <Resource path="/media" onExpired={onExpired}>
-            {(library) => <ContentForm key={selected.id ?? 'new'} item={selected} assets={library.assets} service={service}
+            {(library) => <ProjectServiceForm key={selected.id ?? 'new'} item={selected} assets={library.assets} service={service}
               onExpired={onExpired} close={() => setSelected(null)}
               submit={(values) => adminApi(selected.id ? `${path}/${selected.id}` : path, {
                 method: selected.id ? 'PUT' : 'POST', data: values,
@@ -55,7 +55,7 @@ export function Content({ section, onExpired }) {
   )
 }
 
-function ContentForm({ item, service, assets, onExpired, close, submit, onSaved }) {
+function ProjectServiceForm({ item, service, assets, onExpired, close, submit, onSaved }) {
   const [state, save] = useSave(onExpired)
   const [assetId, setAssetId] = useState(item.media?.[0]?.assetId ?? '')
   const [slug, setSlug] = useState(item.slug)
@@ -112,97 +112,4 @@ function ContentForm({ item, service, assets, onExpired, close, submit, onSaved 
       </div>
     </form>
   )
-}
-
-function MediaThumbnail({ asset }) {
-  const [missing, setMissing] = useState(false)
-  return <li>
-    {missing ? <span className="image-unavailable">Image unavailable</span> : (
-      <img src={asset.publicPath || `/api/admin/media/${asset.id}`} alt="" loading="lazy" onError={() => setMissing(true)} />
-    )}
-    <span>{imageName(asset)}</span>
-  </li>
-}
-
-export function Media({ onExpired }) {
-  const [state, save] = useSave(onExpired)
-  return <Resource path="/media" onExpired={onExpired}>{({ assets, uploadsEnabled }, reload) => (
-    <section>
-      {uploadsEnabled && <form className="upload" onSubmit={async (event) => {
-        event.preventDefault()
-        const form = event.currentTarget
-        const file = new FormData(form).get('image')
-        if (!file?.size) return
-        if (await save(() => adminApi('/media', { method: 'POST', file }), 'Image uploaded.')) {
-          form.reset()
-          reload()
-        }
-      }}>
-        <Field label="Upload an image" hint="JPEG, PNG or WebP, up to 8 MB."><input type="file" name="image" required accept="image/jpeg,image/png,image/webp" /></Field>
-        <button className="button primary" disabled={state.busy}>{state.busy ? 'Uploading…' : 'Upload image'}</button>
-      </form>}
-      {!uploadsEnabled && <p className="muted">Image uploads are available after storage is configured.</p>}
-      <Feedback state={state} />
-      {assets.length === 0 ? <p className="empty">No images in your library yet.</p> : (
-        <ul className="image-grid">{assets.map((asset) => <MediaThumbnail key={asset.id} asset={asset} />)}</ul>
-      )}
-    </section>
-  )}</Resource>
-}
-
-const enquiryLabels = { NEW: 'New', IN_PROGRESS: 'In progress', CLOSED: 'Closed' }
-
-function Enquiry({ entry, onExpired }) {
-  const [state, save] = useSave(onExpired)
-  const [shownStatus, setShownStatus] = useState(entry.status)
-  return <li className="enquiry">
-    <div className="section-heading"><h2>{entry.name}</h2><DateTime value={entry.createdAt} /></div>
-    <div className="enquiry-contact">{entry.email && <span>{entry.email}</span>}{entry.phone && <span>{entry.phone}</span>}</div>
-    <p>{entry.message}</p>
-    <form className="actions" onSubmit={async (event) => {
-      event.preventDefault()
-      const status = new FormData(event.currentTarget).get('status')
-      if (await save(() => adminApi(`/enquiries/${entry.id}`, { method: 'PUT', data: { status } }), 'Enquiry updated.')) setShownStatus(status)
-    }}>
-      <Field label="Status"><select name="status" defaultValue={shownStatus}>
-        {Object.entries(enquiryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select></Field>
-      <button className="button" disabled={state.busy}>{state.busy ? 'Saving…' : 'Update status'}</button>
-    </form>
-    <Feedback state={state} />
-  </li>
-}
-
-export function Enquiries({ onExpired }) {
-  return <Resource path="/enquiries" onExpired={onExpired}>{(data) => data.length === 0
-    ? <p className="empty">No enquiries yet.</p>
-    : <ul className="enquiry-list">{data.map((entry) => <Enquiry key={entry.id} entry={entry} onExpired={onExpired} />)}</ul>}
-  </Resource>
-}
-
-const fields = [
-  ['businessName', 'Business name', 'text', 100], ['contactEmail', 'Contact email', 'email', 254],
-  ['contactPhone', 'Contact phone', 'tel', 35], ['address', 'Address', 'text', 500],
-  ['instagramUrl', 'Instagram URL', 'url', 500], ['linkedinUrl', 'LinkedIn URL', 'url', 500],
-]
-
-export function Settings({ onExpired }) {
-  const [state, save] = useSave(onExpired)
-  return <Resource path="/settings" onExpired={onExpired}>{(data) => (
-    <form className="editor" onSubmit={(event) => {
-      event.preventDefault()
-      const form = new FormData(event.currentTarget)
-      const values = Object.fromEntries(fields.map(([key]) => [key, form.get(key).trim() || null]))
-      save(() => adminApi('/settings', { method: 'PUT', data: values }), 'Business settings saved.')
-    }}>
-      <h2>Business details</h2>
-      {fields.map(([key, label, type, maxLength]) => (
-        <Field label={label} key={key}>{key === 'address'
-          ? <textarea name={key} defaultValue={data[key] ?? ''} rows={4} maxLength={maxLength} />
-          : <input name={key} defaultValue={data[key] ?? ''} type={type} maxLength={maxLength} required={key === 'businessName'} />}</Field>
-      ))}
-      <Feedback state={state} />
-      <button className="button primary" disabled={state.busy}>{state.busy ? 'Saving…' : 'Save business details'}</button>
-    </form>
-  )}</Resource>
 }

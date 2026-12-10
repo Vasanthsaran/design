@@ -1,5 +1,5 @@
-import { db } from './client.ts'
-import { adminEmail, hashPassword, newPassword } from '../services/password.ts'
+import { db } from './prisma-client.ts'
+import { adminEmail, hashPassword, newPassword } from '../services/admin-passwords.ts'
 
 try {
   const email = adminEmail.parse(process.argv[2])

@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express'
 import { z } from 'zod'
 import { HttpError, ok } from '../middleware/http.ts'
-import { findService, listServices } from '../services/catalogue.ts'
+import { findService, listServices } from '../services/service-catalogue.ts'
 
 const serviceSlug = z.string().max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 

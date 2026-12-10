@@ -1,6 +1,7 @@
-export { default as services } from '../backend/prisma/services.json'
+import { useEffect, useState } from 'react'
+import bundledServices from '../../../backend/prisma/services.json'
 
-export const serviceUpdates = {
+const serviceUpdates = {
   'construction-works': {
     title: 'Construction',
     summary: 'Residential and commercial building construction.',
@@ -24,7 +25,7 @@ export const serviceUpdates = {
   },
 }
 
-export const additionalServices = [
+const additionalServices = [
   {
     id: 'plans-and-design',
     title: 'Plans & Design',
@@ -45,5 +46,39 @@ export const additionalServices = [
   },
 ]
 
-// shortcut: bundle owner-approved projects here until a public project feed is available.
-export const projects = []
+// shortcut: apply the rebrand in the frontend until the published catalogue carries the updates.
+function publicCatalogue(services) {
+  return [
+    ...services.map((service) => ({ ...service, ...serviceUpdates[service.id] })),
+    ...additionalServices.filter(({ id }) => !services.some((service) => service.id === id)),
+  ]
+}
+
+const fallback = publicCatalogue(bundledServices.map((service) => ({
+  ...service,
+  imageUrl: `/service-photos/${service.id}.webp`,
+})))
+export const apiOrigin = (import.meta.env.VITE_API_ORIGIN ?? '').replace(/\/+$/, '')
+
+export function useServiceCatalogue() {
+  const [services, setServices] = useState(fallback)
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function load() {
+      const response = await fetch(`${apiOrigin}/api/services`, { signal: controller.signal })
+      if (!response.ok) return
+      const result = await response.json()
+      if (!controller.signal.aborted && result.success === true && Array.isArray(result.data)) {
+        setServices(publicCatalogue(result.data))
+      }
+    }
+
+    // Keep the bundled catalogue visible during API outages and static-only hosting.
+    load().catch(() => {})
+    return () => controller.abort()
+  }, [])
+
+  return services
+}

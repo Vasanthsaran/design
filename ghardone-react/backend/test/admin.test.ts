@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { test } from 'node:test'
 import { app } from '../src/app.ts'
-import { db } from '../src/database/client.ts'
+import { db } from '../src/database/prisma-client.ts'
 
 test('admin endpoints require a live session and writes require the workspace origin', async (t) => {
   const { ADMIN_TEST_EMAIL: email, ADMIN_TEST_PASSWORD: password } = process.env

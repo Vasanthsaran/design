@@ -1,8 +1,8 @@
 import express, { Router } from 'express'
-import { login, logout, session } from '../controllers/admin-auth.ts'
-import { getAdminImage, getMedia, uploadMedia } from '../controllers/admin-media.ts'
-import { getDashboard, getEnquiries, getProjects, getServices, getSettings, saveEnquiry, saveProject, saveService, saveSettings } from '../controllers/admin-workspace.ts'
-import { adminRequest, requireAdmin } from '../middleware/admin.ts'
+import { login, logout, session } from '../controllers/admin-auth-controller.ts'
+import { getAdminImage, getMedia, uploadMedia } from '../controllers/media-controller.ts'
+import { getDashboard, getEnquiries, getProjects, getServices, getSettings, saveEnquiry, saveProject, saveService, saveSettings } from '../controllers/workspace-controller.ts'
+import { adminRequest, requireAdmin } from '../middleware/admin-session.ts'
 
 const json = express.json({ limit: '32kb' })
 export const admin = Router()

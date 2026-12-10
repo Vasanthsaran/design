@@ -1,7 +1,7 @@
 import type { Request, RequestHandler } from 'express'
 import { env } from '../config/env.ts'
-import { db } from '../database/client.ts'
-import { adminIdentity, sessionHash } from '../services/admin-auth.ts'
+import { db } from '../database/prisma-client.ts'
+import { adminIdentity, sessionHash } from '../services/admin-sessions.ts'
 import { HttpError } from './http.ts'
 
 const secure = env.ADMIN_ORIGIN?.startsWith('https:') ?? process.env.NODE_ENV === 'production'

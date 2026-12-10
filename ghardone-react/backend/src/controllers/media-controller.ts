@@ -5,11 +5,11 @@ import { NoSuchKey } from '@aws-sdk/client-s3'
 import type { RequestHandler, Response } from 'express'
 import { z } from 'zod'
 import { log } from '../config/logger.ts'
-import { db } from '../database/client.ts'
+import { db } from '../database/prisma-client.ts'
 import { HttpError, ok } from '../middleware/http.ts'
-import { recordChange } from '../services/admin-workspace.ts'
+import { recordChange } from '../services/workspace-data.ts'
 import { mediaStorage } from '../services/media-storage.ts'
-import { validate } from './admin-workspace.ts'
+import { validate } from './workspace-controller.ts'
 
 const mediaFields = { id: true, name: true, contentType: true, publicPath: true, createdAt: true } as const
 const supported = ['image/jpeg', 'image/png', 'image/webp'] as const

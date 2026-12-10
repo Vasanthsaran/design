@@ -4,7 +4,7 @@ const ticks = [
   { x: 52.5, y: 12, delay: 210 },
 ]
 
-export default function Ruler() {
+export default function SectionRuler() {
   return (
     <div className="band-ruler" aria-hidden="true">
       <svg viewBox="0 0 105 28" width="105" height="28">

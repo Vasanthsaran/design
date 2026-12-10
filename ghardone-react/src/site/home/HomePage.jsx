@@ -1,29 +1,21 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import Ruler from './Ruler.jsx'
-import { projects } from './data.js'
-import { apiOrigin, useServices } from './useServices.js'
-import businessDefaults from '../backend/prisma/business-defaults.json'
-import './theme.css'
-import './services.css'
-import './home.css'
+import SectionRuler from './SectionRuler.jsx'
+import { apiOrigin, useServiceCatalogue } from '../services/useServiceCatalogue.js'
+import businessDefaults from '../../../backend/prisma/business-defaults.json'
+import '../shared/site-theme.css'
+import '../services/service-catalogue.css'
+import './home-page.css'
 
-const publishedProjects = projects.filter((project) => (
-  project.published === true && project.title?.trim() && project.imageUrl?.trim() &&
-  project.location?.trim() && project.description?.trim()
-))
-const navLinks = [
-  ...(publishedProjects.length ? ['Work'] : []),
-  'Services', 'About', 'Contact',
-]
+const navLinks = ['Services', 'About', 'Contact']
 const heroBenefits = [
   ['quality', 'Quality Craftsmanship'],
   ['solutions', 'End-to-End Solutions'],
   ['materials', 'Premium Materials'],
 ]
 
-function Home() {
-  const services = useServices()
+function HomePage() {
+  const services = useServiceCatalogue()
   const [business, setBusiness] = useState(businessDefaults)
   const businessName = business.businessName === businessDefaults.businessName ? 'Ghar One' : business.businessName
 
@@ -90,7 +82,7 @@ function Home() {
                 <svg className="hero-tagline-icon" aria-hidden="true" viewBox="0 0 24 24">
                   <use href="/home-hero-icons.svg#home" />
                 </svg>{' '}
-                services in one place.
+                works in one place.
               </p>
               <div className="hero-actions">
                 <a className="hero-button hero-button--primary" href="#contact">Discuss Your Project</a>
@@ -110,30 +102,6 @@ function Home() {
       </header>
 
       <main>
-        {publishedProjects.length > 0 && <section className="band work-band" id="work" aria-labelledby="work-heading" data-reveal>
-          <Ruler />
-          <h2 className="section-label-row" id="work-heading">Recent Work</h2>
-          <div className="hairline" aria-hidden="true" />
-
-          <ul className="work-list">
-            {publishedProjects.map((project, i) => (
-              <li key={project.slug} className={i === 0 ? 'work-row work-row--first' : 'work-row'}
-                style={{ '--row-delay': `${480 + i * 80}ms` }}>
-                <div className="work-thumb">
-                  <img src={project.imageUrl} alt={project.alt || project.title} width="100" height="68" loading="lazy" />
-                </div>
-                <div className="work-copy">
-                  <div className="work-title-mask">
-                    <h3 className="work-title">{project.title}</h3>
-                  </div>
-                  <p className="work-details">{project.location}<br />{project.description}</p>
-                </div>
-                <div className="work-row-rule" aria-hidden="true" />
-              </li>
-            ))}
-          </ul>
-        </section>}
-
         <section className="band recent" id="services" aria-labelledby="services-heading">
           <div className="frame">
             <div className="section-row">
@@ -161,7 +129,7 @@ function Home() {
         </section>
 
         <section className="band studio-band" id="about" aria-labelledby="about-heading" data-reveal>
-          <Ruler />
+          <SectionRuler />
           <h2 className="section-label-row" id="about-heading">About</h2>
           <p className="studio-statement">
             Ghar One is an online company that brings all your home services together at affordable prices. We provide end-to-end solutions for residential and commercial projects, from planning and design through construction, interiors, renovation, and maintenance.
@@ -170,7 +138,7 @@ function Home() {
       </main>
 
       <footer className="band site-footer" id="contact" data-reveal>
-        <Ruler />
+        <SectionRuler />
         <div className="footer-grid">
           <div>
             <h2 className="footer-heading">Contact Us</h2>
@@ -201,4 +169,4 @@ function Home() {
   )
 }
 
-createRoot(document.getElementById('root')).render(<Home />)
+createRoot(document.getElementById('root')).render(<HomePage />)

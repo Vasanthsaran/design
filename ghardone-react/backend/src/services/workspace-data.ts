@@ -1,4 +1,4 @@
-import { db } from '../database/client.ts'
+import { db } from '../database/prisma-client.ts'
 import type { Prisma } from '../generated/prisma/client.ts'
 import defaults from '../../prisma/business-defaults.json' with { type: 'json' }
 

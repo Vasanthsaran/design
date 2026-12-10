@@ -1,4 +1,4 @@
-import { db } from './client.ts'
+import { db } from './prisma-client.ts'
 import services from '../../prisma/services.json' with { type: 'json' }
 
 try {

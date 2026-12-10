@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { db } from '../database/client.ts'
+import { db } from '../database/prisma-client.ts'
 import { HttpError } from '../middleware/http.ts'
-import { verifyPassword } from './password.ts'
+import { verifyPassword } from './admin-passwords.ts'
 
 const sessionLifetime = 8 * 60 * 60 * 1000
 export const adminIdentity = { id: true, email: true, role: true } as const

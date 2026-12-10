@@ -3,8 +3,8 @@ import express from 'express'
 import helmet from 'helmet'
 import { env } from './config/env.ts'
 import { handleError, HttpError, logRequest } from './middleware/http.ts'
-import { admin } from './routes/admin.ts'
-import { api } from './routes/api.ts'
+import { admin } from './routes/admin-routes.ts'
+import { api } from './routes/public-routes.ts'
 
 export const app = express()
 app.disable('x-powered-by')

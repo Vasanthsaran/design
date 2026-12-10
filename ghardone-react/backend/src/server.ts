@@ -1,7 +1,7 @@
 import { app } from './app.ts'
 import { env } from './config/env.ts'
 import { log } from './config/logger.ts'
-import { db } from './database/client.ts'
+import { db } from './database/prisma-client.ts'
 
 const server = app.listen(env.PORT, env.HOST, () => {
   log('info', 'server_listening', { host: env.HOST, port: env.PORT })

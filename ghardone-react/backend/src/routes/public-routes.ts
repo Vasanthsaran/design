@@ -1,7 +1,7 @@
 import { Router } from 'express'
-import { getSettings } from '../controllers/admin-workspace.ts'
-import { getPublicImage } from '../controllers/admin-media.ts'
-import { getService, getServices } from '../controllers/catalogue.ts'
+import { getSettings } from '../controllers/workspace-controller.ts'
+import { getPublicImage } from '../controllers/media-controller.ts'
+import { getService, getServices } from '../controllers/service-catalogue-controller.ts'
 import { getHealth } from '../controllers/health.ts'
 
 export const api = Router()
