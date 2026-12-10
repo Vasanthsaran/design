@@ -4,7 +4,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>GharDone — Architectural Studio &amp; Interior Design</title>
+  <title>Nice Home Place | Ghar One</title>
+  <meta name="description" content="One company for all your home needs, all in one place.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;600;700&display=swap" rel="stylesheet">
@@ -12,10 +13,11 @@
     href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&family=Tinos:ital,wght@0,400;0,700;1,400;1,700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="services.css">
+  <link rel="stylesheet" href="ghardone-react/public/home-hero.css">
   <style>
     :root {
       --paper: #ffffff;
-      --hero-ground: #888888;
+      --hero-ground: #32342f;
       --photo-ground-proj: #d1d1d1;
       --ink: #050505;
       --muted: #767676;
@@ -100,37 +102,8 @@
     .hero {
       position: relative;
       width: 100%;
-      height: 763px;
       background-color: var(--hero-ground);
       overflow: hidden;
-    }
-
-    .hero-media {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-    }
-
-    .hero-media img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center;
-      transform: scale(1);
-      will-change: transform;
-    }
-
-    .hero-media::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg,
-          rgba(5, 5, 5, 0.28) 0%,
-          rgba(5, 5, 5, 0.14) 40%,
-          rgba(5, 5, 5, 0.34) 100%);
-      pointer-events: none;
     }
 
     .site-nav {
@@ -195,39 +168,6 @@
     .nav-link:focus-visible::after {
       transform: scaleX(1);
       transform-origin: left center;
-    }
-
-    .hero-headline-wrap {
-      position: absolute;
-      top: 220px;
-      left: var(--margin-x);
-      right: var(--margin-x);
-      z-index: 5;
-      overflow: hidden;
-    }
-
-    .hero-headline {
-      font-size: 58px;
-      line-height: 58px;
-      font-weight: 400;
-      letter-spacing: -2px;
-      color: var(--paper);
-      white-space: nowrap;
-    }
-
-    .hero-caption {
-      position: absolute;
-      left: var(--margin-x);
-      right: var(--margin-x);
-      bottom: 20px;
-      z-index: 5;
-      display: flex;
-      align-items: center;
-      gap: 64px;
-      font-size: 12px;
-      line-height: 16px;
-      font-weight: 400;
-      color: var(--paper);
     }
 
     /* =========================================
@@ -552,24 +492,6 @@
       transition: opacity 400ms ease-out 420ms;
     }
 
-    .js-motion .hero-headline {
-      transform: translateY(105%);
-    }
-
-    .js-motion .hero.is-loaded .hero-headline {
-      transform: translateY(0);
-      transition: transform 700ms var(--ease-out-firm) 400ms;
-    }
-
-    .js-motion .hero-caption {
-      opacity: 0;
-    }
-
-    .js-motion .hero.is-loaded .hero-caption {
-      opacity: 1;
-      transition: opacity 500ms ease-out 1100ms;
-    }
-
     /* Studio Statement Reveal */
     .js-motion .studio-band .ruler-tick {
       transform: scaleY(0);
@@ -656,12 +578,6 @@
        RESPONSIVE: <= 1100px
        ========================================= */
     @media (max-width: 1100px) {
-      .hero-headline {
-        font-size: 46px;
-        line-height: 48px;
-        white-space: normal;
-      }
-
       .work-title {
         font-size: 42px;
         line-height: 44px;
@@ -691,35 +607,12 @@
         height: 24px;
       }
 
-      .hero {
-        height: 580px;
-      }
-
       .site-nav {
         padding: 18px var(--margin-x);
       }
 
       .nav-links {
         gap: 16px;
-      }
-
-      .hero-headline-wrap {
-        top: 170px;
-      }
-
-      .hero-headline {
-        font-size: 39px;
-        line-height: 41px;
-        letter-spacing: -1.4px;
-        white-space: normal;
-      }
-
-      .hero-caption {
-        flex-wrap: wrap;
-        gap: 8px 18px;
-        font-size: 10px;
-        line-height: 14px;
-        bottom: 18px;
       }
 
       .studio-band {
@@ -793,8 +686,6 @@
       .js-motion .site-nav-rule,
       .js-motion .brand,
       .js-motion .nav-links,
-      .js-motion .hero-headline,
-      .js-motion .hero-caption,
       .js-motion .studio-band .ruler-tick,
       .js-motion .studio-statement,
       .js-motion .work-band .ruler-tick,
@@ -831,46 +722,51 @@
   <header class="band hero" id="top">
     <div class="band-ruler" aria-hidden="true" data-ruler></div>
 
-    <div class="hero-media">
-      <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/0.jpg"
-        alt="Modern single-storey house at dusk with warm amber light spilling from tall glazing, dark vertical timber screening, flat roofline and pale paved forecourt"
-        width="1440" height="763" data-img="0">
-    </div>
-
     <nav class="site-nav" aria-label="Primary">
-      <a href="#top" class="brand">GharDone</a>
+      <a href="#top" class="brand">Ghar One</a>
       <ul class="nav-links">
         <li><a href="#work" class="nav-link">Work</a></li>
-        <li><a href="#about" class="nav-link">About</a></li>
         <li><a href="#services" class="nav-link">Services</a></li>
+        <li><a href="#about" class="nav-link">About</a></li>
         <li><a href="#contact" class="nav-link">Contact</a></li>
       </ul>
       <div class="site-nav-rule" aria-hidden="true"></div>
     </nav>
 
-    <div class="hero-headline-wrap">
-      <h1 class="hero-headline">Shaping Spaces, Building Futures</h1>
-    </div>
-
-    <div class="hero-caption">
-      <span>GharDone</span>
-      <span>Shaping Spaces, Building Futures</span>
-      <span>Scroll to Explore</span>
+    <div class="hero-content">
+      <div class="hero-stage">
+        <div class="hero-media">
+          <img src="ghardone-react/public/home-hero.webp" alt="" width="1536" height="1024" fetchpriority="high">
+        </div>
+        <div class="hero-copy">
+          <h1 class="hero-headline">Beautiful Spaces.<br> Exceptional Craftsmanship.</h1>
+          <p>
+            All your <span class="hero-tagline-home">home&nbsp;</span><svg class="hero-tagline-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="ghardone-react/public/home-hero-icons.svg#home"></use></svg>
+            services in one place.
+          </p>
+          <div class="hero-actions">
+            <a class="hero-button hero-button--primary" href="#contact">Discuss Your Project</a>
+          </div>
+        </div>
+      </div>
+      <ul class="hero-benefits">
+        <li>
+          <svg aria-hidden="true" viewBox="0 0 32 32"><use href="ghardone-react/public/home-hero-icons.svg#quality"></use></svg>
+          <span>Quality Craftsmanship</span>
+        </li>
+        <li>
+          <svg aria-hidden="true" viewBox="0 0 32 32"><use href="ghardone-react/public/home-hero-icons.svg#solutions"></use></svg>
+          <span>End-to-End Solutions</span>
+        </li>
+        <li>
+          <svg aria-hidden="true" viewBox="0 0 32 32"><use href="ghardone-react/public/home-hero-icons.svg#materials"></use></svg>
+          <span>Premium Materials</span>
+        </li>
+      </ul>
     </div>
   </header>
 
   <main>
-    <!-- =========================================
-         BAND 2: STUDIO STATEMENT
-         ========================================= -->
-    <section class="band studio-band" id="about" data-reveal>
-      <div class="band-ruler" aria-hidden="true" data-ruler></div>
-      <p class="studio-statement">
-        GharDone is an architectural studio driven by innovation, precision, and timeless design. We create spaces that
-        inspire, endure, and elevate everyday living.
-      </p>
-    </section>
-
     <!-- =========================================
          BAND 3: FEATURED WORK INDEX
          ========================================= -->
@@ -991,17 +887,17 @@
               <img src="service-photos/construction-works.webp"
                 alt="Reference image of a brick and concrete house under construction" loading="lazy">
             </div>
-            <div class="project-title">Construction Works</div>
-            <div class="project-loc">New builds, extensions and structural work.</div>
+            <div class="project-title">Construction</div>
+            <div class="project-loc">Residential and commercial building construction.</div>
           </a>
 
           <a href="services.html#interior-designs" class="project-card reveal-card" data-reveal
             style="--card-delay: 80ms;">
             <div class="photo-box">
               <img src="service-photos/interior-designs.webp"
-                alt="Reference image of a sunlit living room with oak joinery" loading="lazy">
+                alt="Finished living room with timber cabinetry and a cream sofa" loading="lazy">
             </div>
-            <div class="project-title">Interior Designs</div>
+            <div class="project-title">Interior Design</div>
             <div class="project-loc">Complete interiors for every room of your home.</div>
           </a>
 
@@ -1037,7 +933,7 @@
           <a href="services.html#electrical" class="project-card reveal-card" data-reveal style="--card-delay: 80ms;">
             <div class="photo-box">
               <img src="service-photos/electrical.webp"
-                alt="Reference image of ceiling lights and wall switches in a hallway" loading="lazy">
+                alt="Electrician fitting a wall switchboard" loading="lazy">
             </div>
             <div class="project-title">Electrical</div>
             <div class="project-loc">Wiring, fittings and lighting layouts.</div>
@@ -1049,7 +945,7 @@
                 alt="Reference image of supply lines and a drain trap below a sink" loading="lazy">
             </div>
             <div class="project-title">Plumbing</div>
-            <div class="project-loc">Water supply, drainage and fixtures.</div>
+            <div class="project-loc">Borewell drilling, water supply, drainage, and plumbing fixtures.</div>
           </a>
 
           <a href="services.html#tiles-and-granites" class="project-card reveal-card" data-reveal
@@ -1061,8 +957,34 @@
             <div class="project-title">Tiles &amp; Granites</div>
             <div class="project-loc">Tiles for floors and walls, and granite for countertops.</div>
           </a>
+
+          <a href="services.html#plans-and-design" class="project-card reveal-card" data-reveal
+            style="--card-delay: 0ms;">
+            <div class="photo-box">
+              <img src="service-photos/plans-and-design.webp" alt="Printed CAD floor plan on a drafting table" loading="lazy">
+            </div>
+            <div class="project-title">Plans &amp; Design</div>
+            <div class="project-loc">2D and 3D plans for your home.</div>
+          </a>
+
+          <a href="services.html#services-and-material-supply" class="project-card reveal-card" data-reveal
+            style="--card-delay: 80ms;">
+            <div class="photo-box">
+              <img src="service-photos/services-and-material-supply.webp" alt="Construction and interior finishing materials" loading="lazy">
+            </div>
+            <div class="project-title">Services &amp; Material Supply</div>
+            <div class="project-loc">Sourcing and supplying materials for construction and interiors.</div>
+          </a>
         </div>
       </div>
+    </section>
+
+    <section class="band studio-band" id="about" aria-labelledby="about-heading" data-reveal>
+      <div class="band-ruler" aria-hidden="true" data-ruler></div>
+      <h2 class="section-label-row" id="about-heading">About</h2>
+      <p class="studio-statement">
+        Ghar One is an online company that brings all your home services together at affordable prices. We provide end-to-end solutions for residential and commercial projects, from planning and design through construction, interiors, renovation, and maintenance.
+      </p>
     </section>
   </main>
 
@@ -1078,7 +1000,7 @@
         <div class="footer-rule" aria-hidden="true"></div>
         <div class="footer-lines">
           <a href="tel:+919603406225" class="footer-link">+91 96034 06225</a>
-          <a href="mailto:blubuildersanddesigners@gmail.com" class="footer-link">Email GharDone</a>
+          <a href="mailto:blubuildersanddesigners@gmail.com" class="footer-link">Email Ghar One</a>
         </div>
       </div>
 
@@ -1105,7 +1027,7 @@
     <div class="footer-silence" aria-hidden="true"></div>
 
     <div class="footer-copyright">
-      <span>&copy; 2025 GharDone. All Rights Reserved.</span>
+      <span>&copy; 2025 Ghar One. All Rights Reserved.</span>
       <span>Website by <a href="#top" class="footer-credit-link">Designn_code</a></span>
     </div>
   </footer>

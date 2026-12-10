@@ -14,12 +14,18 @@ const publishedProjects = projects.filter((project) => (
 ))
 const navLinks = [
   ...(publishedProjects.length ? ['Work'] : []),
-  'About', 'Services', 'Contact',
+  'Services', 'About', 'Contact',
+]
+const heroBenefits = [
+  ['quality', 'Quality Craftsmanship'],
+  ['solutions', 'End-to-End Solutions'],
+  ['materials', 'Premium Materials'],
 ]
 
 function Home() {
   const services = useServices()
   const [business, setBusiness] = useState(businessDefaults)
+  const businessName = business.businessName === businessDefaults.businessName ? 'Ghar One' : business.businessName
 
   useEffect(() => {
     const controller = new AbortController()
@@ -29,7 +35,7 @@ function Home() {
       const body = await response.json()
       if (!controller.signal.aborted && body.success === true && body.data?.businessName) setBusiness(body.data)
     }
-    loadSettings().catch(() => {})
+    loadSettings().catch(() => { })
     return () => controller.abort()
   }, [])
 
@@ -62,13 +68,8 @@ function Home() {
   return (
     <>
       <header className="band hero" id="top">
-        <div className="hero-media">
-          <img src="https://images.tryjuice.ai/assets/gen_U_G1Xl8A9g8ykIZ04iu77D8M/0.jpg" width="1440" height="763"
-            alt="Modern single-storey house at dusk with warm amber light spilling from tall glazing, dark vertical timber screening, flat roofline and pale paved forecourt" />
-        </div>
-
         <nav className="site-nav" aria-label="Primary">
-          <a href="#top" className="brand">{business.businessName}</a>
+          <a href="#top" className="brand">{businessName}</a>
           <ul className="nav-links">
             {navLinks.map((label) => (
               <li key={label}><a href={`#${label.toLowerCase()}`} className="nav-link">{label}</a></li>
@@ -77,21 +78,38 @@ function Home() {
           <div className="site-nav-rule" aria-hidden="true" />
         </nav>
 
-        <div className="hero-copy">
-          <h1 className="hero-headline">Home Construction &amp; Interiors</h1>
-          <p>From building plans to the final finishes.</p>
-          <a className="chip-btn hero-cta" href="#contact">Discuss Your Project</a>
+        <div className="hero-content">
+          <div className="hero-stage">
+            <div className="hero-media">
+              <img src="/home-hero.webp" alt="" width="1536" height="1024" fetchPriority="high" />
+            </div>
+            <div className="hero-copy">
+              <h1 className="hero-headline">Beautiful Spaces.<br /> Exceptional Craftsmanship.</h1>
+              <p>
+                All your <span className="hero-tagline-home">home&nbsp;</span>
+                <svg className="hero-tagline-icon" aria-hidden="true" viewBox="0 0 24 24">
+                  <use href="/home-hero-icons.svg#home" />
+                </svg>{' '}
+                services in one place.
+              </p>
+              <div className="hero-actions">
+                <a className="hero-button hero-button--primary" href="#contact">Discuss Your Project</a>
+
+              </div>
+            </div>
+          </div>
+          <ul className="hero-benefits">
+            {heroBenefits.map(([icon, label]) => (
+              <li key={icon}>
+                <svg aria-hidden="true" viewBox="0 0 32 32"><use href={`/home-hero-icons.svg#${icon}`} /></svg>
+                <span>{label}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       </header>
 
       <main>
-        <section className="band studio-band" id="about" data-reveal>
-          <Ruler />
-          <p className="studio-statement">
-            GharDone builds, extends and renovates homes. Our interiors work includes space planning, kitchens, wardrobes and lighting.
-          </p>
-        </section>
-
         {publishedProjects.length > 0 && <section className="band work-band" id="work" aria-labelledby="work-heading" data-reveal>
           <Ruler />
           <h2 className="section-label-row" id="work-heading">Recent Work</h2>
@@ -141,6 +159,14 @@ function Home() {
             </div>
           </div>
         </section>
+
+        <section className="band studio-band" id="about" aria-labelledby="about-heading" data-reveal>
+          <Ruler />
+          <h2 className="section-label-row" id="about-heading">About</h2>
+          <p className="studio-statement">
+            Ghar One is an online company that brings all your home services together at affordable prices. We provide end-to-end solutions for residential and commercial projects, from planning and design through construction, interiors, renovation, and maintenance.
+          </p>
+        </section>
       </main>
 
       <footer className="band site-footer" id="contact" data-reveal>
@@ -151,7 +177,7 @@ function Home() {
             <div className="footer-rule" aria-hidden="true" />
             <div className="footer-lines">
               {business.contactPhone && <a href={`tel:${business.contactPhone.replace(/[^+0-9]/g, '')}`} className="footer-link">Call {business.contactPhone}</a>}
-              {business.contactEmail && <a href={`mailto:${business.contactEmail}`} className="footer-link">Email {business.businessName}</a>}
+              {business.contactEmail && <a href={`mailto:${business.contactEmail}`} className="footer-link">Email {businessName}</a>}
             </div>
           </div>
 
@@ -167,7 +193,7 @@ function Home() {
         <div className="footer-silence" aria-hidden="true" />
 
         <div className="footer-copyright">
-          <span>&copy; 2025 {business.businessName}. All Rights Reserved.</span>
+          <span>&copy; 2025 {businessName}. All Rights Reserved.</span>
           <span>Website by <a href="#top" className="footer-credit-link">Designn_code</a></span>
         </div>
       </footer>

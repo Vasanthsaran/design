@@ -23,7 +23,7 @@ function Services() {
       <div className="frame">
         <div className="section-row">
           <h1 className="section-heading">Our <em>Services</em></h1>
-          <a href="/#services" className="chip-btn">Back to home</a>
+          <a href="/#services" className="chip-btn">Back to Nice Home Place</a>
         </div>
         <div className="section-rule" aria-hidden="true" />
 

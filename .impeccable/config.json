@@ -13,6 +13,15 @@
         ],
         "createdAt": "2026-12-07T07:47:35.811Z",
         "reason": "The requested Services grid reuses the existing Recent Work typography, including Roboto for body text and captions."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "ghardone-architectural-studio-interior-design.html"
+        ],
+        "createdAt": "2026-12-10T09:46:27.022Z",
+        "reason": "Agent: the hero-stage photograph intentionally reaches both edges. Browser renders at 320px, 390px, 768px and 1440px show that the heading, description and buttons are inset by approximately 19px to 108px."
       }
     ]
   }

@@ -9,7 +9,7 @@ import './styles.css'
 const pages = {
   dashboard: ['Dashboard', 'Projects, services and enquiries at a glance.'],
   projects: ['Projects', 'Manage project details, cover images and publication status.'],
-  services: ['Services', 'Manage the services visitors see on the GharDone website.'],
+  services: ['Services', 'Manage the services visitors see on the Ghar One website.'],
   media: ['Media Library', 'Store images for your projects and services.'],
   enquiries: ['Enquiries', 'Review messages and track their status.'],
   settings: ['Settings', 'Update the business details shown on your website.'],
@@ -25,10 +25,10 @@ function Login({ flash, onLogin }) {
   return (
     <main className="login">
       <div className="login-main">
-        <span className="wordmark">GharDone</span>
+        <span className="wordmark">Ghar One</span>
         <section className="login-panel">
           <h1>Admin sign in</h1>
-          <p className="muted">Sign in to manage the GharDone website.</p>
+          <p className="muted">Sign in to manage the Ghar One website.</p>
           {flash && <Notice>{flash}</Notice>}
           <form onSubmit={(event) => {
             event.preventDefault()
@@ -41,7 +41,7 @@ function Login({ flash, onLogin }) {
             <button className="button primary" disabled={status.busy}>{status.busy ? 'Signing in…' : 'Sign in'}</button>
           </form>
         </section>
-        <a className="website-link" href="/">Back to GharDone</a>
+        <a className="website-link" href="/">Back to Ghar One</a>
       </div>
       <img className="login-photo" src="/service-photos/interior-designs.webp" alt="" />
     </main>
@@ -81,7 +81,7 @@ function Workspace({ admin, onExpired, onLogout }) {
       <div className="workspace">
         <aside className="sidebar">
           <div className="sidebar-brand">
-            <a href="#dashboard" className="wordmark">GharDone</a>
+            <a href="#dashboard" className="wordmark">Ghar One</a>
             <span>Admin workspace</span>
           </div>
           <nav aria-label="Admin navigation">
