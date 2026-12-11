@@ -5,6 +5,7 @@ import { getDashboard, getEnquiries, getProjects, getServices, getSettings, save
 import { adminRequest, requireAdmin } from '../middleware/admin-session.ts'
 
 const json = express.json({ limit: '32kb' })
+const serviceJson = express.json({ limit: '512kb' })
 export const admin = Router()
 admin.use(adminRequest)
 admin.post('/login', json, login)
@@ -16,8 +17,8 @@ admin.get('/projects', getProjects)
 admin.post('/projects', json, saveProject)
 admin.put('/projects/:id', json, saveProject)
 admin.get('/services', getServices)
-admin.post('/services', json, saveService)
-admin.put('/services/:id', json, saveService)
+admin.post('/services', serviceJson, saveService)
+admin.put('/services/:id', serviceJson, saveService)
 admin.get('/media', getMedia)
 admin.post('/media', express.raw({ type: 'image/*', limit: '8mb', inflate: false }), uploadMedia)
 admin.get('/media/:id', getAdminImage)

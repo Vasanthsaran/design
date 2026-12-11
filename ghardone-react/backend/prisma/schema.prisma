@@ -60,6 +60,9 @@ model Service {
   summary   String
   intro     String
   items     String[]
+  process   Json           @default("[]")
+  faqs      Json           @default("[]")
+  relatedSlugs String[]    @default([])
   published Boolean        @default(false)
   position  Int            @default(0)
   createdAt DateTime       @default(now())

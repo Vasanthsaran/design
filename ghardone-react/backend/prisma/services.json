@@ -1,30 +1,87 @@
 [
   {
     "id": "construction-works",
-    "title": "Construction Works",
-    "summary": "New builds, extensions and structural work.",
+    "title": "Construction",
+    "summary": "Residential and commercial building construction.",
     "alt": "Reference image of a brick and concrete house under construction",
-    "intro": "From foundations to finishing, we plan and carry out residential construction with attention to structure, safety and a clean handover.",
+    "intro": "From foundations to finishing, we build residential and commercial buildings.\n\nThe scope can cover the building itself as well as masonry, plastering and flooring. Bring any drawings you already have so the discussion can focus on what needs to be built and which finishes belong in the scope.",
     "items": [
       "Residential construction",
-      "Extensions and additions",
-      "Renovation and structural repairs",
+      "Commercial construction",
       "Masonry, plastering and flooring",
       "Site supervision"
+    ],
+    "process": [
+      [
+        "Review the plans",
+        "Share the site location, drawings and whether the building is residential or commercial."
+      ],
+      [
+        "Define the build",
+        "Identify the construction stages, masonry and finishes to include."
+      ],
+      [
+        "Coordinate site work",
+        "Discuss site supervision and the order of work from foundations through finishing."
+      ]
+    ],
+    "faqs": [
+      [
+        "Do you take on commercial construction?",
+        "Yes. Construction is available for residential and commercial buildings."
+      ],
+      [
+        "Can finishing work be included?",
+        "Yes. Masonry, plastering and flooring are part of the construction offering."
+      ]
+    ],
+    "relatedSlugs": [
+      "plans-and-design",
+      "electrical",
+      "plumbing"
     ]
   },
   {
     "id": "interior-designs",
-    "title": "Interior Designs",
+    "title": "Interior Design",
     "summary": "Complete interiors for every room of your home.",
-    "alt": "Reference image of a sunlit living room with oak joinery",
-    "intro": "Calm, practical interiors planned around your space, daylight and the way you live, from first layout to final styling.",
+    "alt": "Finished living room with timber cabinetry and a cream sofa",
+    "intro": "Calm, practical interiors planned around your space, daylight and the way you live, from first layout to final styling.\n\nThe design starts with how you use each room. Layout, storage and lighting can be planned together, with room-specific features such as a modular kitchen, a wardrobe, a TV unit or a pooja room.",
     "items": [
       "Space planning and layouts",
       "Living, bedroom and dining interiors",
       "Modular kitchens and wardrobes",
       "False ceilings and lighting",
       "TV units and pooja rooms"
+    ],
+    "process": [
+      [
+        "Review how you use the rooms",
+        "Share your floor plan, storage needs and the rooms you want to work on."
+      ],
+      [
+        "Develop the layout",
+        "Discuss furniture placement, built-in storage, lighting and false ceilings."
+      ],
+      [
+        "Coordinate the finishes",
+        "Review how cabinetry, lighting and the other selected features fit together in the room."
+      ]
+    ],
+    "faqs": [
+      [
+        "Can I include a modular kitchen and wardrobes?",
+        "Yes. Both modular kitchens and wardrobes are included in the interior design offering."
+      ],
+      [
+        "Can lighting be part of the interior design?",
+        "Yes. Lighting and false ceilings can be planned with the rest of the room."
+      ]
+    ],
+    "relatedSlugs": [
+      "plans-and-design",
+      "electrical",
+      "paint-works"
     ]
   },
   {
@@ -32,13 +89,42 @@
     "title": "Doors and Windows",
     "summary": "Main doors, internal doors and window systems.",
     "alt": "Reference image of a timber entry door beside a tall window",
-    "intro": "Doors and windows made and fitted to suit your openings, finishes and ventilation needs.",
+    "intro": "Doors and windows made and fitted to suit your openings, finishes and ventilation needs.\n\nChoose systems to suit the opening and how you want to use it. The service covers entry and internal doors, windows and sliding systems, along with the frames and hardware that go with them.",
     "items": [
       "Main and internal doors",
       "Windows and sliding systems",
       "Wood, aluminium and UPVC options",
       "Frames, fittings and hardware",
       "Repair and replacement"
+    ],
+    "process": [
+      [
+        "Identify the openings",
+        "List which doors and windows are new, which are being replaced and which need repair."
+      ],
+      [
+        "Choose the system",
+        "Review wood, aluminium or UPVC options alongside ventilation, finish and hardware needs."
+      ],
+      [
+        "Plan the fitting",
+        "Discuss the opening measurements, frames and hardware to include in the work."
+      ]
+    ],
+    "faqs": [
+      [
+        "Do you handle existing doors and windows?",
+        "Yes. Repair and replacement are part of the service."
+      ],
+      [
+        "What materials are available?",
+        "Options include wood, aluminium and UPVC."
+      ]
+    ],
+    "relatedSlugs": [
+      "construction-works",
+      "fabrication-works",
+      "paint-works"
     ]
   },
   {
@@ -46,13 +132,42 @@
     "title": "Paint Works",
     "summary": "Interior and exterior painting and finishes.",
     "alt": "Reference image of a painter rolling ivory paint onto a wall",
-    "intro": "Careful surface preparation and clean application for interior and exterior walls, woodwork and metal.",
+    "intro": "Careful surface preparation and clean application for interior and exterior walls, woodwork and metal.\n\nThe scope can include surface preparation, colour changes and decorative finishes. Existing walls, woodwork and metal can be discussed separately so each surface gets the finish you want.",
     "items": [
       "Interior and exterior painting",
       "Putty, primer and surface preparation",
       "Texture and accent walls",
       "Wood polish and finishes",
       "Repainting and touch-ups"
+    ],
+    "process": [
+      [
+        "Review the surfaces",
+        "List the rooms or exterior areas and identify any woodwork, metal or touch-ups to include."
+      ],
+      [
+        "Select colours and finishes",
+        "Discuss where to use a plain finish, texture, accent colour or wood polish."
+      ],
+      [
+        "Plan preparation and painting",
+        "Agree which surfaces need putty or primer before the selected finish is applied."
+      ]
+    ],
+    "faqs": [
+      [
+        "Do you repaint existing rooms?",
+        "Yes. The service includes repainting and touch-ups as well as new paint work."
+      ],
+      [
+        "Can I request a textured or accent wall?",
+        "Yes. Texture and accent walls are available alongside standard painting."
+      ]
+    ],
+    "relatedSlugs": [
+      "interior-designs",
+      "construction-works",
+      "doors-and-windows"
     ]
   },
   {
@@ -60,41 +175,127 @@
     "title": "Fabrication Works (Iron & Stainless Steel)",
     "summary": "Gates, railings and custom metalwork.",
     "alt": "Reference image of a metal staircase railing and handrail",
-    "intro": "Custom iron and stainless steel fabrication, made to your measurements and fitted on site.",
+    "intro": "Custom iron and stainless steel fabrication, made to your measurements and fitted on site.\n\nIron and stainless steel pieces can be sized for specific openings, stairs or balconies. The service covers gates, grills, railings and handrails as well as custom metal structures.",
     "items": [
       "Gates and grills",
       "Staircase and balcony railings",
       "Stainless steel handrails",
       "Window grills and safety frames",
       "Custom metal structures"
+    ],
+    "process": [
+      [
+        "Share the location and purpose",
+        "Identify where the piece will go and how it needs to be used."
+      ],
+      [
+        "Review the design and dimensions",
+        "Discuss the measurements and whether iron or stainless steel suits the design."
+      ],
+      [
+        "Fabricate and fit",
+        "Confirm the dimensions for fabrication and discuss access for on-site fitting."
+      ]
+    ],
+    "faqs": [
+      [
+        "Can the metalwork be made to measure?",
+        "Yes. Custom pieces are made to your measurements and fitted on site."
+      ],
+      [
+        "Do you make staircase and balcony railings?",
+        "Yes. Both are part of the fabrication offering, along with stainless steel handrails."
+      ]
+    ],
+    "relatedSlugs": [
+      "doors-and-windows",
+      "construction-works",
+      "paint-works"
     ]
   },
   {
     "id": "electrical",
     "title": "Electrical",
     "summary": "Wiring, fittings and lighting layouts.",
-    "alt": "Reference image of ceiling lights and wall switches in a hallway",
-    "intro": "Safe, tidy electrical work for new homes and renovations, planned together with your interiors.",
+    "alt": "Electrician fitting a wall switchboard",
+    "intro": "Safe, tidy electrical work for new homes and renovations, planned together with your interiors.\n\nElectrical work can be coordinated with the layout of a new home or renovation. Discuss the positions of lights, switches, fans and appliances alongside any existing wiring or fittings that need attention.",
     "items": [
       "New wiring and rewiring",
       "Switchboards and fittings",
       "Lighting layouts",
       "Fan, appliance and point installation",
       "Fault finding and repair"
+    ],
+    "process": [
+      [
+        "List your electrical needs",
+        "Identify new fittings, appliances and any existing points or circuits that need attention."
+      ],
+      [
+        "Review the layout",
+        "Discuss lighting, switches and appliance positions with the room and furniture plans in view."
+      ],
+      [
+        "Confirm the work",
+        "Agree which wiring, fittings, installations or repairs fall within the scope."
+      ]
+    ],
+    "faqs": [
+      [
+        "Can you rewire an existing home?",
+        "Yes. The service includes rewiring, fault finding and repair."
+      ],
+      [
+        "Can I include lighting layouts and switchboards?",
+        "Yes. Lighting layouts, switchboards and fittings are all part of the offering."
+      ]
+    ],
+    "relatedSlugs": [
+      "interior-designs",
+      "construction-works",
+      "plumbing"
     ]
   },
   {
     "id": "plumbing",
     "title": "Plumbing",
-    "summary": "Water supply, drainage and fixtures.",
+    "summary": "Borewell drilling, water supply, drainage, and plumbing fixtures.",
     "alt": "Reference image of supply lines and a drain trap below a sink",
-    "intro": "Plumbing for kitchens, bathrooms and the whole home, from new lines to repairs.",
+    "intro": "Plumbing for kitchens, bathrooms and the whole home, from new lines to repairs.\n\nThe plumbing scope can cover individual fixtures or water supply and drainage across the home. Borewell drilling can also be discussed where the project calls for it.",
     "items": [
-      "Water supply and drainage lines",
-      "Bathroom and sanitary fittings",
-      "Kitchen sinks and fixtures",
-      "Leakage detection and repair",
-      "Tank and motor connections"
+      "Borewell drilling",
+      "Water supply",
+      "Drainage",
+      "Plumbing fixtures"
+    ],
+    "process": [
+      [
+        "Identify the areas involved",
+        "Share where you need water supply, drainage or fixtures and whether they are new or existing."
+      ],
+      [
+        "Review water and drainage needs",
+        "Discuss the locations of kitchens, bathrooms and any borewell requirement."
+      ],
+      [
+        "Confirm the scope",
+        "Agree which lines, fixtures and connections the work will cover."
+      ]
+    ],
+    "faqs": [
+      [
+        "Is borewell drilling included in the offering?",
+        "Yes. Borewell drilling is listed alongside water supply, drainage and plumbing fixtures."
+      ],
+      [
+        "Can I enquire about plumbing for a kitchen or bathroom?",
+        "Yes. The service covers kitchens, bathrooms and whole-home plumbing."
+      ]
+    ],
+    "relatedSlugs": [
+      "construction-works",
+      "tiles-and-granites",
+      "electrical"
     ]
   },
   {
@@ -102,11 +303,116 @@
     "title": "Tiles & Granites",
     "summary": "Tiles for floors and walls, and granite for countertops.",
     "alt": "Showroom display with tile samples on the left and granite slabs on the right",
-    "intro": "Explore tile and granite options for your floors, walls and countertops.",
+    "intro": "Explore tile and granite options for your floors, walls and countertops.\n\nCompare the tile options for the surfaces you need to finish and granite slabs for countertops. If you are selecting for several rooms, bring those dimensions and any cabinetry or wall finishes the materials need to sit alongside.",
     "items": [
       "Floor and wall tiles",
       "Granite slabs for countertops"
     ],
-    "uncropped": true
+    "uncropped": true,
+    "process": [
+      [
+        "List the surfaces",
+        "Identify the floors, walls or countertops and bring the dimensions you have."
+      ],
+      [
+        "Compare materials",
+        "Review tile options for floors and walls and granite options for worktops."
+      ],
+      [
+        "Confirm the selection",
+        "Discuss the chosen finish, dimensions and quantities for each area."
+      ]
+    ],
+    "faqs": [
+      [
+        "Are tiles available for both floors and walls?",
+        "Yes. The service offers floor and wall tiles."
+      ],
+      [
+        "Can I choose granite for a countertop?",
+        "Yes. Granite slabs are available for countertops."
+      ]
+    ],
+    "relatedSlugs": [
+      "interior-designs",
+      "plumbing",
+      "services-and-material-supply"
+    ]
+  },
+  {
+    "id": "plans-and-design",
+    "title": "Plans & Design",
+    "summary": "2D and 3D plans for your home.",
+    "alt": "Printed CAD floor plan on a drafting table",
+    "intro": "Plan your home layout and see how the rooms fit together before construction starts.\n\nUse the 2D floor plan to review room sizes, the relationship between spaces and the routes through the home. A 3D design helps you picture the proposed layout before building work begins.",
+    "items": [
+      "2D floor plans",
+      "3D home designs"
+    ],
+    "process": [
+      [
+        "Set out the brief",
+        "Share your site dimensions, the rooms you need and how you want to use them."
+      ],
+      [
+        "Review the 2D plan",
+        "Check room arrangement, access and the spaces you want next to one another."
+      ],
+      [
+        "Explore the 3D design",
+        "Use the 3D view to discuss the proposed home before construction."
+      ]
+    ],
+    "faqs": [
+      [
+        "Can I enquire about both 2D and 3D drawings?",
+        "Yes. The service offers 2D floor plans and 3D home designs."
+      ],
+      [
+        "When can I use the designs?",
+        "The plans and 3D views are intended to help you review the layout before construction starts."
+      ]
+    ],
+    "relatedSlugs": [
+      "construction-works",
+      "interior-designs",
+      "services-and-material-supply"
+    ]
+  },
+  {
+    "id": "services-and-material-supply",
+    "title": "Services & Material Supply",
+    "summary": "Sourcing and supplying materials for construction and interiors.",
+    "alt": "Construction and interior finishing materials",
+    "intro": "We source and supply materials for building construction and interior projects.\n\nSource materials for building work or finishes for an interior project. A material list with specifications, quantities and the stage of work gives the team a starting point for discussing supply.",
+    "items": [
+      "Construction materials",
+      "Interior finishing materials"
+    ],
+    "process": [
+      [
+        "Share the material list",
+        "Identify the construction or finishing materials you need and include any known specifications."
+      ],
+      [
+        "Review the options",
+        "Discuss finishes, quantities and which items still need to be selected."
+      ],
+      [
+        "Confirm the supply scope",
+        "Agree which materials to source and when they are needed for the work."
+      ]
+    ],
+    "faqs": [
+      [
+        "Can I enquire about interior finishing materials?",
+        "Yes. The service covers both construction materials and interior finishing materials."
+      ]
+    ],
+    "relatedSlugs": [
+      "construction-works",
+      "tiles-and-granites",
+      "interior-designs"
+    ]
   }
 ]

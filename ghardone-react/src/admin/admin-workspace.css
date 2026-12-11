@@ -149,6 +149,10 @@ button, a, input, textarea { caret-color: var(--accent); }
 .editor { display: grid; gap: 1.125rem; max-width: 40rem; padding-top: 1rem; border-top: 1px solid var(--rule); }
 .editor h2 { margin-bottom: .25rem; }
 .editor > .button { justify-self: start; }
+.detail-editor, .detail-editor > div { display: grid; gap: .625rem; min-width: 0; }
+.detail-editor { border: 1px solid var(--rule); padding: .75rem; }
+.detail-editor legend { padding-inline: .25rem; font-weight: 700; }
+.detail-editor .button { justify-self: start; }
 .field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
 .check, .actions { display: flex; gap: .625rem; align-items: center; flex-wrap: wrap; }
 .check input { width: 1.125rem; height: 1.125rem; accent-color: var(--accent); }

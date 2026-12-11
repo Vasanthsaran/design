@@ -1,17 +1,18 @@
 import { useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
-import { useServiceCatalogue } from './useServiceCatalogue.js'
+import { catalogueStatus, serviceUrl, useServiceCatalogue } from './useServiceCatalogue.js'
 import ServicePhoto from './ServicePhoto.jsx'
 import '../shared/site-theme.css'
 import './service-catalogue.css'
 import './directory-reset.css'
 
 function ServiceDirectory() {
-  const services = useServiceCatalogue()
+  const { services, status } = useServiceCatalogue()
+  const message = catalogueStatus(services, status)
   const initialHash = useRef(location.hash.slice(1))
 
   useEffect(() => {
-    // The target may appear when either the bundled catalogue or the API renders.
+    // The target may appear after the API response renders.
     if (!initialHash.current || location.hash.slice(1) !== initialHash.current) return
     const target = document.getElementById(initialHash.current)
     if (!target) return
@@ -28,15 +29,16 @@ function ServiceDirectory() {
         </div>
         <div className="section-rule" aria-hidden="true" />
 
+        {message && <p role="status">{message}</p>}
         <nav aria-label="Services">
-          {services.map((s) => <a key={s.id} className="project-title" href={`#${s.id}`}>{s.title}</a>)}
+          {services.map((s) => <a key={s.serviceId} className="project-title" href={serviceUrl(s.slug)}>{s.title}</a>)}
         </nav>
 
         {services.map((s) => (
-          <section key={s.id} className="service-details" id={s.id}>
+          <section key={s.serviceId} className="service-details" id={s.slug}>
             <ServicePhoto service={s} />
             <div>
-              <h2>{s.title}</h2>
+              <h2><a href={serviceUrl(s.slug)}>{s.title}</a></h2>
               <p>{s.intro}</p>
               <ul>{s.items.map((item) => <li key={item}>{item}</li>)}</ul>
             </div>

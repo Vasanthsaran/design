@@ -1,6 +1,6 @@
 # GharDone
 
-GharDone has two public React entry points, the home page at `/` and the service directory at `/services.html`. Both read the published service catalogue from the API. They render the bundled catalogue immediately and keep it available if the API is unreachable. The home page reads editable business details from the API. React keeps its public pages and shared service catalogue in `src/site` and the admin workspace and its screens in `src/admin`. The legacy HTML at the repository root has its own Vercel deployment configuration.
+GharDone serves the React home page at `/`, the service directory at `/services.html`, and service details at `/services/:slug`. The pages read published service content from PostgreSQL through the API. The repository-root Vercel build serves these same React pages.
 
 ## Local development
 
@@ -35,10 +35,15 @@ In another terminal, run `npm run dev` from `ghardone-react` and open the URL pr
 | `GET /api/health` | Database readiness. Returns HTTP 503 if PostgreSQL is unavailable. |
 | `GET /api/services` | Published services ordered by position and slug. |
 | `GET /api/services/:slug` | One published service. Invalid slugs return HTTP 400 and missing services return HTTP 404. |
+| `GET /api/admin/services` | All services and cover references, including drafts. |
+| `POST /api/admin/services` | Create a service. Set `published` to control visibility. |
+| `PUT /api/admin/services/:id` | Update a service by UUID, including publishing or unpublishing through `published`. |
 
 Successful JSON responses use `{ "success": true, "data": ... }`. Errors use `{ "success": false, "error": { "code": "...", "message": "...", "requestId": "..." } }`. The response also carries `X-Request-Id` for correlation with JSON logs. The API logs request metadata without request bodies or headers.
 
-The backend separates routing, controllers, services, middleware, configuration, and database access under `backend/src`. The Prisma schema and SQL migrations in `backend/prisma` cover admins, projects, services, their ordered media, enquiries, business settings, and media assets. Use `npm --prefix backend run db:migrate:dev -- --name descriptive_name` to create migrations locally. Run `db:seed` on a fresh database to add the eight existing services and their image references. Re-running it preserves edits to existing service records.
+The public responses include `slug` and the database UUID as `serviceId`. The legacy `id` field still contains the slug. Details include ordered `process` and `faqs` arrays of two-string pairs and published related services. Admin writes accept `process`, `faqs`, and `relatedSlugs`. Omitted fields keep their current values on updates. Send an empty array to clear a field.
+
+The backend separates routing, controllers, services, middleware, configuration, and database access under `backend/src`. The Prisma schema and SQL migrations in `backend/prisma` cover admins, projects, services, their ordered media, enquiries, business settings, and media assets. Run `db:seed` on a fresh database to add the ten catalogue services and their image references. For an existing database, deploy the migrations. The service page migration backfills detail content for the original slugs, updates copy only where it still matches the original seed, and adds the two previously bundled services to existing published catalogues. Conflicting slugs keep their existing records and publication status.
 
 Run `FRONTEND_ORIGIN=https://frontend.example npm --prefix backend test` against a freshly migrated and seeded development database. The integration checks cover readiness, catalogue order and content, validation, 404 responses, and CORS.
 
@@ -46,11 +51,11 @@ Run `FRONTEND_ORIGIN=https://frontend.example npm --prefix backend test` against
 
 The server-side storage service supports putting, reading, and deleting objects via the AWS SDK. In `backend/.env`, set `S3_BUCKET` and `S3_REGION` to configure an existing bucket. For S3-compatible providers, set `S3_ENDPOINT` and enable `S3_FORCE_PATH_STYLE=true` if the provider requires path-style addressing. Use a private bucket and credentials from the AWS SDK credential chain, such as a workload role or the `AWS_*` settings in the example. Scope access to the bucket and the object operations needed.
 
-The seeded catalogue uses its existing WebP files under React's `public/service-photos`. Phase 1 provides the storage service and asset records for a future media workflow. Public routes are read-only. The admin workspace supports image uploads when S3 storage is configured.
+The seeded catalogue references existing WebP files under React's `public/service-photos`. The admin workspace supports image uploads when S3 storage is configured.
 
 ## Deployment
 
-Build and serve the React `dist` directory, including `index.html`, `services.html`, and `admin.html`. Route `/api` to Express at the reverse proxy when serving both apps on the same origin. For separate origins, set `VITE_API_ORIGIN` when building React and set `FRONTEND_ORIGIN` in the backend environment to the public frontend origin.
+Build and serve the React `dist` directory. Configure the host to internally rewrite `/services/:slug` to `/service-detail.html` while keeping the requested URL in the browser. Vite dev and preview and the repository-root Vercel configuration include this rewrite. Route `/api` to Express when both apps share an origin. For separate origins, including a Vercel frontend with an independently hosted backend, set `VITE_API_ORIGIN` before building React and set `FRONTEND_ORIGIN` on Express to the public frontend origin.
 
 Build the backend with dev dependencies available for Prisma generation and TypeScript compilation. Apply migrations as a separate release step, then start the compiled server with `npm --prefix backend start`. Seed an empty deployment database once if it should start with the existing catalogue. The compiled server accepts runtime environment variables, supports `HOST=0.0.0.0` for a container, and handles termination signals. Use `/api/health` for container readiness.
 
@@ -75,4 +80,4 @@ Project status is managed in the admin workspace. The public site continues to u
 
 ### Admin integration check
 
-On a disposable, migrated and seeded database with a CLI-provisioned test admin, set `ADMIN_TEST_EMAIL` and `ADMIN_TEST_PASSWORD` and run `npm --prefix backend run test:admin`. Use a loopback HTTP admin origin or set `ADMIN_ORIGIN` to the test origin. The test signs in, signs out, and creates the corresponding activity records.
+On a disposable, migrated and seeded database with a CLI-provisioned test admin, set `ADMIN_TEST_EMAIL` and `ADMIN_TEST_PASSWORD` and run `npm --prefix backend run test:admin`. Use a loopback HTTP admin origin or set `ADMIN_ORIGIN` to the test origin. The test covers sign-in, service create and update, publish and unpublish, validation, related service visibility, and sign-out.

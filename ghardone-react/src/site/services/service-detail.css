@@ -1,0 +1,245 @@
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+.service-page {
+  --detail-gap: clamp(24px, 4vw, 64px);
+  --detail-rule: #d6d0c4;
+  padding: clamp(24px, 4vw, 58px) 0 clamp(40px, 6vw, 96px);
+}
+
+.service-page .frame {
+  max-width: 1320px;
+}
+
+.detail-breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin: 0 0 clamp(24px, 4vw, 56px);
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.detail-breadcrumbs li + li::before {
+  content: '/';
+  margin-right: 10px;
+}
+
+.detail-breadcrumbs a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-underline-offset: 3px;
+}
+
+.detail-breadcrumbs li[aria-current] {
+  align-self: center;
+  color: var(--ink);
+}
+
+.detail-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  align-items: center;
+  gap: var(--detail-gap);
+  margin-bottom: clamp(40px, 7vw, 96px);
+}
+
+.detail-hero .section-heading {
+  font-size: clamp(46px, 5.5vw, 82px);
+  line-height: 0.98;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.detail-hero-copy p {
+  max-width: 36ch;
+  margin: 20px 0 26px;
+  color: var(--muted);
+  font-size: clamp(17px, 1.6vw, 23px);
+}
+
+.detail-hero-copy .chip-btn,
+.detail-empty .chip-btn {
+  margin-top: 16px;
+}
+
+.detail-hero .photo-box {
+  height: auto;
+  aspect-ratio: 3 / 2;
+}
+
+.detail-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--detail-gap);
+  padding: clamp(28px, 4vw, 56px) 0;
+  border-top: 1px solid var(--detail-rule);
+}
+
+.detail-heading {
+  margin: 0;
+  font: 400 clamp(30px, 3.3vw, 48px)/1.05 'Tinos', serif;
+  letter-spacing: -0.025em;
+}
+
+.detail-section p,
+.detail-section figcaption,
+.detail-enquiry p {
+  max-width: 62ch;
+  margin: 0;
+  color: var(--muted);
+}
+
+.detail-section p + p {
+  margin-top: 14px;
+}
+
+.detail-section .detail-copy {
+  white-space: pre-line;
+}
+
+.detail-includes,
+.detail-process {
+  margin: 0;
+  padding-left: 1.25em;
+}
+
+.detail-includes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 32px;
+}
+
+.detail-process li + li {
+  margin-top: 20px;
+}
+
+.detail-process .project-title {
+  margin-top: 0;
+  margin-bottom: 4px;
+}
+
+.detail-faq details {
+  border-bottom: 1px solid var(--detail-rule);
+}
+
+.detail-faq details:first-child {
+  border-top: 1px solid var(--detail-rule);
+}
+
+.detail-faq summary {
+  padding: 14px 0;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.detail-faq p {
+  margin-bottom: 16px;
+}
+
+.detail-related,
+.detail-media-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(14px, 1.6vw, 24px);
+}
+
+.detail-related .project-card {
+  text-decoration: none;
+}
+
+.detail-related .project-card:hover h3,
+.detail-related .project-card:focus-visible h3 {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.detail-related .photo-box,
+.detail-media-grid .photo-box {
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+
+.detail-related h3,
+.detail-media-grid h3 {
+  margin-bottom: 4px;
+}
+
+.detail-media-grid figure {
+  margin: 0;
+}
+
+.detail-media-grid figcaption {
+  margin-top: 8px;
+}
+
+.detail-enquiry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: clamp(24px, 4vw, 56px);
+  background: var(--chip-bg);
+  color: var(--paper);
+  scroll-margin-top: 24px;
+}
+
+.detail-enquiry p {
+  margin-top: 8px;
+  color: inherit;
+}
+
+.detail-enquiry .chip-btn {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.detail-enquiry .chip-btn:hover,
+.detail-enquiry .chip-btn:focus-visible {
+  background: #ded8cb;
+}
+
+.service-page :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+.service-page .chip-btn:focus-visible {
+  outline-color: var(--ink);
+}
+
+.detail-enquiry .chip-btn:focus-visible {
+  outline-color: var(--paper);
+}
+
+@media (max-width: 760px) {
+  .detail-hero,
+  .detail-section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .detail-hero .section-heading {
+    font-size: clamp(40px, 9vw, 58px);
+  }
+}
+
+@media (max-width: 540px) {
+  .detail-includes,
+  .detail-related,
+  .detail-media-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-page .photo-box img {
+    transition: none;
+  }
+}

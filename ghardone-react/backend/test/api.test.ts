@@ -28,16 +28,35 @@ test('health and the ordered public catalogue are served from PostgreSQL', async
 
   const catalogue = await fetch(`${base}/api/services`)
   assert.equal(catalogue.status, 200)
-  const expected = fixture.map((service) => ({
-    ...service,
-    imageUrl: `/service-photos/${service.id}.webp`,
-    uncropped: service.uncropped ?? false,
-  }))
+  assert.equal(catalogue.headers.get('cache-control'), 'no-store')
+  const records = await db.service.findMany({ orderBy: { position: 'asc' } })
+  const expected = fixture.map(({ process, faqs, relatedSlugs, ...service }, position) => {
+    const record = records[position]
+    return {
+      ...service,
+      slug: service.id,
+      serviceId: record.id,
+      published: true,
+      position,
+      createdAt: record.createdAt.toISOString(),
+      updatedAt: record.updatedAt.toISOString(),
+      imageUrl: `/service-photos/${service.id}.webp`,
+      uncropped: service.uncropped ?? false,
+    }
+  })
   assert.deepEqual(await catalogue.json(), { success: true, data: expected })
 
-  const detail = await fetch(`${base}/api/services/${fixture.at(-1)?.id}`)
+  const { id, process, faqs, relatedSlugs } = fixture[0]
+  const detail = await fetch(`${base}/api/services/${id}`)
   assert.equal(detail.status, 200)
-  assert.deepEqual(await detail.json(), { success: true, data: expected.at(-1) })
+  assert.equal(detail.headers.get('cache-control'), 'no-store')
+  assert.deepEqual(await detail.json(), {
+    success: true,
+    data: {
+      ...expected[0], process, faqs,
+      relatedServices: relatedSlugs.map((slug) => expected.find((entry) => entry.slug === slug)),
+    },
+  })
 })
 
 test('validation and missing resources share the error envelope', async () => {

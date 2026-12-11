@@ -22,6 +22,15 @@
         ],
         "createdAt": "2026-12-10T09:46:27.022Z",
         "reason": "Agent: the hero-stage photograph intentionally reaches both edges. Browser renders at 320px, 390px, 768px and 1440px show that the heading, description and buttons are inset by approximately 19px to 108px."
+      },
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "files": [
+          "ghardone-react/src/site/services/service-catalogue.css"
+        ],
+        "createdAt": "2026-12-11T14:46:47.140Z",
+        "reason": "Agent: the service detail pages follow the requested existing typography. The shared catalogue styles already use Roboto for body text."
       }
     ]
   }

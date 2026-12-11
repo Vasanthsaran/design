@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { test } from 'node:test'
 import { app } from '../src/app.ts'
@@ -31,6 +32,7 @@ test('admin endpoints require a live session and writes require the workspace or
   }
   const anonymousWrite = await fetch(`${base}/projects`, { method: 'POST', headers: { Origin: origin } })
   assert.equal(anonymousWrite.status, 401)
+  assert.equal((await fetch(`${base}/services`, { method: 'POST', headers: { Origin: origin } })).status, 401)
   assert.equal((await signIn('https://untrusted.invalid', password)).status, 403)
   assert.equal((await signIn(origin, password + 'wrong')).status, 401)
 
@@ -50,6 +52,61 @@ test('admin endpoints require a live session and writes require the workspace or
   assert.equal(data.activeServices, await db.service.count({ where: { published: true } }))
   assert.equal(data.totalProjects, data.publishedProjects + data.draftProjects + data.upcomingProjects)
   assert.ok(data.recentActivity.some((event: { action: string }) => event.action === 'Signed in'))
+
+  const slug = `service-test-${randomUUID()}`
+  const hiddenSlug = `${slug}-hidden`
+  const related = await db.service.findFirstOrThrow({ where: { published: true } })
+  const payload = {
+    slug, title: 'Test service', summary: 'Short description', intro: 'Detailed description',
+    items: ['Offering'], position: 3, published: false,
+    process: [['Review', 'Review the brief']], faqs: [['When?', 'After review']],
+    relatedSlugs: [hiddenSlug, related.slug, slug],
+    cover: null,
+  }
+  const saveService = (values: object, id?: string, clientOrigin = origin) => fetch(
+    `${base}/services${id ? '/' + id : ''}`,
+    { method: id ? 'PUT' : 'POST', headers: { Cookie: cookie, Origin: clientOrigin, 'Content-Type': 'application/json' }, body: JSON.stringify(values) },
+  )
+  const publicCatalogue = base.replace(/\/admin$/, '') + '/services'
+  const bySlug = `${publicCatalogue}/${slug}`
+  const asset = await db.mediaAsset.findFirstOrThrow({ where: { publicPath: { not: null } } })
+  const cover = { assetId: asset.id, alt: 'Example cover', uncropped: true }
+  try {
+    assert.equal((await saveService(payload, undefined, 'https://untrusted.invalid')).status, 403)
+    assert.equal((await saveService({ ...payload, process: [['Missing description']] })).status, 400)
+    assert.equal((await saveService({ ...payload, faqs: [['Question', '   ']] })).status, 400)
+    assert.equal((await saveService({ ...payload, position: -1 })).status, 400)
+    const badCover = await saveService({ ...payload, cover: { ...cover, assetId: randomUUID() } })
+    assert.equal(badCover.status, 400)
+    assert.equal((await badCover.json()).error.code, 'INVALID_REFERENCE')
+
+    const created = await saveService({ ...payload, cover })
+    assert.equal(created.status, 200)
+    const { data: service } = await created.json()
+    assert.equal((await saveService({ ...payload, slug: hiddenSlug })).status, 200)
+    assert.equal((await saveService(payload)).status, 409)
+    assert.equal((await fetch(bySlug)).status, 404)
+    const drafts = (await (await fetch(`${base}/services`, { headers: { Cookie: cookie } })).json()).data
+    assert.equal(drafts.find((entry: { id: string }) => entry.id === service.id).published, false)
+
+    const { process, faqs, ...legacyPayload } = payload
+    assert.equal((await saveService({ ...legacyPayload, published: true, cover }, service.id)).status, 200)
+    const detail = await fetch(bySlug)
+    assert.equal(detail.status, 200)
+    const published = (await detail.json()).data
+    assert.equal(published.serviceId, service.id)
+    assert.equal(published.imageUrl, asset.publicPath)
+    assert.deepEqual(published.process, process)
+    assert.deepEqual(published.faqs, faqs)
+    assert.deepEqual(published.relatedServices.map((entry: { slug: string }) => entry.slug), [related.slug])
+
+    assert.equal((await saveService({ ...payload, published: false }, service.id)).status, 200)
+    assert.equal((await fetch(bySlug)).status, 404)
+    const catalogue = (await (await fetch(publicCatalogue)).json()).data
+    assert.ok(catalogue.every((entry: { slug: string }) => entry.slug !== slug))
+  } finally {
+    await db.service.deleteMany({ where: { slug: { in: [slug, hiddenSlug] } } })
+  }
 
   const logout = (clientOrigin: string) => fetch(`${base}/logout`, {
     method: 'POST', headers: { Origin: clientOrigin, Cookie: cookie },

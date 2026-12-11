@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import ServicePhoto from '../services/ServicePhoto.jsx'
-import { apiOrigin, useServiceCatalogue } from '../services/useServiceCatalogue.js'
+import { apiOrigin, catalogueStatus, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
+import { useScrollReveal } from '../shared/useScrollReveal.js'
 import businessDefaults from '../../../backend/prisma/business-defaults.json'
 import '../shared/site-theme.css'
 import '../services/service-catalogue.css'
@@ -15,7 +16,8 @@ const heroBenefits = [
 ]
 
 function HomePage() {
-  const services = useServiceCatalogue()
+  const { services, status } = useServiceCatalogue()
+  const message = catalogueStatus(services, status)
   const [business, setBusiness] = useState(businessDefaults)
   const businessName = business.businessName === businessDefaults.businessName ? 'Ghar One' : business.businessName
 
@@ -39,23 +41,7 @@ function HomePage() {
     document.getElementById(location.hash.slice(1))?.scrollIntoView()
   }, [])
 
-  useEffect(() => {
-    let observer
-    try {
-      observer = new IntersectionObserver((entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return
-          entry.target.classList.add('is-inview')
-          observer.unobserve(entry.target)
-        })
-      }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' })
-      document.querySelectorAll('[data-reveal]:not(.is-inview)').forEach((el) => observer.observe(el))
-    } catch {
-      // never leave content stuck invisible
-      document.documentElement.classList.remove('js-motion')
-    }
-    return () => observer?.disconnect()
-  }, [services])
+  useScrollReveal(services)
 
   return (
     <>
@@ -110,9 +96,10 @@ function HomePage() {
             </div>
             <div className="section-rule reveal-rule" aria-hidden="true" data-reveal />
 
+            {message && <p role="status">{message}</p>}
             <div className="recent-grid">
               {services.map((s, i) => (
-                <a key={s.id} href={`services.html#${s.id}`} className="project-card reveal-card" data-reveal
+                <a key={s.serviceId} href={serviceUrl(s.slug)} className="project-card reveal-card" data-reveal
                   style={{ '--card-delay': `${(i % 4) * 80}ms` }}>
                   <ServicePhoto service={s} />
                   <div className="project-title">{s.title}</div>

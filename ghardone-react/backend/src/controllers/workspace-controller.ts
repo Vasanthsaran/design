@@ -9,9 +9,11 @@ const uuid = z.uuid()
 const nullable = z.string().trim().max(500).nullable()
 const url = z.url({ protocol: /^https?$/ }).max(500).nullable()
 const cover = z.strictObject({ assetId: uuid, alt: text(250) })
+const slug = z.string().max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+const detailPairs = z.array(z.tuple([text(200), text(1000)])).max(12)
 const listing = {
   title: text(150),
-  slug: z.string().max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  slug,
   position: z.number().int().min(0).max(10000),
 }
 const project = z.strictObject({
@@ -26,6 +28,9 @@ const service = z.strictObject({
   summary: text(300),
   intro: text(5000),
   items: z.array(text(200)).max(40),
+  process: detailPairs.optional(),
+  faqs: detailPairs.optional(),
+  relatedSlugs: z.array(slug).max(12).optional(),
   published: z.boolean(),
   cover: cover.extend({ uncropped: z.boolean() }).nullable(),
 })

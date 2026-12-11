@@ -6,10 +6,12 @@ import { findService, listServices } from '../services/service-catalogue.ts'
 const serviceSlug = z.string().max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 
 export const getServices: RequestHandler = async (_request, response) => {
+  response.set('Cache-Control', 'no-store')
   ok(response, await listServices())
 }
 
 export const getService: RequestHandler = async (request, response) => {
+  response.set('Cache-Control', 'no-store')
   const slug = serviceSlug.safeParse(request.params.slug)
   if (!slug.success) throw new HttpError(400, 'INVALID_REQUEST', 'Invalid service slug')
   const service = await findService(slug.data)
