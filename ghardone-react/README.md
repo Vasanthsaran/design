@@ -55,6 +55,24 @@ The seeded catalogue references existing WebP files under React's `public/servic
 
 ## Deployment
 
+### Render
+
+Create a Node Web Service with the following settings. Express serves the built React pages and the API on the same HTTPS origin.
+
+| Setting | Value |
+| --- | --- |
+| Root Directory | `ghardone-react` |
+| Build Command | `npm ci --include=dev && npm --prefix backend ci --include=dev && npm run build && npm --prefix backend run build` |
+| Pre-Deploy Command | `npm --prefix backend run db:migrate` |
+| Start Command | `npm --prefix backend start` |
+| Health Check Path | `/api/health` |
+
+Set `DATABASE_URL` to the existing database connection URL. For Render Postgres in the same region, use its internal URL. Set `HOST=0.0.0.0`, `NODE_ENV=production`, `NODE_VERSION=24.x`, and `ADMIN_ORIGIN` to the exact public HTTPS origin, such as `https://your-service.onrender.com`. Render supplies `PORT`. Leave `FRONTEND_ORIGIN` and `VITE_API_ORIGIN` unset for this setup.
+
+On Render Free, append `&& npm --prefix backend run db:migrate` to the build command. Seed once only if starting with an empty database and you want the starter services. Use the same HTTPS origin for the site and `/admin.html`.
+
+### Separate frontend and API hosts
+
 Build and serve the React `dist` directory. Configure the host to internally rewrite `/services/:slug` to `/service-detail.html` while keeping the requested URL in the browser. Vite dev and preview and the repository-root Vercel configuration include this rewrite. Route `/api` to Express when both apps share an origin. For separate origins, including a Vercel frontend with an independently hosted backend, set `VITE_API_ORIGIN` before building React and set `FRONTEND_ORIGIN` on Express to the public frontend origin.
 
 Build the backend with dev dependencies available for Prisma generation and TypeScript compilation. Apply migrations as a separate release step, then start the compiled server with `npm --prefix backend start`. Seed an empty deployment database once if it should start with the existing catalogue. The compiled server accepts runtime environment variables, supports `HOST=0.0.0.0` for a container, and handles termination signals. Use `/api/health` for container readiness.
