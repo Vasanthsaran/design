@@ -9,16 +9,17 @@ import { db } from '../database/prisma-client.ts'
 import { HttpError, ok } from '../middleware/http.ts'
 import { recordChange } from '../services/workspace-data.ts'
 import { mediaStorage } from '../services/media-storage.ts'
+import { toWebp, webpContentType } from '../services/media-image.ts'
 import { validate } from './workspace-controller.ts'
 
 const mediaFields = { id: true, name: true, contentType: true, publicPath: true, createdAt: true } as const
-const supported = ['image/jpeg', 'image/png', 'image/webp'] as const
+const supported = ['image/jpeg', 'image/png', webpContentType] as const
 
 function imageType(data: Buffer) {
   if (data.length < 16) return undefined
   if (data.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return 'image/jpeg'
   if (data.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png'
-  if (data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP') return 'image/webp'
+  if (data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP') return webpContentType
 }
 
 export const getMedia: RequestHandler = async (_request, response) => {
@@ -34,11 +35,14 @@ export const uploadMedia: RequestHandler = async (request, response) => {
     throw new HttpError(415, 'INVALID_IMAGE', 'Choose a JPEG, PNG or WebP image.')
   }
   const name = validate(z.string().trim().min(1).max(150), decodeURIComponent(request.get('x-file-name') ?? ''))
-  const objectKey = `media/${randomUUID()}`
-  await mediaStorage.put(objectKey, data, type)
+  const webp = await toWebp(data).catch(() => {
+    throw new HttpError(415, 'INVALID_IMAGE', 'Choose a valid JPEG, PNG or WebP image that can be converted (up to 50 megapixels).')
+  })
+  const objectKey = `media/${randomUUID()}.webp`
+  await mediaStorage.put(objectKey, webp, webpContentType)
   try {
     const saved = await recordChange('Uploaded image', (tx) => tx.mediaAsset.create({
-      data: { name, objectKey, contentType: type, sizeBytes: data.length },
+      data: { name, objectKey, contentType: webpContentType, sizeBytes: webp.length },
       select: mediaFields,
     }), (row) => row.name ?? 'Image')
     ok(response, saved)

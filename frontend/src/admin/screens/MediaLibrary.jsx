@@ -28,7 +28,7 @@ export function MediaLibrary({ onExpired }) {
           reload()
         }
       }}>
-        <Field label="Upload an image" hint="JPEG, PNG or WebP, up to 8 MB."><input type="file" name="image" required accept="image/jpeg,image/png,image/webp" /></Field>
+        <Field label="Upload an image" hint="JPEG, PNG or WebP, up to 8 MB. Images are saved as WebP."><input type="file" name="image" required accept="image/jpeg,image/png,image/webp" /></Field>
         <button className="button primary" disabled={state.busy}>{state.busy ? 'Uploading…' : 'Upload image'}</button>
       </form>}
       {!uploadsEnabled && <p className="muted">Image uploads are available after storage is configured.</p>}

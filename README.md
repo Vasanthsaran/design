@@ -7,7 +7,7 @@ Ghar One serves the React home page at `/`, the service directory at `/services.
 - `frontend/` contains React pages, the admin workspace, and public website assets.
 - `backend/` contains Express routes, application logic, and the Prisma schema and migrations.
 - `scripts/` contains the repository-wide build script used by Render.
-- `legacy-static/` contains the original HTML, CSS, and service photos retained for reference. Render and Vercel serve the React build.
+- `legacy-static/` contains reference HTML, CSS, and featured work photos. It shares the service photos in `frontend/public`. Render and Vercel serve the React build.
 
 ## Local development
 
@@ -59,7 +59,9 @@ Run `FRONTEND_ORIGIN=https://frontend.example npm --prefix backend test` against
 
 The server-side storage service supports putting, reading, and deleting objects via the AWS SDK. In `backend/.env`, set `S3_BUCKET` and `S3_REGION` to configure an existing bucket. For S3-compatible providers, set `S3_ENDPOINT` and enable `S3_FORCE_PATH_STYLE=true` if the provider requires path-style addressing. Use a private bucket and credentials from the AWS SDK credential chain, such as a workload role or the `AWS_*` settings in the example. Scope access to the bucket and the object operations needed.
 
-The seeded catalogue references existing WebP files under `frontend/public/service-photos`. The admin workspace supports image uploads when S3 storage is configured.
+The seeded catalogue references WebP files under `frontend/public/service-photos`. When S3 storage is configured, the admin workspace accepts JPEG, PNG and WebP uploads up to 8 MB and stores them as WebP.
+
+Run `npm --prefix backend run media:convert-webp` with the deployment's database and S3 settings to convert existing JPEG and PNG uploads. The command preserves media IDs and image URLs, keeps the original S3 objects as backups, and skips images already converted. It can be rerun after a failure.
 
 ## Deployment
 

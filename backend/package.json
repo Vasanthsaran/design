@@ -12,8 +12,9 @@
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "prisma db seed",
+    "media:convert-webp": "node --env-file-if-exists=.env src/database/convert-media-to-webp.ts",
     "admin:create": "node --env-file-if-exists=.env src/database/create-super-admin.ts",
-    "test": "node --env-file-if-exists=.env --test test/api.test.ts",
+    "test": "node --env-file-if-exists=.env --test test/api.test.ts test/media-image.test.ts",
     "test:admin": "node --env-file-if-exists=.env --test test/admin.test.ts"
   },
   "dependencies": {
@@ -23,6 +24,7 @@
     "cors": "^2",
     "express": "^5",
     "helmet": "^8",
+    "sharp": "^0.35.6",
     "zod": "^4"
   },
   "devDependencies": {
