@@ -1,8 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm --prefix ghardone-react ci",
-  "buildCommand": "npm --prefix ghardone-react run build",
-  "outputDirectory": "ghardone-react/dist",
+  "installCommand": "npm --prefix frontend ci --include=dev",
+  "buildCommand": "npm --prefix frontend run build",
+  "outputDirectory": "frontend/dist",
   "rewrites": [
     { "source": "/services/:path+", "destination": "/service-detail.html" },
     { "source": "/ghardone-architectural-studio-interior-design.html", "destination": "/index.html" },

@@ -27,7 +27,7 @@
         "rule": "overused-font",
         "value": "roboto",
         "files": [
-          "ghardone-react/src/site/services/service-catalogue.css"
+          "frontend/src/site/services/service-catalogue.css"
         ],
         "createdAt": "2026-12-11T14:46:47.140Z",
         "reason": "Agent: the service detail pages follow the requested existing typography. The shared catalogue styles already use Roboto for body text."
