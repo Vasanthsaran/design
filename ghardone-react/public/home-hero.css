@@ -34,7 +34,7 @@
   position: absolute;
   z-index: -1;
   inset: 0;
-  background: linear-gradient(90deg, #fbf4e8 0%, rgb(251 244 232 / 92%) 25%, rgb(251 244 232 / 48%) 40%, transparent 59%);
+  background: linear-gradient(90deg, #fbf4e8 0%, rgb(251 244 232 / 92%) 25%, rgb(251 244 232 / 40%) 38%, transparent 51%);
   mask-image: linear-gradient(#000 50%, transparent 84%);
   content: "";
 }
@@ -171,7 +171,7 @@
   }
 
   .hero-stage::before {
-    background: linear-gradient(180deg, #fbf4e8 0%, rgb(251 244 232 / 96%) 32%, rgb(251 244 232 / 58%) 48%, transparent 68%);
+    background: linear-gradient(180deg, #fbf4e8 0%, rgb(251 244 232 / 96%) 32%, rgb(251 244 232 / 50%) 45%, transparent 59%);
     mask-image: none;
   }
 
