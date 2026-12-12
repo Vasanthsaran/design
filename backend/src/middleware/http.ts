@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import express from 'express'
 import type { ErrorRequestHandler, RequestHandler, Response } from 'express'
 import { log } from '../config/logger.ts'
 
@@ -15,6 +16,13 @@ export class HttpError extends Error {
 
 export function ok(response: Response, data: unknown) {
   response.json({ success: true, data })
+}
+
+export function jsonBody(limit: string) {
+  return express.json({ limit, inflate: false, reviver: (_key, value: unknown) => {
+    if (typeof value === 'string' && value.includes('\0')) throw new SyntaxError('Null character in JSON string')
+    return value
+  } })
 }
 
 export const logRequest: RequestHandler = (request, response, next) => {
@@ -61,7 +69,7 @@ export const handleError: ErrorRequestHandler = (error, _request, response, next
       errorName: error instanceof Error ? error.name : undefined,
     })
   }
-  response.status(failure.status).json({
+  response.set('Cache-Control', 'no-store').status(failure.status).json({
     success: false,
     error: { code: failure.code, message: failure.message, requestId },
   })

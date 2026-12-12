@@ -9,10 +9,10 @@ function useServiceRequest(path) {
 
   useEffect(() => {
     if (path === null) return
-    const controller = new AbortController()
+    let controller
 
-    async function load() {
-      const response = await fetch(`${apiOrigin}/api/services${path}`, { signal: controller.signal })
+    async function load(signal) {
+      const response = await fetch(`${apiOrigin}/api/services${path}`, { signal })
       if (response.status === 404 && path) return { status: 'missing' }
       if (!response.ok) throw new Error('Service request failed')
       const result = await response.json()
@@ -21,10 +21,30 @@ function useServiceRequest(path) {
       return { status: 'ready', data: result.data }
     }
 
-    load().catch(() => ({ status: 'error' })).then((next) => {
-      if (!controller.signal.aborted) setResult(next)
-    })
-    return () => controller.abort()
+    function refresh() {
+      controller?.abort()
+      controller = new AbortController()
+      const { signal } = controller
+      const timeout = AbortSignal.timeout?.(12_000)
+      const requestSignal = timeout && AbortSignal.any ? AbortSignal.any([signal, timeout]) : signal
+      load(requestSignal)
+        .catch(() => ({ status: 'error' })).then((next) => {
+          if (!signal.aborted) setResult(next)
+        })
+    }
+
+    function restore(event) {
+      if (!event.persisted) return
+      setResult({ status: 'loading' })
+      refresh()
+    }
+
+    refresh()
+    window.addEventListener('pageshow', restore)
+    return () => {
+      controller.abort()
+      window.removeEventListener('pageshow', restore)
+    }
   }, [path])
 
   return path === null ? { status: 'missing' } : result

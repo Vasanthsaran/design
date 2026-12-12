@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { adminApi } from './adminApi.js'
-import { BusinessSettings } from './screens/BusinessSettings.jsx'
-import { Dashboard } from './screens/Dashboard.jsx'
-import { Enquiries } from './screens/Enquiries.jsx'
-import { MediaLibrary } from './screens/MediaLibrary.jsx'
-import { ProjectEditor } from './screens/ProjectEditor.jsx'
-import { Services } from './screens/Services.jsx'
 import { Failed, Feedback, Field, Loading, Notice, useSave } from './workspace-ui.jsx'
 import './admin-workspace.css'
+
+const BusinessSettings = lazy(() => import('./screens/BusinessSettings.jsx').then(({ BusinessSettings }) => ({ default: BusinessSettings })))
+const Dashboard = lazy(() => import('./screens/Dashboard.jsx').then(({ Dashboard }) => ({ default: Dashboard })))
+const Enquiries = lazy(() => import('./screens/Enquiries.jsx').then(({ Enquiries }) => ({ default: Enquiries })))
+const MediaLibrary = lazy(() => import('./screens/MediaLibrary.jsx').then(({ MediaLibrary }) => ({ default: MediaLibrary })))
+const ProjectEditor = lazy(() => import('./screens/ProjectEditor.jsx').then(({ ProjectEditor }) => ({ default: ProjectEditor })))
+const Services = lazy(() => import('./screens/Services.jsx').then(({ Services }) => ({ default: Services })))
 
 const pages = {
   dashboard: ['Dashboard', 'Projects, services and enquiries at a glance.'],
@@ -17,6 +18,20 @@ const pages = {
   media: ['Media Library', 'Store images for your projects and services.'],
   enquiries: ['Enquiries', 'Review messages and track their status.'],
   settings: ['Settings', 'Update the business details shown on your website.'],
+}
+
+class ScreenBoundary extends Component {
+  state = { failed: false }
+
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+
+  render() {
+    return this.state.failed
+      ? <Failed error="This workspace page could not be loaded." retry={() => location.reload()} />
+      : this.props.children
+  }
 }
 
 function currentPage() {
@@ -128,12 +143,14 @@ function Workspace({ admin, onExpired, onLogout }) {
             <h1 ref={heading} tabIndex={-1}>{title}</h1>
             <p>{description}</p>
           </div>
-          {page === 'dashboard' && <Dashboard onExpired={onExpired} />}
-          {page === 'projects' && <ProjectEditor onExpired={onExpired} />}
-          {page === 'services' && <Services onExpired={onExpired} guard={serviceGuard} confirmLeave={confirmLeave} />}
-          {page === 'media' && <MediaLibrary onExpired={onExpired} />}
-          {page === 'enquiries' && <Enquiries onExpired={onExpired} />}
-          {page === 'settings' && <BusinessSettings onExpired={onExpired} />}
+          <ScreenBoundary key={page}><Suspense fallback={<Loading />}>
+            {page === 'dashboard' && <Dashboard onExpired={onExpired} />}
+            {page === 'projects' && <ProjectEditor onExpired={onExpired} />}
+            {page === 'services' && <Services onExpired={onExpired} guard={serviceGuard} confirmLeave={confirmLeave} />}
+            {page === 'media' && <MediaLibrary onExpired={onExpired} />}
+            {page === 'enquiries' && <Enquiries onExpired={onExpired} />}
+            {page === 'settings' && <BusinessSettings onExpired={onExpired} />}
+          </Suspense></ScreenBoundary>
         </main>
       </div>
     </>

@@ -1,7 +1,8 @@
 export async function adminApi(path, { method = 'GET', data, file, signal } = {}) {
+  const timeout = AbortSignal.timeout?.(file ? 45_000 : 15_000)
   const response = await fetch(`/api/admin${path}`, {
     method,
-    signal,
+    signal: signal && timeout && AbortSignal.any ? AbortSignal.any([signal, timeout]) : signal ?? timeout,
     cache: 'no-store',
     ...(file ? {
       headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },

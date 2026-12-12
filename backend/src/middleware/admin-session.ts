@@ -1,10 +1,10 @@
 import type { Request, RequestHandler } from 'express'
-import { env } from '../config/env.ts'
+import { adminOrigin } from '../config/env.ts'
 import { db } from '../database/prisma-client.ts'
 import { adminIdentity, sessionHash } from '../services/admin-sessions.ts'
 import { HttpError } from './http.ts'
 
-const secure = env.ADMIN_ORIGIN?.startsWith('https:') ?? process.env.NODE_ENV === 'production'
+const secure = adminOrigin?.startsWith('https:') ?? process.env.NODE_ENV === 'production'
 export const cookieName = secure ? '__Host-ghardone-admin' : 'ghardone-admin'
 export const cookieOptions = { httpOnly: true, secure, sameSite: 'strict', path: secure ? '/' : '/api/admin' } as const
 
@@ -13,12 +13,12 @@ const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 export const adminRequest: RequestHandler = (request, response, next) => {
   response.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' })
-  if (process.env.NODE_ENV === 'production' && !env.ADMIN_ORIGIN?.startsWith('https:')) {
+  if (process.env.NODE_ENV === 'production' && !adminOrigin?.startsWith('https:')) {
     throw new HttpError(503, 'ADMIN_UNAVAILABLE', 'The admin workspace is unavailable.')
   }
   if (!safeMethods.has(request.method)) {
     const origin = request.get('origin') ?? ''
-    const trusted = env.ADMIN_ORIGIN ? origin === env.ADMIN_ORIGIN : localOrigins.has(origin)
+    const trusted = adminOrigin ? origin === adminOrigin : localOrigins.has(origin)
     if (!trusted) throw new HttpError(403, 'INVALID_ORIGIN', 'This request did not come from the admin workspace.')
   }
   next()

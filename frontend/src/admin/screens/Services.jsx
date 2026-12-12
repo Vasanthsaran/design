@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { adminApi } from '../adminApi.js'
-import { Feedback, Field, Resource, useSave } from '../workspace-ui.jsx'
-import { imageName } from './MediaLibrary.jsx'
+import { Feedback, Field, imageName, Resource, useSave } from '../workspace-ui.jsx'
 
 const actions = {
   unpublish: ['Unpublish', 'Unpublish this service and remove its page from the website?', 'Service unpublished.'],
@@ -40,10 +39,7 @@ export function Services({ onExpired, guard, confirmLeave }) {
       <Resource path="/services" onExpired={onExpired}>{(services, reload) => {
         if (selected) return <Resource path="/media" onExpired={onExpired}>{(library) => (
           <ServiceForm item={selected} services={services} library={library} guard={guard} confirmLeave={confirmLeave}
-            onExpired={onExpired} close={() => {
-              setSelected(null)
-              reload()
-            }} onSaved={(success) => {
+            onExpired={onExpired} close={() => setSelected(null)} onSaved={(success) => {
               setSelected(null)
               setMessage(success)
               reload()
@@ -131,6 +127,7 @@ function initialValues(item) {
     faqs: content.faqs ?? [],
     relatedSlugs: (content.relatedSlugs ?? item.relatedSlugs ?? []).join('\n'),
     cover: item.draft ? item.draft.cover : item.media?.[0] ?? null,
+    gallery: content.gallery ?? item.gallery ?? [],
   }
 }
 
@@ -167,6 +164,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
       ...values,
       title: values.title.trim() || 'Untitled service',
       ...values.cover, imageUrl: imageUrl(values.cover),
+      gallery: values.gallery.map((image) => ({ ...image, imageUrl: imageUrl(image) })),
       relatedServices: related.map((service) => ({
         ...service, ...service.media[0], imageUrl: imageUrl(service.media[0]), serviceId: service.id,
       })),
@@ -192,7 +190,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
     }), '')) onSaved(success)
   }
 
-  async function uploadCover(event) {
+  async function uploadImage(event, target) {
     const input = event.currentTarget
     const file = input.files[0]
     input.value = ''
@@ -201,8 +199,13 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
       if (file.size > 8 * 1024 * 1024) throw new Error('Choose an image up to 8 MB.')
       const uploaded = await adminApi('/media', { method: 'POST', file })
       setAssets((current) => [uploaded, ...current])
-      set('cover', { assetId: uploaded.id, alt: '', uncropped: false })
-    }, 'Image uploaded and selected as the cover.')
+      if (target === 'cover') set('cover', { assetId: uploaded.id, alt: '', uncropped: false })
+      else addGalleryImage(uploaded.id)
+    }, target === 'cover' ? 'Image uploaded and selected as the cover.' : 'Image uploaded and added to the gallery.')
+  }
+
+  function addGalleryImage(assetId) {
+    if (assetId) set('gallery', [...values.gallery, { assetId, alt: '', caption: '' }])
   }
 
   return (
@@ -237,7 +240,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
         {values.cover && <CoverPreview key={values.cover.assetId} url={imageUrl(values.cover)} alt={values.cover.alt} />}
         {!archived && (library.uploadsEnabled
           ? <Field label="Upload a cover image" hint="JPEG, PNG or WebP, up to 8 MB.">
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} />
+            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadImage(event, 'cover')} />
           </Field>
           : <p className="muted">Image uploads are available after storage is configured.</p>)}
         {upload.busy && <p role="status">Uploading image…</p>}
@@ -250,6 +253,38 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
           <label className="check"><input type="checkbox" checked={values.cover.uncropped}
             onChange={(event) => set('cover', { ...values.cover, uncropped: event.target.checked })} /> Show the whole image</label>
         </>}
+        <fieldset className="detail-editor service-rows">
+          <legend>Service gallery</legend>
+          {values.gallery.map((image, index) => {
+            const name = imageName(assets.find(({ id }) => id === image.assetId) ?? { id: image.assetId })
+            const edit = (key) => (event) => set('gallery', values.gallery.map((entry, row) =>
+              row === index ? { ...entry, [key]: event.target.value } : entry))
+            return <div key={image.assetId}>
+              <p>{name}</p>
+              <CoverPreview url={imageUrl(image)} alt={image.alt} />
+              <Field label="Alternative text"><input value={image.alt} onChange={edit('alt')} maxLength={250} required /></Field>
+              <Field label="Caption (optional)"><input value={image.caption} onChange={edit('caption')} maxLength={500} /></Field>
+              <div className="actions">
+                <MoveButtons label={name} index={index} count={values.gallery.length}
+                  move={(row, offset) => set('gallery', moved(values.gallery, row, offset))} />
+                <button type="button" className="button" aria-label={`Remove ${name} from gallery`}
+                  onClick={() => set('gallery', values.gallery.filter((entry) => entry.assetId !== image.assetId))}>Remove</button>
+              </div>
+            </div>
+          })}
+          {values.gallery.length < 30 && <>
+            <Field label="Add a photograph from the media library">
+              <select value="" onChange={(event) => addGalleryImage(event.target.value)}>
+                <option value="">Choose an uploaded photograph</option>
+                {assets.filter((asset) => !asset.publicPath && !values.gallery.some(({ assetId }) => assetId === asset.id))
+                  .map((asset) => <option key={asset.id} value={asset.id}>{imageName(asset)}</option>)}
+              </select>
+            </Field>
+            {library.uploadsEnabled && <Field label="Upload a gallery photograph" hint="JPEG, PNG or WebP, up to 8 MB.">
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadImage(event, 'gallery')} />
+            </Field>}
+          </>}
+        </fieldset>
         <ContentRows title="Service offerings" label="Offering" entries={values.items} change={(entries) => set('items', entries)} />
         <ContentRows title="Execution process" label="Step" detailLabel="Step description" entries={values.process} change={(entries) => set('process', entries)} />
         <ContentRows title="Frequently asked questions" label="Question" detailLabel="Answer" entries={values.faqs} change={(entries) => set('faqs', entries)} />
@@ -279,8 +314,8 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
 
 function CoverPreview({ url, alt }) {
   const [failed, setFailed] = useState(false)
-  return failed ? <p role="status">The selected cover image could not be loaded.</p>
-    : <img className="service-cover" src={url} alt={alt} onError={() => setFailed(true)} />
+  return failed ? <p role="status">The selected image could not be loaded.</p>
+    : <img className="service-cover" src={url} alt={alt} loading="lazy" onError={() => setFailed(true)} />
 }
 
 function ContentRows({ title, label, detailLabel, entries, change }) {

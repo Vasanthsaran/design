@@ -1,15 +1,18 @@
 import { z } from 'zod'
 
 const httpUrl = z.url({ protocol: /^https?$/ })
+const browserOrigin = httpUrl.refine((value) => {
+  const url = new URL(value)
+  return url.href === `${url.origin}/` && (url.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
+}, 'Use an HTTPS origin or a loopback HTTP origin').transform((value) => new URL(value).origin)
 const schema = z.object({
   DATABASE_URL: z.url({ protocol: /^(postgres|postgresql)$/ }),
   HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  ADMIN_ORIGIN: httpUrl.refine((value) => {
-    const url = new URL(value)
-    return value === url.origin && (url.protocol === 'https:' || ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
-  }, 'Use an HTTPS origin or a loopback HTTP origin').optional(),
+  APP_ORIGIN: browserOrigin.optional(),
+  ADMIN_ORIGIN: browserOrigin.optional(),
   FRONTEND_ORIGIN: httpUrl.transform((value) => new URL(value).origin).optional(),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
   S3_BUCKET: z.string().min(1).optional(),
   S3_REGION: z.string().min(1).optional(),
   S3_ENDPOINT: httpUrl.optional(),
@@ -25,3 +28,4 @@ if (!result.success) {
 }
 
 export const env = result.data
+export const adminOrigin = env.APP_ORIGIN ?? env.ADMIN_ORIGIN

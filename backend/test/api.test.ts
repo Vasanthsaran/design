@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { request } from 'node:http'
 import { after, before, test } from 'node:test'
 import { app } from '../src/app.ts'
+import { env } from '../src/config/env.ts'
 import { db } from '../src/database/prisma-client.ts'
 import fixture from '../prisma/services.json' with { type: 'json' }
 
@@ -20,6 +23,32 @@ after(async () => {
   await db.$disconnect()
 })
 
+test('APP_ORIGIN selects the browser host and authorizes admin writes', { skip: !env.APP_ORIGIN }, async () => {
+  const canonical = env.APP_ORIGIN
+  assert.ok(canonical)
+  for (const path of ['/', '/services/interior-designs?ref=direct', '/admin.html']) {
+    const response = await fetch(base + path, {
+      redirect: 'manual', headers: { 'X-Forwarded-Host': new URL(canonical).host },
+    })
+    assert.equal(response.status, 307)
+    assert.equal(response.headers.get('location'), canonical + path)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+  }
+  const location = await new Promise<string | undefined>((resolve, reject) => {
+    const head = request(`${base}/admin.html`, { headers: { Host: new URL(canonical).host }, method: 'HEAD' }, (response) => {
+      response.resume()
+      resolve(response.headers.location)
+    })
+    head.on('error', reject).end()
+  })
+  assert.equal(location, undefined)
+  const login = (origin: string) => fetch(`${base}/api/admin/login`, {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: '{}', redirect: 'manual',
+  })
+  assert.equal((await login(canonical)).status, 400)
+  assert.equal((await login(env.ADMIN_ORIGIN && env.ADMIN_ORIGIN !== canonical ? env.ADMIN_ORIGIN : 'https://alternate.example')).status, 403)
+})
+
 test('health and the ordered public catalogue are served from PostgreSQL', async () => {
   const health = await fetch(`${base}/api/health`)
   assert.equal(health.status, 200)
@@ -28,7 +57,7 @@ test('health and the ordered public catalogue are served from PostgreSQL', async
 
   const catalogue = await fetch(`${base}/api/services`)
   assert.equal(catalogue.status, 200)
-  assert.equal(catalogue.headers.get('cache-control'), 'no-store')
+  assert.equal(catalogue.headers.get('cache-control'), 'private, no-cache')
   const records = await db.service.findMany({ orderBy: { position: 'asc' } })
   const expected = fixture.map(({ process, faqs, relatedSlugs, ...service }, position) => {
     const record = records[position]
@@ -49,11 +78,15 @@ test('health and the ordered public catalogue are served from PostgreSQL', async
   const { id, process, faqs, relatedSlugs } = fixture[0]
   const detail = await fetch(`${base}/api/services/${id}`)
   assert.equal(detail.status, 200)
-  assert.equal(detail.headers.get('cache-control'), 'no-store')
+  assert.equal(detail.headers.get('cache-control'), 'private, no-cache')
+  const tag = detail.headers.get('etag')
+  assert.ok(tag)
+  assert.equal((await fetch(`${base}/api/services/${id}`, { headers: { 'If-None-Match': tag, 'Cache-Control': 'max-age=0' } })).status, 304)
   assert.deepEqual(await detail.json(), {
     success: true,
     data: {
       ...expected[0], process, faqs,
+      gallery: [], projects: [],
       relatedServices: relatedSlugs.map((slug) => expected.find((entry) => entry.slug === slug)),
     },
   })
@@ -68,6 +101,7 @@ test('validation and missing resources share the error envelope', async () => {
   ] as const) {
     const response = await fetch(base + path)
     assert.equal(response.status, status)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
     assert.match(response.headers.get('content-type') ?? '', /^application\/json/)
     const body = await response.json()
     assert.equal(body.success, false)
@@ -85,5 +119,53 @@ test('a deployed frontend origin is allowed without credentialed CORS', async ()
     assert.equal(response.headers.get('access-control-allow-origin'), origin === allowed ? allowed : null)
     assert.equal(response.headers.get('access-control-allow-credentials'), null)
     await response.body?.cancel()
+    const preflight = await fetch(`${base}/api/services/${fixture[0].id}/enquiries`, {
+      method: 'OPTIONS',
+      headers: { Origin: origin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' },
+    })
+    assert.equal(preflight.headers.get('access-control-allow-origin'), origin === allowed ? allowed : null)
+    assert.equal(preflight.headers.get('access-control-allow-methods'), 'POST')
+    assert.equal(preflight.headers.get('access-control-allow-credentials'), null)
   }
+})
+
+test('service enquiries validate input, store one receipt across retries and limit abuse', async (t) => {
+  const service = await db.service.findUniqueOrThrow({ where: { slug: fixture[0].id } })
+  const archived = await db.service.create({
+    data: { slug: `enquiry-test-${randomUUID()}`, title: 'Archived service', summary: '', intro: '', items: [], archivedAt: new Date() },
+  })
+  const submissionId = randomUUID()
+  t.after(async () => {
+    await db.enquiry.deleteMany({ where: { submissionId } })
+    await db.service.delete({ where: { id: archived.id } })
+    await db.enquiryRateLimit.deleteMany()
+  })
+  const data = { submissionId, name: 'Test customer', phone: '+91 90000 00000', location: 'Kochi', message: 'Interior design for one room.' }
+  const path = (slug = service.slug) => `${base}/api/services/${slug}/enquiries`
+  const post = (body: object, slug?: string) => fetch(path(slug), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  })
+  assert.equal((await fetch(path(), { method: 'POST', body: 'name=Test' })).status, 415)
+  const receipts = await Promise.all([post(data), post(data)])
+  assert.deepEqual(receipts.map(({ status }) => status).sort(), [200, 201])
+  for (const receipt of receipts) {
+    assert.equal(receipt.headers.get('cache-control'), 'no-store')
+    assert.deepEqual(await receipt.json(), { success: true, data: null })
+  }
+  const saved = await db.enquiry.findUniqueOrThrow({ where: { submissionId } })
+  assert.equal(saved.serviceId, service.id)
+  assert.equal(saved.location, data.location)
+  assert.equal(saved.email, null)
+  assert.equal(saved.status, 'NEW')
+  assert.equal((await post({ ...data, message: 'Different enquiry' })).status, 409)
+  assert.equal((await post({ ...data, phone: '000' })).status, 400)
+  assert.equal((await post({ ...data, website: 'https://spam.invalid' })).status, 400)
+  assert.equal((await post({ ...data, submissionId: randomUUID() }, 'missing-service')).status, 404)
+  assert.equal((await post({ ...data, submissionId: randomUUID() }, archived.slug)).status, 404)
+  assert.equal((await post({ ...data, message: 'a'.repeat(17000) })).status, 413)
+  const limited = await post(data)
+  assert.equal(limited.status, 429)
+  assert.ok(Number(limited.headers.get('retry-after')) > 0)
+  assert.equal(await db.enquiry.count({ where: { name: data.name, phone: data.phone } }), 1)
+  assert.equal((await fetch(path())).status, 404)
 })

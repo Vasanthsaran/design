@@ -1,8 +1,9 @@
-import { useEffect, useId } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useScrollReveal } from '../shared/useScrollReveal.js'
 import ServicePhoto from './ServicePhoto.jsx'
-import { serviceUrl, useServiceDetail } from './useServiceCatalogue.js'
+import ServiceEnquiry from './ServiceEnquiry.jsx'
+import { apiOrigin, serviceUrl, useServiceDetail } from './useServiceCatalogue.js'
 import '../shared/site-theme.css'
 import './service-catalogue.css'
 import './directory-reset.css'
@@ -21,8 +22,51 @@ function ServiceSection({ title, children }) {
   )
 }
 
-function ServiceDetail({ service }) {
-  const { process = [], faqs = [], relatedServices = [] } = service
+function PhotoButton({ photo, open, unavailable }) {
+  const { imageUrl, alt } = photo
+  const responsive = imageUrl.startsWith('/api/media/')
+  const src = responsive ? apiOrigin + imageUrl : imageUrl
+  return <button type="button" className="photo-box detail-photo-button" aria-label={`Enlarge image: ${alt}`} onClick={() => open({ ...photo, src })}>
+    <img src={responsive ? src + '?width=480' : src} alt={alt} loading="lazy" decoding="async"
+      srcSet={responsive ? `${src}?width=480 480w, ${src}?width=960 960w` : undefined}
+      sizes={responsive ? '(max-width: 540px) calc(100vw - 32px), (max-width: 760px) 33vw, 22vw' : undefined}
+      onError={unavailable} />
+  </button>
+}
+
+function ProjectCard({ project, open }) {
+  const [missing, setMissing] = useState(false)
+  return <article>
+    {project.photo && !missing && <PhotoButton photo={project.photo} open={open} unavailable={() => setMissing(true)} />}
+    <h3 className="project-title">{project.title}</h3>
+    <p className="project-loc">{project.category}</p>
+    {project.description && <p className="detail-copy">{project.description}</p>}
+  </article>
+}
+
+function PhotoPreview({ photo, close }) {
+  const dialog = useRef(null)
+  const [missing, setMissing] = useState(false)
+  useLayoutEffect(() => { dialog.current.showModal() }, [])
+
+  return <dialog ref={dialog} className="detail-photo-preview" aria-label="Image preview" onClose={close}>
+    <div className="detail-photo-viewer">
+      <button className="chip-btn" type="button" onClick={() => dialog.current.close()}>Close image</button>
+      {missing ? <p role="status">This image is unavailable.</p> : (
+        <figure>
+          <img src={photo.src} alt={photo.alt} onError={() => setMissing(true)} />
+          {photo.caption && <figcaption>{photo.caption}</figcaption>}
+        </figure>
+      )}
+    </div>
+  </dialog>
+}
+
+function ServiceDetail({ service, preview }) {
+  const { process = [], faqs = [], relatedServices = [], gallery = [], projects = [] } = service
+  const [photo, setPhoto] = useState(null)
+  const [missing, setMissing] = useState([])
+  const photos = gallery.filter(({ imageUrl }) => !missing.includes(imageUrl))
 
   useEffect(() => {
     // On direct fragment URLs the target may render after the browser looks for it.
@@ -69,6 +113,25 @@ function ServiceDetail({ service }) {
         </ServiceSection>
       )}
 
+      {projects.length > 0 && (
+        <ServiceSection title="Completed projects">
+          <div className="detail-media-grid">
+            {projects.map((project) => <ProjectCard key={project.id} project={project} open={setPhoto} />)}
+          </div>
+        </ServiceSection>
+      )}
+
+      {photos.length > 0 && (
+        <ServiceSection title="Gallery">
+          <div className="detail-media-grid">
+            {photos.map((image) => <figure key={image.imageUrl}>
+              <PhotoButton photo={image} open={setPhoto} unavailable={() => setMissing((urls) => [...urls, image.imageUrl])} />
+              {image.caption && <figcaption>{image.caption}</figcaption>}
+            </figure>)}
+          </div>
+        </ServiceSection>
+      )}
+
       {faqs.length > 0 && (
         <ServiceSection title="Frequently asked questions">
           <div className="detail-faq">
@@ -96,13 +159,8 @@ function ServiceDetail({ service }) {
         </ServiceSection>
       )}
 
-      <section className="detail-enquiry" id="enquire" aria-labelledby="enquiry-heading">
-        <div>
-          <h2 className="detail-heading" id="enquiry-heading">Discuss your project</h2>
-          <p>Share what you need and where the work will take place.</p>
-        </div>
-        <a className="chip-btn" href="/#contact">Contact us</a>
-      </section>
+      <ServiceEnquiry service={service} preview={preview} />
+      {photo && <PhotoPreview photo={photo} close={() => setPhoto(null)} />}
     </>
   )
 }
@@ -134,7 +192,7 @@ function DetailLayout({ service, status, preview = false }) {
           </ol>
         </nav>
 
-        {service ? <ServiceDetail service={service} /> : (
+        {service ? <ServiceDetail key={service.serviceId ?? service.slug} service={service} preview={preview} /> : (
           <div className="detail-empty" role="status">
             <h1 className="section-heading">{title}</h1>
             {!preview && status !== 'loading' && <a className="chip-btn" href="/services.html">Browse services</a>}

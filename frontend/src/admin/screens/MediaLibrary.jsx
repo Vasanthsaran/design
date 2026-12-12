@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { adminApi } from '../adminApi.js'
-import { Feedback, Field, Resource, useSave } from '../workspace-ui.jsx'
-
-export const imageName = (asset) => asset.name || asset.publicPath?.split('/').at(-1) || `Image ${asset.id.slice(0, 8)}`
+import { Feedback, Field, imageName, Resource, useSave } from '../workspace-ui.jsx'
 
 function MediaThumbnail({ asset }) {
   const [missing, setMissing] = useState(false)

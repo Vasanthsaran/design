@@ -10,6 +10,11 @@ const uuid = z.uuid()
 const text = (max: number) => z.string().trim().min(1).max(max)
 const slug = z.string().max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 const detailPairs = z.array(z.tuple([text(200), text(1000)])).max(12)
+const gallery = z.array(z.strictObject({
+  assetId: uuid,
+  alt: text(250),
+  caption: z.string().trim().max(500),
+})).max(30).refine((images) => new Set(images.map(({ assetId }) => assetId)).size === images.length)
 const revision = z.number().int().min(0).max(2147483647)
 const service = z.strictObject({
   title: text(150),
@@ -25,6 +30,7 @@ const service = z.strictObject({
   published: z.boolean(),
   saveDraft: z.literal(true).optional(),
   cover: z.strictObject({ assetId: uuid, alt: text(250), uncropped: z.boolean() }).nullable(),
+  gallery: gallery.optional(),
 })
 
 const status = z.strictObject({
@@ -36,21 +42,32 @@ const orderBy = [{ position: 'asc' }, { slug: 'asc' }] as const
 const conflict = () => new HttpError(409, 'SERVICE_CHANGED', 'The service catalogue changed. Return to the list and reload before saving again.')
 
 export const getServices: RequestHandler = async (_request, response) => {
-  ok(response, await db.service.findMany({
+  const services = await db.service.findMany({
     orderBy: [...orderBy],
-    include: { media: { where: { position: 0 }, select: serviceCoverFields } },
-  }))
+    include: { media: { orderBy: { position: 'asc' }, select: { ...serviceCoverFields, position: true, caption: true } } },
+  })
+  ok(response, services.map(({ media, ...row }) => ({
+    ...row,
+    media: media.filter(({ position }) => position === 0).map(({ assetId, alt, uncropped }) => ({ assetId, alt, uncropped })),
+    gallery: media.filter(({ position }) => position > 0).map(({ assetId, alt, caption }) => ({ assetId, alt, caption: caption ?? '' })),
+  })))
 }
 
 export const saveService: RequestHandler = async (request, response) => {
   const id = request.params.id ? validate(uuid, request.params.id) : undefined
-  const { cover, slug, revision, position, published, saveDraft, ...content } = validate(service, request.body)
+  const { cover, gallery: images, slug, revision, position, published, saveDraft, ...content } = validate(service, request.body)
   const publish = published && !saveDraft
   if (publish && (!content.summary || !content.intro)) {
     throw new HttpError(400, 'INVALID_REQUEST', 'Enter a short and detailed description before publishing.')
   }
   const action = publish ? 'Published service' : saveDraft ? 'Saved service draft' : id ? 'Updated service' : 'Created service'
   const saved = await recordChange(action, async (tx) => {
+    if (images?.length && await tx.mediaAsset.count({
+      where: { id: { in: images.map(({ assetId }) => assetId) }, objectKey: { not: null } },
+    }) !== images.length) {
+      throw new HttpError(400, 'INVALID_REFERENCE', 'Choose uploaded photographs from the media library.')
+    }
+    const galleryRows = images?.map((image, index) => ({ ...image, position: index + 1 }))
     if (!id) {
       const last = position === undefined ? await tx.service.findFirst({
         where: { archivedAt: null },
@@ -61,7 +78,7 @@ export const saveService: RequestHandler = async (request, response) => {
         data: {
           ...content, slug, published: publish,
           position: position ?? Math.min((last?.position ?? -1) + 1, 2147483647),
-          media: cover ? { create: { ...cover, position: 0 } } : undefined,
+          media: { create: [...(cover ? [{ ...cover, position: 0 }] : []), ...(galleryRows ?? [])] },
         },
       })
     }
@@ -76,12 +93,16 @@ export const saveService: RequestHandler = async (request, response) => {
       if (cover && !await tx.mediaAsset.count({ where: { id: cover.assetId } })) {
         throw new HttpError(400, 'INVALID_REFERENCE', 'The selected image no longer exists.')
       }
+      const draftGallery = images ?? (current.draft as { gallery?: Prisma.JsonArray } | null)?.gallery
       return tx.service.update({
         ...changes,
-        data: { draft: { ...content, cover }, revision: { increment: 1 }, updatedAt: current.updatedAt },
+        data: {
+          draft: { ...content, cover, ...(draftGallery && { gallery: draftGallery }) },
+          revision: { increment: 1 }, updatedAt: current.updatedAt,
+        },
       })
     }
-    return tx.service.update({
+    const updated = await tx.service.update({
       ...changes,
       data: {
         ...content, published: publish, position, draft: Prisma.DbNull, revision: { increment: 1 },
@@ -92,6 +113,11 @@ export const saveService: RequestHandler = async (request, response) => {
         } } : { deleteMany: { position: 0 } },
       },
     })
+    if (galleryRows) {
+      await tx.serviceMedia.deleteMany({ where: { serviceId: id, position: { gt: 0 } } })
+      await tx.serviceMedia.createMany({ data: galleryRows.map((image) => ({ ...image, serviceId: id })) })
+    }
+    return updated
   }, (row) => row.title).catch((error) => {
     // A missing row in the update can also mean its revision changed after the read.
     if (error.code === 'P2025' && id && revision !== undefined) throw conflict()

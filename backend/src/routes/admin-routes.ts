@@ -4,9 +4,10 @@ import { getAdminImage, getMedia, uploadMedia } from '../controllers/media-contr
 import { getDashboard, getEnquiries, getProjects, getSettings, saveEnquiry, saveProject, saveSettings } from '../controllers/workspace-controller.ts'
 import { changeServiceStatus, getServices, reorderServices, saveService } from '../controllers/admin-services-controller.ts'
 import { adminRequest, requireAdmin } from '../middleware/admin-session.ts'
+import { jsonBody } from '../middleware/http.ts'
 
-const json = express.json({ limit: '32kb' })
-const serviceJson = express.json({ limit: '512kb' })
+const json = jsonBody('32kb')
+const serviceJson = jsonBody('512kb')
 export const admin = Router()
 admin.use(adminRequest)
 admin.post('/login', json, login)

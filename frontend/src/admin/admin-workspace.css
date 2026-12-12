@@ -166,6 +166,9 @@ button, a, input, textarea { caret-color: var(--accent); }
 .image-grid .image-unavailable { display: grid; place-items: center; aspect-ratio: 4 / 3; background: var(--stone); color: var(--muted); }
 .enquiry { margin-bottom: 1.5rem; max-width: 50rem; overflow-wrap: anywhere; }
 .enquiry-contact { display: flex; gap: .75rem; flex-wrap: wrap; color: var(--muted); }
+.enquiry-details { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-block: .75rem; }
+.enquiry-details dt { font-weight: 700; }
+.enquiry-details dd { margin: 0; }
 .enquiry > p { white-space: pre-wrap; margin: .75rem 0; }
 
 @media (max-width: 66rem) {

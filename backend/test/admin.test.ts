@@ -2,13 +2,16 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { test } from 'node:test'
+import sharp from 'sharp'
 import { app } from '../src/app.ts'
+import { adminOrigin } from '../src/config/env.ts'
 import { db } from '../src/database/prisma-client.ts'
+import { mediaStorage } from '../src/services/media-storage.ts'
 
 test('admin endpoints require a live session and writes require the workspace origin', async (t) => {
   const { ADMIN_TEST_EMAIL: email, ADMIN_TEST_PASSWORD: password } = process.env
   assert.ok(email && password, 'Provision a test admin and set ADMIN_TEST_EMAIL and ADMIN_TEST_PASSWORD')
-  const origin = process.env.ADMIN_ORIGIN ?? 'http://localhost:5173'
+  const origin = adminOrigin ?? 'http://localhost:5173'
   const server = app.listen(0, '127.0.0.1')
   await once(server, 'listening')
   t.after(async () => {
@@ -33,6 +36,7 @@ test('admin endpoints require a live session and writes require the workspace or
   const anonymousWrite = await fetch(`${base}/projects`, { method: 'POST', headers: { Origin: origin } })
   assert.equal(anonymousWrite.status, 401)
   assert.equal((await fetch(`${base}/services`, { method: 'POST', headers: { Origin: origin } })).status, 401)
+  assert.equal((await fetch(`${base}/media`, { method: 'POST', headers: { Origin: origin } })).status, 401)
   for (const [path, method] of [['services/order', 'PUT'], [`services/${randomUUID()}/status`, 'PATCH']]) {
     assert.equal((await fetch(`${base}/${path}`, { method, headers: { Origin: origin } })).status, 401)
   }
@@ -81,6 +85,7 @@ test('admin endpoints require a live session and writes require the workspace or
   const asset = await db.mediaAsset.findFirstOrThrow({ where: { publicPath: { not: null } } })
   const cover = { assetId: asset.id, alt: 'Example cover', uncropped: true }
   try {
+    assert.equal((await saveService({ ...payload, title: 'Invalid\0 title' })).status, 400)
     assert.equal((await saveService(payload, undefined, 'https://untrusted.invalid')).status, 403)
     assert.equal((await saveService({ ...payload, process: [['Missing description']] })).status, 400)
     assert.equal((await saveService({ ...payload, faqs: [['Question', '   ']] })).status, 400)
@@ -159,10 +164,175 @@ test('admin endpoints require a live session and writes require the workspace or
       db.service.update({ where: { id }, data: { position, revision, updatedAt } })))
   }
 
+  await t.test('service pages show only published linked projects and the live ordered gallery', async () => {
+    const serviceSlug = `${slug}-gallery`
+    const otherSlug = `${slug}-second`
+    const projectSlug = `${slug}-project`
+    const keys = [randomUUID(), randomUUID()]
+    const photos = await Promise.all(keys.map((objectKey) => db.mediaAsset.create({
+      data: { objectKey, contentType: 'image/webp' },
+    })))
+    const gallery = photos.map(({ id: assetId }, index) => ({ assetId, alt: `Room ${index + 1}`, caption: `View ${index + 1}` }))
+    const detailAt = async (slug: string) => {
+      const response = await fetch(`${publicCatalogue}/${slug}`)
+      assert.equal(response.status, 200)
+      return (await response.json()).data
+    }
+    const project = {
+      slug: projectSlug, title: 'Test project', position: 0, category: 'Interiors', description: '',
+      cover: { assetId: photos[0].id, alt: 'Project cover' },
+    }
+    try {
+      const values = { ...payload, slug: serviceSlug, published: true }
+      assert.equal((await saveService({ ...values, gallery: [gallery[0], gallery[0]] })).status, 400)
+      assert.equal((await saveService({ ...values, gallery: [{ ...gallery[0], assetId: asset.id }] })).status, 400)
+      const created = await saveService({ ...values, gallery })
+      assert.equal(created.status, 200)
+      const { data: first } = await created.json()
+      const second = await saveService({ ...values, slug: otherSlug })
+      assert.equal(second.status, 200)
+      const { data: other } = await second.json()
+      const live = await detailAt(serviceSlug)
+      assert.deepEqual(live.gallery, gallery.map(({ assetId, ...image }) => ({ ...image, imageUrl: `/api/media/${assetId}` })))
+      assert.deepEqual(live.projects, [])
+
+      const draft = await write('/projects', 'POST', { ...project, status: 'draft', serviceIds: [first.id, other.id] })
+      assert.equal(draft.status, 200)
+      const { data: saved } = await draft.json()
+      const projectPath = `/projects/${saved.id}`
+      assert.deepEqual((await detailAt(serviceSlug)).projects, [])
+      assert.equal((await write(projectPath, 'PUT', { ...project, status: 'upcoming' })).status, 200)
+      assert.deepEqual((await detailAt(otherSlug)).projects, [])
+      assert.equal((await write(projectPath, 'PUT', { ...project, status: 'published', serviceIds: [randomUUID()] })).status, 400)
+      assert.equal((await write(projectPath, 'PUT', { ...project, status: 'published', serviceIds: [first.id, first.id] })).status, 400)
+      assert.equal((await write(projectPath, 'PUT', { ...project, status: 'published' })).status, 200)
+      for (const slug of [serviceSlug, otherSlug]) {
+        const { projects } = await detailAt(slug)
+        assert.deepEqual(projects.map(({ id }: { id: string }) => id), [saved.id])
+        assert.equal(projects[0].photo.imageUrl, `/api/media/${photos[0].id}`)
+      }
+      assert.deepEqual((await detailAt(related.slug)).projects, [])
+      assert.equal((await write(projectPath, 'PUT', { ...project, status: 'published', serviceIds: [other.id] })).status, 200)
+      assert.deepEqual((await detailAt(serviceSlug)).projects, [])
+      assert.equal((await detailAt(otherSlug)).projects.length, 1)
+
+      const reordered = [...gallery].reverse()
+      assert.equal((await saveService({ ...values, published: false, saveDraft: true, gallery: reordered }, first.id)).status, 200)
+      assert.deepEqual((await detailAt(serviceSlug)).gallery, live.gallery)
+      const pending = await db.service.findUniqueOrThrow({ where: { id: first.id } })
+      assert.deepEqual((pending.draft as { gallery: unknown }).gallery, reordered)
+      assert.equal((await saveService({ ...values, gallery: reordered, revision: pending.revision }, first.id)).status, 200)
+      assert.deepEqual((await detailAt(serviceSlug)).gallery, [...live.gallery].reverse())
+      assert.equal((await saveService({ ...values, gallery: [] }, first.id)).status, 200)
+      assert.deepEqual((await detailAt(serviceSlug)).gallery, [])
+      const media = base.replace(/\/admin$/, '') + '/media'
+      assert.equal((await fetch(`${media}/${photos[1].id}?width=480`)).status, 404)
+      assert.equal((await fetch(`${media}/${photos[0].id}?width=12000`)).status, 400)
+      assert.equal(await db.mediaAsset.count({ where: { objectKey: { in: keys } } }), 2)
+    } finally {
+      await db.project.deleteMany({ where: { slug: projectSlug } })
+      await db.service.deleteMany({ where: { slug: { in: [serviceSlug, otherSlug] } } })
+      await db.mediaAsset.deleteMany({ where: { objectKey: { in: keys } } })
+    }
+  })
+
+  await t.test('upload and public media caching recheck authorization', { skip: !mediaStorage }, async () => {
+    assert.ok(mediaStorage)
+    const slug = `upload-test-${randomUUID()}`
+    const upload = (body: Uint8Array<ArrayBuffer>, type = 'image/png', name = 'Fixture.png') => fetch(`${base}/media`, {
+      method: 'POST', headers: { Origin: origin, Cookie: cookie, 'Content-Type': type, 'X-File-Name': name }, body,
+    })
+    const image = new Uint8Array(await sharp({ create: { width: 800, height: 600, channels: 3, background: 'white' } }).png().toBuffer())
+    assert.equal((await upload(image, 'image/svg+xml')).status, 415)
+    assert.equal((await upload(image, 'image/jpeg')).status, 415)
+    assert.equal((await upload(image, 'image/png', '%00')).status, 400)
+    assert.equal((await upload(image.subarray(0, 16))).status, 415)
+    assert.equal((await upload(new Uint8Array(8 * 1024 * 1024 + 1))).status, 413)
+    const response = await upload(image)
+    assert.equal(response.status, 200)
+    const { data: { id } } = await response.json()
+    const row = await db.mediaAsset.findUniqueOrThrow({ where: { id } })
+    assert.ok(row.objectKey)
+    const url = `${base.replace(/\/admin$/, '')}/media/${id}?width=480`
+    const detailUrl = `${publicCatalogue}/${slug}`
+    const conditional = (url: string, tag: string) => fetch(url, { headers: { 'If-None-Match': tag, 'Cache-Control': 'max-age=0' } })
+    try {
+      assert.equal((await fetch(`${base}/media/${id}`)).status, 401)
+      assert.equal((await fetch(url)).status, 404)
+      const adminImage = await fetch(`${base}/media/${id}`, { headers: { Cookie: cookie } })
+      assert.equal(adminImage.headers.get('cache-control'), 'no-store')
+      assert.equal((await sharp(Buffer.from(await adminImage.arrayBuffer())).metadata()).format, 'webp')
+      const created = await saveService({ ...payload, slug, published: true, cover: { ...cover, assetId: id } })
+      assert.equal(created.status, 200)
+      const { data: service } = await created.json()
+      const thumbnail = await fetch(url)
+      assert.equal(thumbnail.status, 200)
+      assert.equal(thumbnail.headers.get('cache-control'), 'private, no-cache')
+      const tag = thumbnail.headers.get('etag')
+      assert.ok(tag)
+      const photo = await sharp(Buffer.from(await thumbnail.arrayBuffer())).metadata()
+      assert.deepEqual([photo.format, photo.width, photo.height], ['webp', 480, 360])
+      await Promise.all(Array.from({ length: 6 }, async () => {
+        const image = await fetch(url)
+        assert.equal(image.status, 200)
+        await image.arrayBuffer()
+      }))
+      assert.equal((await conditional(url, tag)).status, 304)
+      assert.equal((await conditional(url.replace('?width=480', '?width=960'), tag)).status, 200)
+      const detail = await fetch(detailUrl)
+      const detailTag = detail.headers.get('etag')
+      assert.ok(detailTag)
+      await detail.body?.cancel()
+      assert.equal((await conditional(detailUrl, detailTag)).status, 304)
+      assert.equal((await write(`/services/${service.id}/status`, 'PATCH', { action: 'archive', revision: service.revision })).status, 200)
+      assert.equal((await conditional(detailUrl, detailTag)).status, 404)
+      assert.equal((await conditional(url, tag)).status, 404)
+    } finally {
+      await db.service.deleteMany({ where: { slug } })
+      await db.mediaAsset.delete({ where: { id } })
+      await mediaStorage.remove(row.objectKey)
+    }
+  })
+
+  await t.test('the admin queue includes service details and keeps its status workflow', async () => {
+    const entry = await db.enquiry.create({
+      data: {
+        name: 'Test customer', phone: '+91 90000 00000', location: 'Kochi',
+        message: 'Interior design for one room.', serviceId: related.id, submissionId: randomUUID(),
+      },
+    })
+    try {
+      const listing = await fetch(`${base}/enquiries`, { headers: { Cookie: cookie } })
+      assert.equal(listing.headers.get('cache-control'), 'no-store')
+      const record = (await listing.json()).data.find(({ id }: { id: string }) => id === entry.id)
+      assert.deepEqual(record.service, { id: related.id, title: related.title })
+      assert.equal(record.location, entry.location)
+      assert.equal(record.submissionId, undefined)
+      assert.equal((await write(`/enquiries/${entry.id}`, 'PUT', { status: 'IN_PROGRESS' })).status, 200)
+      assert.equal((await db.enquiry.findUniqueOrThrow({ where: { id: entry.id } })).status, 'IN_PROGRESS')
+    } finally {
+      await db.enquiry.delete({ where: { id: entry.id } })
+    }
+  })
+
   const logout = (clientOrigin: string) => fetch(`${base}/logout`, {
     method: 'POST', headers: { Origin: clientOrigin, Cookie: cookie },
   })
   assert.equal((await logout('https://untrusted.invalid')).status, 403)
   assert.equal((await logout(origin)).status, 200)
   assert.equal((await fetch(`${base}/session`, { headers: { Cookie: cookie } })).status, 401)
+
+  await t.test('sign-in attempts have a shared limit and a retry interval', async () => {
+    await db.adminLoginLimit.deleteMany({ where: { id: 1 } })
+    try {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        assert.equal((await signIn(origin, password + 'wrong')).status, 401)
+      }
+      const limited = await signIn(origin, password)
+      assert.equal(limited.status, 429)
+      assert.ok(Number(limited.headers.get('retry-after')) > 0)
+    } finally {
+      await db.adminLoginLimit.deleteMany({ where: { id: 1 } })
+    }
+  })
 })

@@ -10,12 +10,12 @@ const client = bucket && env.S3_REGION ? new S3Client({
 
 export const mediaStorage = bucket && client ? {
   put(key: string, body: Uint8Array, contentType: string) {
-    return client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }))
+    return client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }), { abortSignal: AbortSignal.timeout(15_000) })
   },
-  get(key: string) {
-    return client.send(new GetObjectCommand({ Bucket: bucket, Key: key }))
+  get(key: string, abortSignal = AbortSignal.timeout(15_000)) {
+    return client.send(new GetObjectCommand({ Bucket: bucket, Key: key }), { abortSignal })
   },
   remove(key: string) {
-    return client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }))
+    return client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }), { abortSignal: AbortSignal.timeout(15_000) })
   },
 } : undefined

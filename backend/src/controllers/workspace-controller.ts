@@ -21,6 +21,7 @@ const project = z.strictObject({
   description: z.string().trim().max(5000),
   status: z.enum(['draft', 'published', 'upcoming']),
   cover: cover.nullable(),
+  serviceIds: z.array(uuid).max(100).refine((ids) => new Set(ids).size === ids.length).optional(),
 })
 const settings = z.strictObject({
   businessName: text(100),
@@ -48,21 +49,37 @@ export const getSettings: RequestHandler = async (_request, response) => ok(resp
 export const getProjects: RequestHandler = async (_request, response) => {
   ok(response, await db.project.findMany({
     orderBy: [...ordering],
-    include: { media: { where: { position: 0 }, select: coverFields } },
+    include: {
+      media: { where: { position: 0 }, select: coverFields },
+      services: { select: { serviceId: true } },
+    },
   }))
 }
 export const getEnquiries: RequestHandler = async (_request, response) => {
-  ok(response, await db.enquiry.findMany({ orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] }))
+  ok(response, await db.enquiry.findMany({
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    omit: { submissionId: true },
+    include: { service: { select: { id: true, title: true } } },
+  }))
 }
 
 export const saveProject: RequestHandler = async (request, response) => {
   const id = request.params.id ? validate(uuid, request.params.id) : undefined
-  const { status, cover, ...fields } = validate(project, request.body)
+  const { status, cover, serviceIds, ...fields } = validate(project, request.body)
   const data = { ...fields, published: status === 'published', upcoming: status === 'upcoming' }
-  const saved = await recordChange(id ? 'Updated project' : 'Created project', (tx) => {
-    if (!id) return tx.project.create({ data: { ...data, media: cover ? { create: { ...cover, position: 0 } } : undefined } })
+  const saved = await recordChange(id ? 'Updated project' : 'Created project', async (tx) => {
+    if (serviceIds?.length && await tx.service.count({ where: { id: { in: serviceIds } } }) !== serviceIds.length) {
+      throw new HttpError(400, 'INVALID_REFERENCE', 'One of the selected services no longer exists.')
+    }
+    const links = serviceIds?.map((serviceId) => ({ serviceId }))
+    if (!id) return tx.project.create({ data: {
+      ...data,
+      media: cover ? { create: { ...cover, position: 0 } } : undefined,
+      services: links && { create: links },
+    } })
     return tx.project.update({ where: { id }, data: {
       ...data,
+      services: links && { deleteMany: {}, create: links },
       media: cover ? { upsert: {
         where: { projectId_position: { projectId: id, position: 0 } },
         create: { ...cover, position: 0 },
@@ -76,7 +93,10 @@ export const saveProject: RequestHandler = async (request, response) => {
 export const saveEnquiry: RequestHandler = async (request, response) => {
   const id = validate(uuid, request.params.id)
   const data = validate(enquiry, request.body)
-  ok(response, await recordChange('Updated enquiry', (tx) => tx.enquiry.update({ where: { id }, data }), (row) => row.name))
+  const saved = await recordChange('Updated enquiry', (tx) => tx.enquiry.update({
+    where: { id }, data, omit: { submissionId: true },
+  }), () => 'Enquiry')
+  ok(response, saved)
 }
 
 export const saveSettings: RequestHandler = async (request, response) => {

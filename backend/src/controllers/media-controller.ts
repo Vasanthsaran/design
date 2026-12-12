@@ -1,19 +1,40 @@
-import { randomUUID } from 'node:crypto'
-import { Readable } from 'node:stream'
+import { createHash, randomUUID } from 'node:crypto'
+import { addAbortSignal, Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { NoSuchKey } from '@aws-sdk/client-s3'
-import type { RequestHandler, Response } from 'express'
+import type { Request, RequestHandler, Response } from 'express'
 import { z } from 'zod'
 import { log } from '../config/logger.ts'
 import { db } from '../database/prisma-client.ts'
 import { HttpError, ok } from '../middleware/http.ts'
 import { recordChange } from '../services/workspace-data.ts'
 import { mediaStorage } from '../services/media-storage.ts'
-import { toWebp, webpContentType } from '../services/media-image.ts'
+import { thumbnailWebp, uploadWebp, webpContentType } from '../services/media-image.ts'
+import { publicMediaReferences } from '../services/service-catalogue.ts'
 import { validate } from './workspace-controller.ts'
 
 const mediaFields = { id: true, name: true, contentType: true, publicPath: true, createdAt: true } as const
 const supported = ['image/jpeg', 'image/png', webpContentType] as const
+let activeImageJobs = 0
+const waitingThumbnails: Array<() => void> = []
+
+async function processImage<T>(job: () => Promise<T>, thumbnail = false): Promise<T> {
+  if (activeImageJobs < 2) {
+    activeImageJobs++
+  } else {
+    if (!thumbnail || waitingThumbnails.length >= 24) {
+      throw new HttpError(503, 'MEDIA_BUSY', 'Image processing is busy. Please try again shortly.')
+    }
+    await new Promise<void>((resolve) => waitingThumbnails.push(resolve))
+  }
+  try {
+    return await job()
+  } finally {
+    const next = waitingThumbnails.shift()
+    if (next) next()
+    else activeImageJobs--
+  }
+}
 
 function imageType(data: Buffer) {
   if (data.length < 16) return undefined
@@ -34,10 +55,10 @@ export const uploadMedia: RequestHandler = async (request, response) => {
   if (!type || !Buffer.isBuffer(data) || request.get('content-type') !== type) {
     throw new HttpError(415, 'INVALID_IMAGE', 'Choose a JPEG, PNG or WebP image.')
   }
-  const name = validate(z.string().trim().min(1).max(150), decodeURIComponent(request.get('x-file-name') ?? ''))
-  const webp = await toWebp(data).catch(() => {
-    throw new HttpError(415, 'INVALID_IMAGE', 'Choose a valid JPEG, PNG or WebP image that can be converted (up to 50 megapixels).')
-  })
+  const name = validate(z.string().trim().min(1).max(150).regex(/^[^\x00-\x1f\x7f]+$/), decodeURIComponent(request.get('x-file-name') ?? ''))
+  const webp = await processImage(() => uploadWebp(data).catch(() => {
+    throw new HttpError(415, 'INVALID_IMAGE', 'Choose a valid JPEG, PNG or WebP image up to 32 megapixels.')
+  }))
   const objectKey = `media/${randomUUID()}.webp`
   await mediaStorage.put(objectKey, webp, webpContentType)
   try {
@@ -57,34 +78,71 @@ export const uploadMedia: RequestHandler = async (request, response) => {
   }
 }
 
-async function sendObject(response: Response, asset: { objectKey: string | null; contentType: string } | null) {
+async function sendObject(request: Request, response: Response, asset: { objectKey: string | null; contentType: string } | null, publicImage = false, width?: number) {
   if (!asset?.objectKey) throw new HttpError(404, 'MEDIA_NOT_FOUND', 'Image not found.')
   if (!mediaStorage) throw new HttpError(503, 'STORAGE_UNAVAILABLE', 'Image storage is unavailable.')
   const contentType = z.enum(supported).safeParse(asset.contentType)
   if (!contentType.success) throw new HttpError(404, 'MEDIA_NOT_FOUND', 'Image not found.')
-  const object = await mediaStorage.get(asset.objectKey).catch((error: unknown) => {
+  const signal = AbortSignal.timeout(15_000)
+  const object = await mediaStorage.get(asset.objectKey, signal).catch((error: unknown) => {
     if (error instanceof NoSuchKey) throw new HttpError(404, 'MEDIA_NOT_FOUND', 'Image not found.')
-    throw error
+    throw new HttpError(502, 'MEDIA_UNAVAILABLE', 'The image could not be loaded.')
   })
   if (!(object.Body instanceof Readable)) throw new HttpError(502, 'MEDIA_UNAVAILABLE', 'The image could not be loaded.')
-  response.set('Content-Type', contentType.data)
-  if (object.ContentLength !== undefined) response.set('Content-Length', String(object.ContentLength))
-  await pipeline(object.Body, response)
+  const body = object.Body
+  try {
+    if (publicImage) {
+      response.set('Cache-Control', 'private, no-cache')
+      if (object.ETag) {
+        const tag = createHash('sha256').update(JSON.stringify([asset.objectKey, object.ETag, width, 1])).digest('base64url')
+        response.set('ETag', `W/"${tag}"`)
+      }
+      if (request.fresh) {
+        response.status(304).end()
+        return
+      }
+    }
+    response.set('Content-Type', width ? webpContentType : contentType.data)
+    if (!width && object.ContentLength !== undefined) response.set('Content-Length', String(object.ContentLength))
+    if (request.method === 'HEAD') {
+      response.end()
+    } else if (width) {
+      // shortcut: resize on cache misses, store variants if thumbnail volume outgrows this budget.
+      const thumbnail = await processImage(async () => {
+        signal.throwIfAborted()
+        addAbortSignal(signal, body)
+        const input = await body.transformToByteArray()
+        return thumbnailWebp(input, width)
+      }, true).catch((error: unknown) => {
+        if (error instanceof HttpError) throw error
+        throw new HttpError(502, 'MEDIA_UNAVAILABLE', 'The image could not be resized.')
+      })
+      response.send(thumbnail)
+    } else {
+      await pipeline(body, response, { signal })
+    }
+  } catch (error) {
+    if (!response.headersSent) response.removeHeader('ETag')
+    throw error
+  } finally {
+    body.destroy()
+  }
 }
 
 export const getAdminImage: RequestHandler = async (request, response) => {
   const id = validate(z.uuid(), request.params.id)
-  await sendObject(response, await db.mediaAsset.findUnique({
+  await sendObject(request, response, await db.mediaAsset.findUnique({
     where: { id }, select: { objectKey: true, contentType: true },
   }))
 }
 
 export const getPublicImage: RequestHandler = async (request, response) => {
   const id = validate(z.uuid(), request.params.id)
+  const { width } = validate(z.strictObject({ width: z.enum(['480', '960']).optional() }), request.query)
   const asset = await db.mediaAsset.findUnique({
-    where: { id, serviceMedia: { some: { service: { published: true } } } },
+    where: { id, ...publicMediaReferences },
     select: { objectKey: true, contentType: true },
   })
-  response.set({ 'Cross-Origin-Resource-Policy': 'cross-origin', 'Cache-Control': 'no-store' })
-  await sendObject(response, asset)
+  response.set('Cross-Origin-Resource-Policy', 'cross-origin')
+  await sendObject(request, response, asset, true, width && Number(width))
 }

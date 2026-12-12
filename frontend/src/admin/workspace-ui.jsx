@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { adminApi } from './adminApi.js'
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+export const imageName = (asset) => asset.name || asset.publicPath?.split('/').at(-1) || `Image ${asset.id.slice(0, 8)}`
 
 export function DateTime({ value }) {
   return <time dateTime={value}>{dateFormatter.format(new Date(value))}</time>

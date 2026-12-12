@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { db } from '../database/prisma-client.ts'
+import { db, rateLimitTable } from '../database/prisma-client.ts'
 import { HttpError } from '../middleware/http.ts'
 import { verifyPassword } from './admin-passwords.ts'
 
@@ -13,7 +13,7 @@ export function sessionHash(token: string) {
 export async function signIn(email: string, password: string, previousHash?: string) {
   // This workspace has one account. A shared budget also bounds the work spent on unknown emails.
   const [limit] = await db.$queryRaw<{ attempts: number; retry: number }[]>`
-    INSERT INTO "AdminLoginLimit" ("id", "attempts", "windowEndsAt")
+    INSERT INTO ${rateLimitTable('AdminLoginLimit')} ("id", "attempts", "windowEndsAt")
     VALUES (1, 1, now() + interval '5 minutes')
     ON CONFLICT ("id") DO UPDATE SET
       "attempts" = CASE WHEN "AdminLoginLimit"."windowEndsAt" <= now() THEN 1

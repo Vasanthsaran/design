@@ -4,12 +4,16 @@ import { DateTime, Feedback, Field, Resource, useSave } from '../workspace-ui.js
 
 const enquiryLabels = { NEW: 'New', IN_PROGRESS: 'In progress', CLOSED: 'Closed' }
 
-function Enquiry({ entry, onExpired }) {
+function Enquiry({ entry, onExpired, hidden }) {
   const [state, save] = useSave(onExpired)
   const [shownStatus, setShownStatus] = useState(entry.status)
-  return <li className="enquiry">
+  return <li className="enquiry" hidden={hidden}>
     <div className="section-heading"><h2>{entry.name}</h2><DateTime value={entry.createdAt} /></div>
     <div className="enquiry-contact">{entry.email && <span>{entry.email}</span>}{entry.phone && <span>{entry.phone}</span>}</div>
+    <dl className="enquiry-details">
+      <div><dt>Service</dt><dd>{entry.service?.title ?? 'Unspecified'}</dd></div>
+      {entry.location && <div><dt>Project location</dt><dd>{entry.location}</dd></div>}
+    </dl>
     <p>{entry.message}</p>
     <form className="actions" onSubmit={async (event) => {
       event.preventDefault()
@@ -26,8 +30,23 @@ function Enquiry({ entry, onExpired }) {
 }
 
 export function Enquiries({ onExpired }) {
-  return <Resource path="/enquiries" onExpired={onExpired}>{(data) => data.length === 0
-    ? <p className="empty">No enquiries yet.</p>
-    : <ul className="enquiry-list">{data.map((entry) => <Enquiry key={entry.id} entry={entry} onExpired={onExpired} />)}</ul>}
-  </Resource>
+  const [filter, setFilter] = useState('')
+  const matches = (entry) => !filter || filter === (entry.service?.id ?? 'unspecified')
+  return <Resource path="/enquiries" onExpired={onExpired}>{(data) => {
+    if (!data.length) return <p className="empty">No enquiries yet.</p>
+    const services = new Map(data.flatMap(({ service }) => service ? [[service.id, service.title]] : []))
+    return <>
+      <Field label="Filter by service">
+        <select value={filter} onChange={(event) => setFilter(event.target.value)}>
+          <option value="">All services</option>
+          {[...services].sort((a, b) => a[1].localeCompare(b[1])).map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+          {data.some(({ service }) => !service) && <option value="unspecified">Unspecified service</option>}
+        </select>
+      </Field>
+      {!data.some(matches) && <p className="empty">No enquiries match this service.</p>}
+      <ul className="enquiry-list">{data.map((entry) => (
+        <Enquiry key={entry.id} entry={entry} hidden={!matches(entry)} onExpired={onExpired} />
+      ))}</ul>
+    </>
+  }}</Resource>
 }

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { adminApi } from '../adminApi.js'
-import { Feedback, Field, Resource, useSave } from '../workspace-ui.jsx'
-import { imageName } from './MediaLibrary.jsx'
+import { Feedback, Field, imageName, Resource, useSave } from '../workspace-ui.jsx'
 
 const states = { published: 'Published', draft: 'Draft', upcoming: 'Upcoming' }
 const blank = { title: '', slug: '', position: 0, category: '', description: '' }
@@ -18,15 +17,17 @@ export function ProjectEditor({ onExpired }) {
       <Resource path={path} onExpired={onExpired}>
         {(data, reload) => selected ? (
           <Resource path="/media" onExpired={onExpired}>
-            {(library) => <ProjectForm key={selected.id ?? 'new'} item={selected} assets={library.assets}
-              onExpired={onExpired} close={() => setSelected(null)}
-              submit={(values) => adminApi(selected.id ? `${path}/${selected.id}` : path, {
-                method: selected.id ? 'PUT' : 'POST', data: values,
-              })} onSaved={() => {
-                setSelected(null)
-                setChanged('Project saved.')
-                reload()
-              }} />}
+            {(library) => <Resource path="/services" onExpired={onExpired}>{(services) => (
+              <ProjectForm key={selected.id ?? 'new'} item={selected} assets={library.assets} services={services}
+                onExpired={onExpired} close={() => setSelected(null)}
+                submit={(values) => adminApi(selected.id ? `${path}/${selected.id}` : path, {
+                  method: selected.id ? 'PUT' : 'POST', data: values,
+                })} onSaved={() => {
+                  setSelected(null)
+                  setChanged('Project saved.')
+                  reload()
+                }} />
+            )}</Resource>}
           </Resource>
         ) : (
           <section>
@@ -53,10 +54,11 @@ export function ProjectEditor({ onExpired }) {
   )
 }
 
-function ProjectForm({ item, assets, onExpired, close, submit, onSaved }) {
+function ProjectForm({ item, assets, services, onExpired, close, submit, onSaved }) {
   const [state, save] = useSave(onExpired)
   const [assetId, setAssetId] = useState(item.media?.[0]?.assetId ?? '')
   const [slug, setSlug] = useState(item.slug)
+  const linked = new Set(item.services?.map(({ serviceId }) => serviceId))
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -64,7 +66,10 @@ function ProjectForm({ item, assets, onExpired, close, submit, onSaved }) {
     const read = (key) => String(fields.get(key) ?? '').trim()
     const cover = assetId ? { assetId, alt: read('alt') } : null
     const shared = { title: read('title'), slug: read('slug'), position: Number(read('position')) }
-    const values = { ...shared, category: read('category'), description: read('description'), status: read('status'), cover }
+    const values = {
+      ...shared, category: read('category'), description: read('description'), status: read('status'), cover,
+      serviceIds: fields.getAll('services'),
+    }
     if (await save(() => submit(values), '')) onSaved()
   }
 
@@ -85,6 +90,16 @@ function ProjectForm({ item, assets, onExpired, close, submit, onSaved }) {
       </div>
       <Field label="Category"><input name="category" defaultValue={item.category} required maxLength={100} /></Field>
       <Field label="Description"><textarea name="description" defaultValue={item.description ?? ''} maxLength={5000} rows={5} /></Field>
+      <fieldset className="detail-editor">
+        <legend>Related services</legend>
+        <p className="muted">Published projects appear on the service pages you select.</p>
+        {services.filter((service) => !service.archivedAt || linked.has(service.id)).map((service) => (
+          <label className="check" key={service.id}>
+            <input type="checkbox" name="services" value={service.id} defaultChecked={linked.has(service.id)} />
+            {service.title}{service.archivedAt ? ' (archived)' : ''}
+          </label>
+        ))}
+      </fieldset>
       <Field label="Cover image"><select value={assetId} onChange={(event) => setAssetId(event.target.value)}>
         <option value="">No cover image</option>
         {assets.map((asset) => <option key={asset.id} value={asset.id}>{imageName(asset)}</option>)}
