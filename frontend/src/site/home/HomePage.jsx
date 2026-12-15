@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
+import ServiceEnquiry from '../services/ServiceEnquiry.jsx'
 import ServicePhoto from '../services/ServicePhoto.jsx'
 import { catalogueStatus, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
 import SiteFooter from '../shared/SiteFooter.jsx'
@@ -20,19 +21,19 @@ function HomePage() {
   const { services, status } = useServiceCatalogue()
   const message = catalogueStatus(services, status)
   const business = useBusinessSettings()
-  const previousContactTop = useRef(null)
+  const previousAnchorTops = useRef({})
 
   useLayoutEffect(() => {
-    const contact = document.getElementById('contact')
-    const top = contact.getBoundingClientRect().top
-    const previousTop = previousContactTop.current
-    previousContactTop.current = top + window.scrollY
-
-    // Keep the jump in view when the catalogue pushes a previously visible footer down.
-    const wasVisible = previousTop !== null && previousTop - window.scrollY < window.innerHeight
-      && previousTop >= window.scrollY
-    if (location.hash === '#contact' && wasVisible && (top < 0 || top >= window.innerHeight)) {
-      contact.scrollIntoView()
+    // Keep the jump in view when the catalogue pushes the target down.
+    for (const id of ['discuss-project', 'contact']) {
+      const anchor = document.getElementById(id)
+      const top = anchor.getBoundingClientRect().top
+      const previousTop = previousAnchorTops.current[id]
+      previousAnchorTops.current[id] = top + window.scrollY
+      const wasVisible = previousTop >= window.scrollY && previousTop - window.scrollY < window.innerHeight
+      if (location.hash === `#${id}` && wasVisible && (top < 0 || top >= window.innerHeight)) {
+        anchor.scrollIntoView()
+      }
     }
   }, [status, business])
 
@@ -74,7 +75,7 @@ function HomePage() {
                 works in one place.
               </p>
               <div className="hero-actions">
-                <a className="hero-button hero-button--primary" href="#contact">Discuss Your Project</a>
+                <a className="hero-button hero-button--primary" href="#discuss-project">Discuss Your Project</a>
               </div>
             </div>
           </div>
@@ -117,6 +118,8 @@ function HomePage() {
             Ghar One brings home services together for residential and commercial projects, from planning and design through construction, interiors, renovation, and maintenance.
           </p>
         </section>
+
+        <ServiceEnquiry services={services} catalogueMessage={message} />
       </main>
 
       <SiteFooter business={business} reveal />

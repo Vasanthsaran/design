@@ -142,7 +142,7 @@ test('service enquiries validate input, store one receipt across retries and lim
     await db.service.delete({ where: { id: archived.id } })
     await db.enquiryRateLimit.deleteMany()
   })
-  const data = { submissionId, phone: '+91 90000 00000', message: 'Interior design for one room.', replyConsent: notice.version }
+  const data = { submissionId, name: '  Sample Customer  ', phone: '+91 90000 00000', message: 'Interior design for one room.', replyConsent: notice.version }
   const path = (slug = service.slug) => `${base}/api/services/${slug}/enquiries`
   const post = (body: object, slug?: string) => fetch(path(slug), {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -151,7 +151,7 @@ test('service enquiries validate input, store one receipt across retries and lim
   for (const invalid of [
     { replyConsent: undefined }, { replyConsent: 'older-notice' }, { phone: undefined },
     { email: 'test@example.test' }, { phone: '000' }, { message: 'a'.repeat(1001) },
-    { name: 'Unneeded name', location: 'Unneeded address' }, { website: 'https://spam.invalid' },
+    { location: 'Unneeded address' }, { website: 'https://spam.invalid' },
   ]) {
     assert.equal((await post({ ...data, ...invalid })).status, 400)
   }
@@ -165,7 +165,7 @@ test('service enquiries validate input, store one receipt across retries and lim
   }
   const saved = await db.enquiry.findUniqueOrThrow({ where: { submissionId } })
   assert.equal(saved.serviceId, service.id)
-  assert.equal(saved.name, null)
+  assert.equal(saved.name, 'Sample Customer')
   assert.equal(saved.location, null)
   assert.equal(saved.email, null)
   assert.equal(saved.phone, data.phone)
@@ -175,10 +175,11 @@ test('service enquiries validate input, store one receipt across retries and lim
   assert.ok(saved.consentAt)
   assert.equal((await post(data)).status, 200)
   assert.deepEqual((await db.enquiry.findUniqueOrThrow({ where: { submissionId } })).consentAt, saved.consentAt)
-  assert.equal((await post({ ...data, submissionId: emailSubmissionId, phone: undefined, email: 'fixture@example.test' })).status, 201)
+  assert.equal((await post({ ...data, submissionId: emailSubmissionId, name: undefined, phone: undefined, email: 'fixture@example.test' })).status, 201)
   const emailOnly = await db.enquiry.findUniqueOrThrow({ where: { submissionId: emailSubmissionId } })
   assert.equal(emailOnly.phone, null)
   assert.equal(emailOnly.email, 'fixture@example.test')
+  assert.equal(emailOnly.name, null)
   assert.equal((await post({ ...data, message: 'Different enquiry' })).status, 409)
   assert.equal((await post({ ...data, submissionId: randomUUID() }, 'missing-service')).status, 404)
   assert.equal((await post({ ...data, submissionId: randomUUID() }, archived.slug)).status, 404)
@@ -188,4 +189,7 @@ test('service enquiries validate input, store one receipt across retries and lim
   assert.ok(Number(limited.headers.get('retry-after')) > 0)
   assert.equal(await db.enquiry.count({ where: { submissionId } }), 1)
   assert.equal((await fetch(path())).status, 404)
+  await db.enquiryRateLimit.deleteMany()
+  assert.equal((await post({ ...data, name: ' ' })).status, 400)
+  assert.equal((await post({ ...data, name: 'Different Customer' })).status, 409)
 })

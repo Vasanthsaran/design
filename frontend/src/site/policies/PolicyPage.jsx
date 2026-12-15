@@ -8,7 +8,7 @@ function PrivacyPolicy({ business }) {
   return <>
     <section>
       <h2>What we collect</h2>
-      <p>When you send an enquiry, we collect the service you select, one reply address or phone number, and your short project description. We record when you agreed to be contacted about that enquiry and which notice you saw. Earlier enquiries may also include the name and location supplied at the time.</p>
+      <p>When you send an enquiry, we collect the service you select, one email address or phone number for replies, and your short project description. The homepage form also collects your name. We record when you agreed to be contacted about that enquiry and which notice you saw. Earlier enquiries may also include the location supplied at the time.</p>
     </section>
     <section>
       <h2>How we use it</h2>

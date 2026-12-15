@@ -8,6 +8,7 @@ import { validate } from './workspace-controller.ts'
 
 const submission = z.strictObject({
   submissionId: z.uuid(),
+  name: z.string().trim().min(1).max(100).optional(),
   phone: z.string().trim().max(35).regex(/^\+?[0-9(). -]+$/).refine((phone) => /^\d{7,15}$/.test(phone.replace(/\D/g, ''))).optional(),
   email: z.string().trim().pipe(z.email().max(254)).optional(),
   message: z.string().trim().min(1).max(1000),
@@ -55,15 +56,15 @@ export const limitEnquiry: RequestHandler = async (request, response, next) => {
 
 export const submitEnquiry: RequestHandler = async (request, response) => {
   const serviceSlug = validate(slug, request.params.slug)
-  const { submissionId, email, phone, message, replyConsent } = validate(submission, request.body)
+  const { submissionId, name, email, phone, message, replyConsent } = validate(submission, request.body)
   if (Boolean(email) === Boolean(phone)) {
     throw new HttpError(400, 'INVALID_CONTACT', 'Enter either an email address or a phone number for our reply.')
   }
-  const data = { email: email ?? null, phone: phone ?? null, message }
+  const data = { name: name ?? null, email: email ?? null, phone: phone ?? null, message }
   const created = await db.$transaction(async (tx) => {
     const prior = () => tx.enquiry.findUnique({
       where: { submissionId },
-      select: { phone: true, email: true, message: true, consentPurpose: true, consentNoticeVersion: true, service: { select: { slug: true } } },
+      select: { name: true, phone: true, email: true, message: true, consentPurpose: true, consentNoticeVersion: true, service: { select: { slug: true } } },
     })
     let existing = await prior()
     if (!existing) {
@@ -82,7 +83,7 @@ export const submitEnquiry: RequestHandler = async (request, response) => {
       if (count) return true
       existing = await prior()
     }
-    if (existing?.service?.slug !== serviceSlug || existing.phone !== data.phone || existing.email !== data.email ||
+    if (existing?.service?.slug !== serviceSlug || existing.name !== data.name || existing.phone !== data.phone || existing.email !== data.email ||
       existing.message !== data.message || existing.consentPurpose !== notice.purpose || existing.consentNoticeVersion !== replyConsent) {
       throw new HttpError(409, 'ENQUIRY_CONFLICT', 'This submission has already been used. Please try again.')
     }
