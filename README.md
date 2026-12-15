@@ -68,6 +68,10 @@ Run `npm --prefix backend run media:convert-webp` with the deployment's database
 
 ## Deployment
 
+### Cloudflare Pages frontend
+
+See [Cloudflare Pages setup and cutover checks](docs/cloudflare-pages.md) for the static build, same-origin API proxy to Render, preview configuration, and backend migration blockers.
+
 ### Render
 
 Create a Node Web Service with the following settings. Express serves the built React pages and the API on the same HTTPS origin.
@@ -82,7 +86,7 @@ Create a Node Web Service with the following settings. Express serves the built 
 
 If you already have a Render service, update its settings to match the table. Keep your existing database URL and credentials.
 
-Set `DATABASE_URL` to the existing database connection URL. For Render Postgres in the same region, use its internal URL. Set `HOST=0.0.0.0`, `NODE_ENV=production`, `NODE_VERSION=24.x`, and `APP_ORIGIN` to the intended public HTTPS origin, such as `https://www.example.com`. Render supplies `PORT`. Leave `FRONTEND_ORIGIN` and `VITE_API_ORIGIN` unset for this setup. Store the database URI and storage credentials in the backend service's secret environment. Frontend `VITE_*` values are public build inputs.
+Set `DATABASE_URL` to the existing database connection URL. For Render Postgres in the same region, use its internal URL. Set `HOST=0.0.0.0`, `NODE_ENV=production`, `NODE_VERSION=24.x`, and `APP_ORIGIN` to the intended public HTTPS origin, such as `https://www.example.com`. Render supplies `PORT`. For a combined Render deployment, leave `FRONTEND_ORIGIN` and `PAGES_PROXY_SECRET` unset. Store the database URI and storage credentials in the backend service's secret environment. Frontend `VITE_*` values are public build inputs.
 
 Add and verify the domain in Render before pointing `APP_ORIGIN` at it. Use the exact hostname registered as the custom domain, since Render can redirect between the apex and `www` hostnames. Express redirects page requests from alternate hosts to `APP_ORIGIN` and preserves the path and query. API routes and the health check remain available at their requested endpoint. If you run your own reverse proxy, preserve the browser's `Host` header. [Render custom domains](https://render.com/docs/custom-domains).
 
@@ -90,7 +94,7 @@ On Render Free, append `&& npm --prefix backend run db:migrate` to the build com
 
 ### Separate frontend and API hosts
 
-Build the React app and serve `frontend/dist`. Configure the host to internally rewrite `/services/:slug` to `/service-detail.html` while keeping the requested URL in the browser. Vite dev and preview and the repository-root Vercel configuration include this rewrite. Route `/api` to Express when both apps share an origin. For separate origins, including a Vercel frontend with an independently hosted backend, set `VITE_API_ORIGIN` before building React and set `FRONTEND_ORIGIN` on Express to the public frontend origin.
+Build the React app and serve `frontend/dist`. Configure the host to internally rewrite `/services/:slug` to `/service-detail.html` while keeping the requested URL in the browser. Vite dev and preview and the repository-root Vercel configuration include this rewrite. Proxy `/api` to Express from the frontend origin. The Cloudflare Pages Function in this repository provides that proxy for Pages.
 
 Build the backend with dev dependencies available for Prisma generation and TypeScript compilation. Apply migrations as a separate release step, then start the compiled server with `npm --prefix backend start`. Seed an empty deployment database once if it should start with the existing catalogue. The compiled server accepts runtime environment variables, supports `HOST=0.0.0.0` for a container, and handles termination signals. Use `/api/health` for container readiness.
 
@@ -114,7 +118,7 @@ unset ghardone_admin_password ghardone_admin_email
 
 Open `http://localhost:5173/admin.html` with Vite running. Sign in, then use the sidebar to edit projects and services, upload and select cover images, review enquiries, or change the business details shown on the home page. Dashboard counters come from PostgreSQL. Published, draft, and upcoming project totals are mutually exclusive. Recent activity records successful sign-ins, sign-outs, and workspace changes.
 
-Serve `admin.html` and proxy `/api/admin` on the same origin. In production, set `NODE_ENV=production` and use the exact HTTPS origin in `APP_ORIGIN`. Express uses `ADMIN_ORIGIN` as the admin-only fallback when `APP_ORIGIN` is unset. Admin calls use the workspace origin even when the public API uses `VITE_API_ORIGIN`. For a custom local port, set `ADMIN_ORIGIN` to the exact loopback URL. Publish the React build through a server configured to reach the Express API.
+Serve `admin.html` and proxy `/api/admin` on the same origin. In production, set `NODE_ENV=production` and use the exact HTTPS origin in `APP_ORIGIN`. Express uses `ADMIN_ORIGIN` as the admin-only fallback when `APP_ORIGIN` is unset. For a custom local port, set `ADMIN_ORIGIN` to the exact loopback URL. Publish the React build through a server configured to reach the Express API.
 
 In **Services**, use the arrows to reorder the catalogue. Open a service to replace its cover, edit its content, or preview the page with your current edits. **Save draft** keeps the current public version live. **Publish** updates the home page, directory and service page. Renaming a service keeps its address. Unpublishing takes the page offline, and archiving also moves the service out of the main catalogue. Archived services can be restored as drafts.
 

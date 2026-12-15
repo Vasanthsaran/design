@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { onRequest } from '../functions/api/[[path]].js'
+
+const env = {
+  RENDER_API_ORIGIN: 'https://ghardone-origin.example',
+  PAGES_PROXY_SECRET: 'a'.repeat(64),
+}
+
+test('forwards requests and responses without changing browser origin or cookie scope', async (t) => {
+  const origin = 'https://ghardone.example'
+  t.mock.method(globalThis, 'fetch', async (request, options) => {
+    assert.equal(request.url, 'https://ghardone-origin.example/api/admin/login?test=1')
+    assert.equal(request.method, 'POST')
+    assert.equal(request.headers.get('origin'), origin)
+    assert.equal(request.headers.get('cookie'), 'session=test')
+    assert.equal(request.headers.get('x-forwarded-for'), null)
+    assert.equal(request.headers.get('cf-connecting-ip'), null)
+    assert.equal(request.headers.get('x-gharone-client-ip'), '203.0.113.2')
+    assert.equal(request.headers.get('x-gharone-proxy-secret'), env.PAGES_PROXY_SECRET)
+    assert.equal(await request.text(), '{"test":true}')
+    assert.deepEqual(options, { cf: { cacheTtlByStatus: { '200-599': -1 } }, redirect: 'manual' })
+    return new Response('{}', {
+      headers: { 'Set-Cookie': 'session=test; Path=/; Secure; HttpOnly; SameSite=Strict', 'Cache-Control': 'public, max-age=60' },
+    })
+  })
+  const response = await onRequest({
+    env,
+    request: new Request(origin + '/api/admin/login?test=1', {
+      method: 'POST',
+      headers: {
+        origin, cookie: 'session=test', 'x-forwarded-for': '192.0.2.1',
+        'cf-connecting-ip': '203.0.113.2', 'x-gharone-client-ip': '192.0.2.1', 'x-gharone-proxy-secret': 'spoofed',
+      },
+      body: '{"test":true}',
+    }),
+  })
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('set-cookie'), 'session=test; Path=/; Secure; HttpOnly; SameSite=Strict')
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+})
+
+test('returns conditional responses and rejects upstream redirects and invalid origins', async (t) => {
+  const request = new Request('https://ghardone.example/api/services', { headers: { 'If-None-Match': '"test"' } })
+  const fetch = t.mock.method(globalThis, 'fetch', async (forwarded) => {
+    assert.equal(forwarded.headers.get('if-none-match'), '"test"')
+    return new Response(null, { status: 304, headers: { ETag: '"test"', 'Cache-Control': 'private, no-cache' } })
+  })
+  const unchanged = await onRequest({ request, env })
+  assert.equal(unchanged.status, 304)
+  assert.equal(unchanged.headers.get('etag'), '"test"')
+  assert.equal(unchanged.headers.get('cache-control'), 'private, no-cache')
+
+  fetch.mock.mockImplementation(async () => Response.redirect('https://other.example'))
+  const redirect = await onRequest({ request, env })
+  assert.equal(redirect.status, 502)
+  assert.equal(redirect.headers.get('location'), null)
+
+  const misconfigured = await onRequest({ request, env: { RENDER_API_ORIGIN: request.url } })
+  assert.equal(misconfigured.status, 502)
+  assert.equal(fetch.mock.callCount(), 2)
+})
+
+test('disables storage for authenticated requests to public endpoints', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response('{}', { headers: { 'Cache-Control': 'private, no-cache' } }))
+  const request = new Request('https://ghardone.example/api/services', { headers: { Cookie: 'session=test' } })
+  assert.equal((await onRequest({ request, env })).headers.get('cache-control'), 'no-store')
+})

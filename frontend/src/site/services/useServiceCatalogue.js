@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 
 const emptyCatalogue = []
-export const apiOrigin = (import.meta.env.VITE_API_ORIGIN ?? '').replace(/\/+$/, '')
 export const serviceUrl = (slug) => `/services/${encodeURIComponent(slug)}`
 
 function useServiceRequest(path) {
@@ -12,7 +11,7 @@ function useServiceRequest(path) {
     let controller
 
     async function load(signal) {
-      const response = await fetch(`${apiOrigin}/api/services${path}`, { signal })
+      const response = await fetch(`/api/services${path}`, { signal })
       if (response.status === 404 && path) return { status: 'missing' }
       if (!response.ok) throw new Error('Service request failed')
       const result = await response.json()

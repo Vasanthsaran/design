@@ -1,9 +1,8 @@
 import { useState } from 'react'
-import { apiOrigin } from './useServiceCatalogue.js'
 
 export default function ServicePhoto({ service: s, eager = false }) {
   const uploaded = s.imageUrl?.startsWith('/api/media/')
-  const src = uploaded ? `${apiOrigin}${s.imageUrl}?width=${eager ? 960 : 480}` : s.imageUrl
+  const src = uploaded ? `${s.imageUrl}?width=${eager ? 960 : 480}` : s.imageUrl
   const [failed, setFailed] = useState(null)
   const showImage = src && src !== failed
   return (

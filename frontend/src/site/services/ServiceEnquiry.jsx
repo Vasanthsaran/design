@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { apiOrigin } from './useServiceCatalogue.js'
 
 export default function ServiceEnquiry({ service, preview }) {
   const [state, setState] = useState({})
@@ -18,7 +17,7 @@ export default function ServiceEnquiry({ service, preview }) {
       if (attempt.current?.signature !== signature) {
         attempt.current = { signature, id: crypto.randomUUID() }
       }
-      const response = await fetch(`${apiOrigin}/api/services/${encodeURIComponent(service.slug)}/enquiries`, {
+      const response = await fetch(`/api/services/${encodeURIComponent(service.slug)}/enquiries`, {
         method: 'POST',
         credentials: 'omit',
         signal: AbortSignal.timeout?.(15_000),

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import ServicePhoto from '../services/ServicePhoto.jsx'
-import { apiOrigin, catalogueStatus, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
+import { catalogueStatus, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
 import { useScrollReveal } from '../shared/useScrollReveal.js'
 import businessDefaults from '../../../../backend/prisma/business-defaults.json'
 import '../shared/site-theme.css'
@@ -24,7 +24,7 @@ function HomePage() {
   useEffect(() => {
     const controller = new AbortController()
     async function loadSettings() {
-      const response = await fetch(`${apiOrigin}/api/settings`, { signal: controller.signal })
+      const response = await fetch('/api/settings', { signal: controller.signal })
       if (!response.ok) return
       const body = await response.json()
       if (!controller.signal.aborted && body.success === true && body.data?.businessName) setBusiness(body.data)

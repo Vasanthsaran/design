@@ -1,0 +1,49 @@
+# Ghar One frontend on Cloudflare Pages
+
+Pages builds the existing Vite frontend and serves it from `frontend/dist`. The Pages Function forwards same-origin `/api` requests to the existing Express service on Render. PostgreSQL, admin sessions, rate limits, and private media stay on Render and its current providers.
+
+## Pages project settings
+
+| Setting | Value |
+| --- | --- |
+| Root directory | Repository root (leave blank) |
+| Build system | v3 |
+| Framework preset | None |
+| Build command | `npm --prefix frontend ci --include=dev && npm --prefix frontend run build` |
+| Build output directory | `frontend/dist` |
+| Build variables | `NODE_VERSION=24`, `SKIP_DEPENDENCY_INSTALL=1` |
+| Functions compatibility date | `2026-12-01` or newer |
+| Functions variable | `RENDER_API_ORIGIN` set to the Render service's direct HTTPS origin, with no path or query |
+| Functions secret | `PAGES_PROXY_SECRET` set to the same 64-character lowercase hexadecimal value as the private Render environment variable |
+
+Configure the settings in both Pages environments and use distinct secrets and Render services for preview and production. Generate each secret with `openssl rand -hex 32` and store it in the platform secret settings. Remove any old `VITE_API_ORIGIN` build variable. Browser API requests, uploaded media and enquiries all use the website origin. Leave database credentials, S3 credentials, and admin passwords in their existing backend systems. The repo root contains the Pages `functions/` directory. [Pages build configuration](https://developers.cloudflare.com/pages/configuration/build-configuration/) · [Build image settings](https://developers.cloudflare.com/pages/configuration/build-image/) · [Functions bindings](https://developers.cloudflare.com/pages/functions/bindings/)
+
+Set `TRUST_PROXY_HOPS=0` on Render and leave `FRONTEND_ORIGIN` unset for Pages. Render checks the proxy secret before API routing, with direct `GET` and `HEAD` on `/api/health` available for Render's health probe. Express still checks the original browser origin on admin writes and requires a valid admin session for protected routes. Pages rebuilds forwarding headers and sends Cloudflare's visitor IP in an authenticated header. Render uses it for enquiry limits only after checking the secret and validating the IP. Missing or invalid IPs use the socket address. Keep Cloudflare's visitor IP header enabled and confirm distinct client buckets in staging. [Cloudflare visitor IP headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/) · [Express proxy configuration](https://expressjs.com/en/guide/behind-proxies.html)
+
+`_redirects` keeps the existing HTML URLs and rewrites `/services/:slug` to the service detail shell while preserving the requested path, query, and fragment in the browser. This also preserves the admin editor's `/service-detail.html?preview` iframe and the legacy home URL. Admin workspace routes continue to use fragments on `/admin.html`. `_routes.json` restricts Function invocation to `/api` and `/api/*`. `_headers` gives fingerprinted Vite assets one year of immutable browser caching. HTML and unversioned public assets use Pages revalidation. API subrequests bypass Cloudflare caching. The proxy permits private browser revalidation for anonymous requests when Render explicitly allows it and sets `no-store` for admin and credentialed requests, responses setting cookies, and other responses. Bypass zone-level caching for `/api` and `/api/*`. [Pages redirects](https://developers.cloudflare.com/pages/configuration/redirects/) · [Pages static caching](https://developers.cloudflare.com/pages/configuration/serving-pages/) · [Functions routing](https://developers.cloudflare.com/pages/functions/routing/)
+
+## Review and cutover
+
+1. Set the preview `RENDER_API_ORIGIN` to a staging Render service with disposable PostgreSQL and private test storage. Set that backend's `APP_ORIGIN` to the exact HTTPS preview origin you open. Use a stable preview alias if previews regenerate. Express checks the original browser `Origin` on admin writes. Production admin cookies are host-only, Secure, HttpOnly and SameSite=Strict.
+2. Verify the HTML entries, published and missing services, the admin workspace and preview iframe, public and private media, and an enquiry against staging. Confirm direct Render access to the API returns `403` except for the health probe, and admin writes through Pages reject an invalid or missing origin. Check anonymous conditional responses, authenticated `no-store` responses, and distinct enquiry rate-limit buckets.
+3. After approval, attach the existing frontend hostname to Pages. Use the direct Render service origin as the production proxy target. Keep `APP_ORIGIN` on Render set to the exact public frontend HTTPS origin. If the site currently uses a Render-owned hostname, agree on a new public hostname first. Check that the Render release supplies the current API contract and supports the proxy secret. Coordinate activation of the Render secret with frontend cutover because it blocks the old frontend's direct API calls. Use parallel Render instances if an uninterrupted transition is required.
+4. Keep the Render combined build available for rollback. Restore the previous frontend DNS target and remove the Pages proxy secret from the backend serving that restored frontend. Restore the prior `APP_ORIGIN` if the canonical hostname changed.
+
+For local verification, build from the repository root and point Wrangler to a disposable backend. Put `RENDER_API_ORIGIN=http://127.0.0.1:4000` and the local `PAGES_PROXY_SECRET` in the ignored root `.dev.vars` file. On the local backend, use the same secret, `TRUST_PROXY_HOPS=0`, and `ADMIN_ORIGIN=http://127.0.0.1:8788` if `APP_ORIGIN` is unset.
+
+```sh
+npm --prefix frontend run build
+node --test scripts/test-pages-proxy.mjs
+npx wrangler pages dev frontend/dist --ip 127.0.0.1 --port 8788 --compatibility-date 2026-12-01
+```
+
+## Backend migration blockers
+
+| Dependency | Work needed for a later backend migration |
+| --- | --- |
+| Express and the Node server entry point | Port the listener and process lifecycle to a Workers request handler or supported Node HTTP bridge. Review filesystem-backed serving and proxy trust separately. |
+| Prisma, `@prisma/adapter-pg`, and Render PostgreSQL | Verify the generated Prisma client and adapter in Workers, arrange a reachable private database path or Hyperdrive, and validate connection handling, transactions, and database-backed sessions and rate limits. Keep migrations in a separate release step. |
+| `sharp` and libvips | Native image processing cannot be copied into Pages Functions as-is. Keep it on Node or reimplement WebP conversion, dimension limits, metadata stripping, and variants with a supported image service. |
+| AWS SDK and private S3 media | Verify endpoint reachability, private credentials/bindings, buffered upload limits, and authorization for public and private media before moving traffic. |
+
+[Workers Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) · [Prisma and Hyperdrive](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-drivers-and-libraries/prisma-orm/)

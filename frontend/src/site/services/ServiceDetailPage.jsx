@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { useScrollReveal } from '../shared/useScrollReveal.js'
 import ServicePhoto from './ServicePhoto.jsx'
 import ServiceEnquiry from './ServiceEnquiry.jsx'
-import { apiOrigin, serviceUrl, useServiceDetail } from './useServiceCatalogue.js'
+import { serviceUrl, useServiceDetail } from './useServiceCatalogue.js'
 import '../shared/site-theme.css'
 import './service-catalogue.css'
 import './directory-reset.css'
@@ -23,9 +23,8 @@ function ServiceSection({ title, children }) {
 }
 
 function PhotoButton({ photo, open, unavailable }) {
-  const { imageUrl, alt } = photo
-  const responsive = imageUrl.startsWith('/api/media/')
-  const src = responsive ? apiOrigin + imageUrl : imageUrl
+  const { imageUrl: src, alt } = photo
+  const responsive = src.startsWith('/api/media/')
   return <button type="button" className="photo-box detail-photo-button" aria-label={`Enlarge image: ${alt}`} onClick={() => open({ ...photo, src })}>
     <img src={responsive ? src + '?width=480' : src} alt={alt} loading="lazy" decoding="async"
       srcSet={responsive ? `${src}?width=480 480w, ${src}?width=960 960w` : undefined}

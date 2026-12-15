@@ -1,0 +1,10 @@
+/index.html / 200
+/ghardone-architectural-studio-interior-design.html / 200
+/admin.html /admin 200
+/services.html /services 200
+/service-detail.html /service-detail 200
+/admin /admin.html 308
+/services /services.html 308
+/services/ /services.html 308
+/service-detail /service-detail.html 308
+/services/* /service-detail 200
