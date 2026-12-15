@@ -307,11 +307,44 @@ test('admin endpoints require a live session and writes require the workspace or
       const record = (await listing.json()).data.find(({ id }: { id: string }) => id === entry.id)
       assert.deepEqual(record.service, { id: related.id, title: related.title })
       assert.equal(record.location, entry.location)
+      assert.equal(record.consentAt, null)
       assert.equal(record.submissionId, undefined)
       assert.equal((await write(`/enquiries/${entry.id}`, 'PUT', { status: 'IN_PROGRESS' })).status, 200)
       assert.equal((await db.enquiry.findUniqueOrThrow({ where: { id: entry.id } })).status, 'IN_PROGRESS')
     } finally {
       await db.enquiry.delete({ where: { id: entry.id } })
+    }
+  })
+
+  await t.test('owner settings publish reviewed business details and leave legacy defaults private', async () => {
+    const previous = await db.businessSettings.findUnique({ where: { id: 1 } })
+    const publicUrl = base.replace(/\/admin$/, '') + '/settings'
+    const publicSettings = async () => (await (await fetch(publicUrl)).json()).data
+    const details = {
+      businessName: 'Fixture Studio', legalName: null, address: 'Unreviewed address', contactPhone: '+91 90000 00000',
+      contactEmail: 'public@example.test', privacyEmail: null, grievanceName: null, grievanceEmail: null,
+      instagramUrl: null, linkedinUrl: null,
+    }
+    try {
+      assert.equal((await write('/settings', 'PUT', details)).status, 200)
+      assert.equal((await publicSettings()).address, null)
+      assert.equal((await publicSettings()).contactEmail, null)
+      assert.equal((await write('/settings', 'PUT', { ...details, legalName: 'Fixture Company', address: null })).status, 400)
+      const approved = { ...details, legalName: 'Fixture Company', address: 'Approved fixture address', privacyEmail: 'privacy@example.test', grievanceName: 'Fixture Officer', grievanceEmail: 'grievance@example.test' }
+      assert.equal((await write('/settings', 'PUT', approved)).status, 200)
+      const exposed = await publicSettings()
+      assert.equal(exposed.legalName, approved.legalName)
+      assert.equal(exposed.address, approved.address)
+      assert.equal(exposed.privacyEmail, approved.privacyEmail)
+      assert.equal(exposed.grievanceName, approved.grievanceName)
+      assert.equal(exposed.grievanceEmail, approved.grievanceEmail)
+    } finally {
+      if (previous) {
+        const { id, ...data } = previous
+        await db.businessSettings.update({ where: { id }, data })
+      } else {
+        await db.businessSettings.deleteMany({ where: { id: 1 } })
+      }
     }
   })
 

@@ -2,12 +2,15 @@ import { useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { catalogueStatus, serviceUrl, useServiceCatalogue } from './useServiceCatalogue.js'
 import ServicePhoto from './ServicePhoto.jsx'
+import SiteFooter from '../shared/SiteFooter.jsx'
+import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import '../shared/site-theme.css'
 import './service-catalogue.css'
 import './directory-reset.css'
 
 function ServiceDirectory() {
   const { services, status } = useServiceCatalogue()
+  const business = useBusinessSettings()
   const message = catalogueStatus(services, status)
   const initialHash = useRef(location.hash.slice(1))
 
@@ -20,7 +23,7 @@ function ServiceDirectory() {
     target.scrollIntoView()
   }, [services])
 
-  return (
+  return (<>
     <main className="recent services-directory">
       <div className="frame">
         <div className="section-row">
@@ -46,7 +49,8 @@ function ServiceDirectory() {
         ))}
       </div>
     </main>
-  )
+    <SiteFooter business={business} />
+  </>)
 }
 
 createRoot(document.getElementById('root')).render(<ServiceDirectory />)

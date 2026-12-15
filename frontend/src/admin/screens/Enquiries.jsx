@@ -8,11 +8,14 @@ function Enquiry({ entry, onExpired, hidden }) {
   const [state, save] = useSave(onExpired)
   const [shownStatus, setShownStatus] = useState(entry.status)
   return <li className="enquiry" hidden={hidden}>
-    <div className="section-heading"><h2>{entry.name}</h2><DateTime value={entry.createdAt} /></div>
+    <div className="section-heading"><h2>{entry.name ?? 'Service enquiry'}</h2><DateTime value={entry.createdAt} /></div>
     <div className="enquiry-contact">{entry.email && <span>{entry.email}</span>}{entry.phone && <span>{entry.phone}</span>}</div>
     <dl className="enquiry-details">
       <div><dt>Service</dt><dd>{entry.service?.title ?? 'Unspecified'}</dd></div>
       {entry.location && <div><dt>Project location</dt><dd>{entry.location}</dd></div>}
+      {entry.consentPurpose === 'enquiry_reply' && entry.consentAt && <div>
+        <dt>Permission to reply</dt><dd><DateTime value={entry.consentAt} /> (notice {entry.consentNoticeVersion})</dd>
+      </div>}
     </dl>
     <p>{entry.message}</p>
     <form className="actions" onSubmit={async (event) => {

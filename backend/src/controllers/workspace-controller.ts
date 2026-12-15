@@ -30,6 +30,10 @@ const settings = z.strictObject({
   address: nullable,
   instagramUrl: url,
   linkedinUrl: url,
+  legalName: text(150).nullable().optional(),
+  privacyEmail: z.email().max(254).nullable().optional(),
+  grievanceName: text(150).nullable().optional(),
+  grievanceEmail: z.email().max(254).nullable().optional(),
 })
 const enquiry = z.strictObject({ status: z.enum(['NEW', 'IN_PROGRESS', 'CLOSED']) })
 const ordering = [{ position: 'asc' }, { slug: 'asc' }] as const
@@ -45,6 +49,21 @@ export function validate<T>(schema: z.ZodType<T>, input: unknown) {
 
 export const getDashboard: RequestHandler = async (_request, response) => ok(response, await dashboard())
 export const getSettings: RequestHandler = async (_request, response) => ok(response, await readSettings())
+export const getPublicSettings: RequestHandler = async (_request, response) => {
+  const { businessName, legalName, contactEmail, contactPhone, address, privacyEmail, grievanceName, grievanceEmail } = await readSettings()
+  const approved = Boolean(legalName && contactEmail && address)
+  response.set('Cache-Control', 'private, no-cache')
+  ok(response, {
+    businessName: businessName === 'GharDone' ? 'Ghar One' : businessName,
+    legalName: approved ? legalName : null,
+    contactEmail: approved ? contactEmail : null,
+    contactPhone: approved ? contactPhone : null,
+    address: approved ? address : null,
+    privacyEmail,
+    grievanceName: grievanceName && grievanceEmail ? grievanceName : null,
+    grievanceEmail: grievanceName && grievanceEmail ? grievanceEmail : null,
+  })
+}
 
 export const getProjects: RequestHandler = async (_request, response) => {
   ok(response, await db.project.findMany({
@@ -101,6 +120,12 @@ export const saveEnquiry: RequestHandler = async (request, response) => {
 
 export const saveSettings: RequestHandler = async (request, response) => {
   const data = validate(settings, request.body)
+  if (data.legalName && (!data.contactEmail || !data.address)) {
+    throw new HttpError(400, 'INVALID_REQUEST', 'Enter the approved public address and email before publishing the legal business name.')
+  }
+  if (data.grievanceName !== undefined && data.grievanceEmail !== undefined && Boolean(data.grievanceName) !== Boolean(data.grievanceEmail)) {
+    throw new HttpError(400, 'INVALID_REQUEST', 'Enter both the approved grievance contact name and email.')
+  }
   ok(response, await recordChange('Updated settings', (tx) => tx.businessSettings.upsert({
     where: { id: 1 }, create: { id: 1, ...data }, update: data, select: settingsFields,
   }), (row) => row.businessName))

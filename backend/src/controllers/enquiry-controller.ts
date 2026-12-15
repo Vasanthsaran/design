@@ -1,18 +1,17 @@
 import { createHash } from 'node:crypto'
 import type { RequestHandler } from 'express'
 import { z } from 'zod'
+import notice from '../../prisma/enquiry-notice.json' with { type: 'json' }
 import { db, rateLimitTable } from '../database/prisma-client.ts'
 import { HttpError, ok } from '../middleware/http.ts'
 import { validate } from './workspace-controller.ts'
 
-const required = (length: number) => z.string().trim().min(1).max(length)
 const submission = z.strictObject({
   submissionId: z.uuid(),
-  name: required(100),
-  phone: z.string().trim().max(35).regex(/^\+?[0-9(). -]+$/).refine((phone) => /^\d{7,15}$/.test(phone.replace(/\D/g, ''))),
-  email: z.string().trim().pipe(z.union([z.literal(''), z.email().max(254)])).optional(),
-  location: required(160),
-  message: required(3000),
+  phone: z.string().trim().max(35).regex(/^\+?[0-9(). -]+$/).refine((phone) => /^\d{7,15}$/.test(phone.replace(/\D/g, ''))).optional(),
+  email: z.string().trim().pipe(z.email().max(254)).optional(),
+  message: z.string().trim().min(1).max(1000),
+  replyConsent: z.literal(notice.version),
   website: z.literal('').optional(),
 })
 const slug = z.string().max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
@@ -56,12 +55,15 @@ export const limitEnquiry: RequestHandler = async (request, response, next) => {
 
 export const submitEnquiry: RequestHandler = async (request, response) => {
   const serviceSlug = validate(slug, request.params.slug)
-  const { submissionId, email, website: _website, ...fields } = validate(submission, request.body)
-  const data = { ...fields, email: email || null }
+  const { submissionId, email, phone, message, replyConsent } = validate(submission, request.body)
+  if (Boolean(email) === Boolean(phone)) {
+    throw new HttpError(400, 'INVALID_CONTACT', 'Enter either an email address or a phone number for our reply.')
+  }
+  const data = { email: email ?? null, phone: phone ?? null, message }
   const created = await db.$transaction(async (tx) => {
     const prior = () => tx.enquiry.findUnique({
       where: { submissionId },
-      select: { name: true, phone: true, email: true, location: true, message: true, service: { select: { slug: true } } },
+      select: { phone: true, email: true, message: true, consentPurpose: true, consentNoticeVersion: true, service: { select: { slug: true } } },
     })
     let existing = await prior()
     if (!existing) {
@@ -71,13 +73,17 @@ export const submitEnquiry: RequestHandler = async (request, response) => {
       })
       if (!service) throw new HttpError(404, 'SERVICE_NOT_FOUND', 'This service is no longer available for enquiries.')
       const { count } = await tx.enquiry.createMany({
-        data: { ...data, serviceId: service.id, submissionId }, skipDuplicates: true,
+        data: {
+          ...data, serviceId: service.id, submissionId,
+          consentPurpose: notice.purpose, consentAt: new Date(), consentNoticeVersion: replyConsent,
+        },
+        skipDuplicates: true,
       })
       if (count) return true
       existing = await prior()
     }
-    if (existing?.service?.slug !== serviceSlug || existing.name !== data.name || existing.phone !== data.phone ||
-      existing.email !== data.email || existing.location !== data.location || existing.message !== data.message) {
+    if (existing?.service?.slug !== serviceSlug || existing.phone !== data.phone || existing.email !== data.email ||
+      existing.message !== data.message || existing.consentPurpose !== notice.purpose || existing.consentNoticeVersion !== replyConsent) {
       throw new HttpError(409, 'ENQUIRY_CONFLICT', 'This submission has already been used. Please try again.')
     }
     return false

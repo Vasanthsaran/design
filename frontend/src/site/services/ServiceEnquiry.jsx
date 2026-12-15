@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
+import notice from '../../../../backend/prisma/enquiry-notice.json'
 
 export default function ServiceEnquiry({ service, preview }) {
   const [state, setState] = useState({})
+  const [replyMethod, setReplyMethod] = useState('email')
   const pending = useRef(false)
   const attempt = useRef(null)
 
@@ -46,21 +48,34 @@ export default function ServiceEnquiry({ service, preview }) {
       {preview && <p>Submissions are disabled in preview.</p>}
     </div>
     <div>
-      {!state.sent && <form onSubmit={submit}>
+      {!state.sent && <form onSubmit={submit} aria-describedby="enquiry-privacy">
         <fieldset className="detail-enquiry-fields" disabled={preview || state.busy}>
-          <label>Name<input name="name" autoComplete="name" maxLength={100} required /></label>
-          <label>Phone number<input name="phone" type="tel" autoComplete="tel" maxLength={35} required
+          <label>How should we reply?
+            <select value={replyMethod} onChange={(event) => setReplyMethod(event.target.value)}>
+              <option value="email">Email</option>
+              <option value="phone">Phone</option>
+            </select>
+          </label>
+          {replyMethod === 'email' ? (
+            <label key="email">Email address<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+          ) : <label key="phone">Phone number<input name="phone" type="tel" autoComplete="tel" maxLength={35} required
             onInput={(event) => {
               const field = event.currentTarget
               const phone = field.value.trim()
               const valid = /^\+?[0-9(). -]+$/.test(phone) && /^\d{7,15}$/.test(phone.replace(/\D/g, ''))
               field.setCustomValidity(!phone || valid ? '' : 'Enter a phone number with 7 to 15 digits.')
-            }} /></label>
-          <label>Email address (optional)<input name="email" type="email" autoComplete="email" maxLength={254} /></label>
-          <label>Project location<input name="location" maxLength={160} required /></label>
-          <label className="detail-enquiry-wide">Project requirements<textarea name="message" rows={4} maxLength={3000} required /></label>
+            }} /></label>}
+          <label className="detail-enquiry-wide">Short project description
+            <textarea name="message" rows={4} maxLength={1000} required aria-describedby="enquiry-message-hint" />
+            <span id="enquiry-message-hint">Share the work you have in mind. Leave out full addresses, identity numbers and payment details.</span>
+          </label>
           <label hidden>Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
           <div className="detail-enquiry-wide">
+            <p id="enquiry-privacy">We use your contact details and description to reply about this service. Read our <a href="/privacy.html">Privacy Policy</a>.</p>
+            <label className="detail-enquiry-consent">
+              <input type="checkbox" name="replyConsent" value={notice.version} required />
+              <span>I agree that Ghar One may contact me about this enquiry.</span>
+            </label>
             <button className="chip-btn" type="submit">{state.busy ? 'Sending…' : 'Send enquiry'}</button>
           </div>
         </fieldset>

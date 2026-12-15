@@ -1,6 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useScrollReveal } from '../shared/useScrollReveal.js'
+import SiteFooter from '../shared/SiteFooter.jsx'
+import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import ServicePhoto from './ServicePhoto.jsx'
 import ServiceEnquiry from './ServiceEnquiry.jsx'
 import { serviceUrl, useServiceDetail } from './useServiceCatalogue.js'
@@ -204,7 +206,11 @@ function DetailLayout({ service, status, preview = false }) {
 
 function ServiceDetailPage() {
   const { service, status } = useServiceDetail(slug?.length <= 120 ? slug : null)
-  return <DetailLayout service={service} status={status} />
+  const business = useBusinessSettings()
+  return <>
+    <DetailLayout service={service} status={status} />
+    <SiteFooter business={business} />
+  </>
 }
 
 const root = createRoot(document.getElementById('root'))

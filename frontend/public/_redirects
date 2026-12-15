@@ -3,8 +3,12 @@
 /admin.html /admin 200
 /services.html /services 200
 /service-detail.html /service-detail 200
+/privacy.html /privacy 200
+/terms.html /terms 200
 /admin /admin.html 308
 /services /services.html 308
 /services/ /services.html 308
 /service-detail /service-detail.html 308
+/privacy /privacy.html 308
+/terms /terms.html 308
 /services/* /service-detail 200

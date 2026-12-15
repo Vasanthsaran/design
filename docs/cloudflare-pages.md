@@ -29,6 +29,20 @@ Set `TRUST_PROXY_HOPS=0` on Render and leave `FRONTEND_ORIGIN` unset for Pages. 
 3. After approval, attach the existing frontend hostname to Pages. Use the direct Render service origin as the production proxy target. Keep `APP_ORIGIN` on Render set to the exact public frontend HTTPS origin. If the site currently uses a Render-owned hostname, agree on a new public hostname first. Check that the Render release supplies the current API contract and supports the proxy secret. Coordinate activation of the Render secret with frontend cutover because it blocks the old frontend's direct API calls. Use parallel Render instances if an uninterrupted transition is required.
 4. Keep the Render combined build available for rollback. Restore the previous frontend DNS target and remove the Pages proxy secret from the backend serving that restored frontend. Restore the prior `APP_ORIGIN` if the canonical hostname changed.
 
+### Diagnose `502 API_UNAVAILABLE`
+
+Open the affected deployment's Functions logs and look for `pages_api_unavailable`. The event contains a reason code and, for a redirect, an HTTP status. [Pages Functions logging](https://developers.cloudflare.com/pages/functions/debugging-and-logging/)
+
+| Reason | Check |
+| --- | --- |
+| `render_origin_missing`, `render_origin_invalid_url`, `render_origin_not_bare`, `render_origin_matches_pages`, `render_origin_not_https` | Set `RENDER_API_ORIGIN` in the affected Pages runtime environment to the direct Render HTTPS origin, such as `https://design-1-nsoc.onrender.com`. Use the bare origin without an API path, query, fragment or credentials. |
+| `proxy_secret_missing`, `proxy_secret_invalid_format` | Set `PAGES_PROXY_SECRET` as a Pages runtime secret in the affected environment. Use the same 64 lowercase hexadecimal characters as Render, with no quotes or whitespace in the value. |
+| `upstream_request_failed`, `upstream_fetch_failed`, `upstream_response_failed` | Compare Pages and Render logs for the request. These codes identify request construction, the Fetch call, or response handling respectively. For a Fetch failure, check Render reachability and TLS from the Pages environment. |
+| `upstream_redirect` | Check the logged status and verify the configured Render API endpoint responds directly. The proxy does not follow redirects carrying credentials. |
+| `public_media_fetch_failed` | Check the optional `PUBLIC_MEDIA` service binding and its Worker logs. This path is limited to public media reads. |
+
+A `403 PROXY_REQUIRED` from a catalogue request through Pages means Render rejected the proxy credential. Render's direct `/api/health` probe is exempt from that check, so verify both health and catalogue after any approved configuration change.
+
 For local verification, build from the repository root and point Wrangler to a disposable backend. Put `RENDER_API_ORIGIN=http://127.0.0.1:4000` and the local `PAGES_PROXY_SECRET` in the ignored root `.dev.vars` file. On the local backend, use the same secret, `TRUST_PROXY_HOPS=0`, and `ADMIN_ORIGIN=http://127.0.0.1:8788` if `APP_ORIGIN` is unset.
 
 ```sh

@@ -278,7 +278,7 @@ html:has(.detail-photo-preview[open]) {
   font-weight: 700;
 }
 
-.detail-enquiry-fields :is(input, textarea) {
+.detail-enquiry-fields :is(input:not([type="checkbox"]), select, textarea) {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
@@ -295,6 +295,27 @@ html:has(.detail-photo-preview[open]) {
 
 .detail-enquiry-wide {
   grid-column: 1 / -1;
+}
+
+#enquiry-message-hint {
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.detail-enquiry-fields label.detail-enquiry-consent {
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: 10px;
+  padding: 12px 0;
+  margin: 4px 0 8px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.detail-enquiry-consent input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
 }
 
 .detail-enquiry .chip-btn {
