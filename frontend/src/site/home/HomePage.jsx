@@ -56,40 +56,26 @@ function HomePage() {
               <li key={label}><a href={`#${label.toLowerCase()}`} className="nav-link">{label}</a></li>
             ))}
           </ul>
-          <button className="mobile-menu-button" type="button" popoverTarget="mobile-menu">Menu</button>
-          <ul className="mobile-menu" id="mobile-menu" popover="auto">
-            {navLinks.map((label) => (
-              <li key={label}>
-                <a href={`#${label.toLowerCase()}`} onClick={(event) => event.currentTarget.closest('[popover]').hidePopover()}>
-                  {label}
-                </a>
-              </li>
-            ))}
-          </ul>
           <div className="site-nav-rule" aria-hidden="true" />
         </nav>
 
         <div className="hero-content">
           <div className="hero-stage">
+            <div className="hero-media">
+              <img src="/home-hero.webp" alt="" width="1536" height="1024" fetchPriority="high" />
+            </div>
             <div className="hero-copy">
-              <h1 className="hero-headline">
-                <span className="desktop-copy">Beautiful Spaces.<br /> Exceptional Craftsmanship.</span>
-                <span className="mobile-copy">Construction<br /> &amp; Interiors</span>
-              </h1>
-              <p className="desktop-copy">
+              <h1 className="hero-headline">Beautiful Spaces.<br /> Exceptional Craftsmanship.</h1>
+              <p>
                 All your <span className="hero-tagline-home">home&nbsp;</span>
                 <svg className="hero-tagline-icon" aria-hidden="true" viewBox="0 0 24 24">
                   <use href="/home-hero-icons.svg#home" />
                 </svg>{' '}
                 works in one place.
               </p>
-              <p className="mobile-copy">Planning, building and finishing, all in one place.</p>
               <div className="hero-actions">
                 <a className="hero-button hero-button--primary" href="#contact">Discuss Your Project</a>
               </div>
-            </div>
-            <div className="hero-media">
-              <img src="/home-hero.webp" alt="" width="1536" height="1024" fetchPriority="high" />
             </div>
           </div>
           <ul className="hero-benefits">
