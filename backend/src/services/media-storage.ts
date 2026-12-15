@@ -9,8 +9,11 @@ const client = bucket && env.S3_REGION ? new S3Client({
 }) : undefined
 
 export const mediaStorage = bucket && client ? {
-  put(key: string, body: Uint8Array, contentType: string) {
-    return client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: body, ContentType: contentType }), { abortSignal: AbortSignal.timeout(15_000) })
+  put(key: string, body: Uint8Array, contentType: string, variantFor?: string) {
+    return client.send(new PutObjectCommand({
+      Bucket: bucket, Key: key, Body: body, ContentType: contentType,
+      ...(variantFor && { IfNoneMatch: '*', Metadata: { 'ghardone-asset-id': variantFor } }),
+    }), { abortSignal: AbortSignal.timeout(15_000) })
   },
   get(key: string, abortSignal = AbortSignal.timeout(15_000)) {
     return client.send(new GetObjectCommand({ Bucket: bucket, Key: key }), { abortSignal })

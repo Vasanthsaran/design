@@ -1,9 +1,8 @@
 import { db } from '../database/prisma-client.ts'
 import type { Prisma } from '../generated/prisma/client.ts'
+import { completedProject, liveService } from './public-media.ts'
 
 const mediaUrl = (id: string) => `/api/media/${id}`
-const liveService = { published: true, archivedAt: null } as const
-const completedProject = { published: true, upcoming: false } as const
 
 const serviceSelect = {
   id: true,
@@ -92,13 +91,3 @@ export async function findService(slug: string) {
     isolationLevel: 'RepeatableRead',
   })
 }
-
-export const publicMediaReferences = {
-  OR: [
-    { serviceMedia: { some: { service: liveService } } },
-    { projectMedia: { some: { position: 0, project: {
-      ...completedProject,
-      services: { some: { service: liveService } },
-    } } } },
-  ],
-} satisfies Prisma.MediaAssetWhereInput

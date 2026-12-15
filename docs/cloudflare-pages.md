@@ -39,6 +39,8 @@ npx wrangler pages dev frontend/dist --ip 127.0.0.1 --port 8788 --compatibility-
 
 ## Backend migration blockers
 
+See [Workers storage setup and migration checks](cloudflare-storage.md) for the separate public media Worker, its Hyperdrive and private R2 bindings, and the backup and restore procedure.
+
 | Dependency | Work needed for a later backend migration |
 | --- | --- |
 | Express and the Node server entry point | Port the listener and process lifecycle to a Workers request handler or supported Node HTTP bridge. Review filesystem-backed serving and proxy trust separately. |

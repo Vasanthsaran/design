@@ -10,7 +10,7 @@ import { HttpError, ok } from '../middleware/http.ts'
 import { recordChange } from '../services/workspace-data.ts'
 import { mediaStorage } from '../services/media-storage.ts'
 import { thumbnailWebp, uploadWebp, webpContentType } from '../services/media-image.ts'
-import { publicMediaReferences } from '../services/service-catalogue.ts'
+import { mediaQuery, publicMediaReferences } from '../services/public-media.ts'
 import { validate } from './workspace-controller.ts'
 
 const mediaFields = { id: true, name: true, contentType: true, publicPath: true, createdAt: true } as const
@@ -138,7 +138,7 @@ export const getAdminImage: RequestHandler = async (request, response) => {
 
 export const getPublicImage: RequestHandler = async (request, response) => {
   const id = validate(z.uuid(), request.params.id)
-  const { width } = validate(z.strictObject({ width: z.enum(['480', '960']).optional() }), request.query)
+  const { width } = validate(mediaQuery, request.query)
   const asset = await db.mediaAsset.findUnique({
     where: { id, ...publicMediaReferences },
     select: { objectKey: true, contentType: true },

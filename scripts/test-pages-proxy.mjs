@@ -66,3 +66,21 @@ test('disables storage for authenticated requests to public endpoints', async (t
   const request = new Request('https://ghardone.example/api/services', { headers: { Cookie: 'session=test' } })
   assert.equal((await onRequest({ request, env })).headers.get('cache-control'), 'no-store')
 })
+
+test('routes only public media reads to the Worker and falls back on a missing thumbnail', async (t) => {
+  const origin = 'https://ghardone.example'
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('Render'))
+  const worker = { fetch: t.mock.fn(async () => new Response('R2')) }
+  const bindings = { ...env, PUBLIC_MEDIA: worker }
+  const read = (path) => onRequest({ env: bindings, request: new Request(origin + path) })
+
+  assert.equal(await (await read('/api/media/test')).text(), 'R2')
+  assert.equal(fetch.mock.callCount(), 0)
+  assert.equal(await (await read('/api/admin/media/test')).text(), 'Render')
+  assert.equal(worker.fetch.mock.callCount(), 1)
+  worker.fetch.mock.mockImplementation(async () => new Response(null, { status: 204 }))
+  assert.equal(await (await read('/api/media/test?width=480')).text(), 'Render')
+  worker.fetch.mock.mockImplementation(async () => new Response(null, { status: 404 }))
+  assert.equal((await read('/api/media/test?width=480')).status, 404)
+  assert.equal(fetch.mock.callCount(), 2)
+})

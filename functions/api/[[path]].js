@@ -8,6 +8,12 @@ export async function onRequest({ request, env }) {
   const incoming = new URL(request.url)
 
   try {
+    if (env.PUBLIC_MEDIA && ['GET', 'HEAD'].includes(request.method)
+      && /^\/api\/media\/[^/]+$/.test(incoming.pathname)) {
+      const media = await env.PUBLIC_MEDIA.fetch(request)
+      if (media.status !== 204) return media
+    }
+
     const upstream = new URL(env.RENDER_API_ORIGIN)
     const loopback = ['localhost', '127.0.0.1'].includes(upstream.hostname)
       && ['localhost', '127.0.0.1'].includes(incoming.hostname)

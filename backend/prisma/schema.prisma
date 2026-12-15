@@ -8,6 +8,13 @@ datasource db {
   provider = "postgresql"
 }
 
+generator workerClient {
+  provider            = "prisma-client"
+  output              = "../workers/generated/prisma"
+  runtime             = "workerd"
+  importFileExtension = "ts"
+}
+
 enum EnquiryStatus {
   NEW
   IN_PROGRESS
