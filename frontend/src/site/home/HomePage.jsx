@@ -14,8 +14,13 @@ import './home-project-sections.css'
 
 const navLinks = ['Services', 'About', 'Contact']
 const empty = []
+const steps = [
+  { title: 'Share your project', description: 'Tell us what you’d like to do and a little about the space.' },
+  { title: 'Review the scope and estimate', description: 'Go over the proposed work and estimated costs.' },
+  { title: 'Agree on the next steps', description: 'Decide how to proceed and what happens next.' },
+]
 
-export default function HomePage({ projects = empty, projectSteps = empty }) {
+export default function HomePage({ projects = empty, projectSteps = steps }) {
   const { services, status } = useServiceCatalogue()
   const message = catalogueStatus(services, status)
   const business = useBusinessSettings()
@@ -109,9 +114,15 @@ export default function HomePage({ projects = empty, projectSteps = empty }) {
         </section>
 
         <ServiceEnquiry services={services} catalogueMessage={message} />
+
+        <section className="home-planning" aria-labelledby="home-planning-heading">
+          <h2 id="home-planning-heading">Planning to build or renovate?</h2>
+          <p>Tell us about your plot, floor plan, or the space you want to change.</p>
+          <a className="editorial-button editorial-button--primary" href="#discuss-project">Discuss Your Project</a>
+        </section>
       </main>
 
-      <SiteFooter business={business} reveal />
+      <SiteFooter business={business} reveal homepage />
     </>
   )
 }

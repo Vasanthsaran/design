@@ -151,3 +151,80 @@
 @media (max-width: 760px) {
   #discuss-project.home-enquiry { grid-template-columns: minmax(0, 1fr); padding-inline: 18px; }
 }
+
+.home-planning,
+.site-footer--homepage .home-footer-groups { display: none; }
+
+@media (max-width: 767px) {
+  .home-planning {
+    display: block;
+    padding: 64px 20px;
+    background: linear-gradient(#29221bb3, #29221bb3) center / cover,
+      #29221b url('/service-photos/construction-works.webp') center / cover;
+    color: #fffaf0;
+    font-family: 'Inter', 'Arimo', sans-serif;
+  }
+
+  .home-planning h2 {
+    max-width: 448px;
+    font: 650 36px/45px 'Cormorant Garamond', Georgia, serif;
+  }
+
+  .home-planning p {
+    max-width: 448px;
+    margin-top: 12px;
+    color: #f5ebde;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .home-planning .editorial-button {
+    min-height: 48px;
+    margin-top: 28px;
+    padding-inline: 24px;
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  .site-footer.site-footer--homepage {
+    padding: 0 0 calc(96px + env(safe-area-inset-bottom));
+    background: #24201c;
+    color: #eee2d4;
+  }
+
+  .site-footer--homepage > :is(.footer-grid, .footer-silence) { display: none; }
+
+  .site-footer--homepage .home-footer-groups {
+    display: grid;
+    gap: 40px;
+    padding: 56px 20px;
+    font-size: 14px;
+    line-height: 1.625;
+    overflow-wrap: anywhere;
+  }
+
+  .home-footer-groups .home-footer-wordmark {
+    margin-bottom: 8px;
+    color: #fffaf0;
+    font: 650 30px/36px 'Cormorant Garamond', Georgia, serif;
+  }
+
+  .home-footer-groups h2 { margin-bottom: 8px; color: #fffaf0; font: inherit; font-weight: 600; }
+  .home-footer-groups address { font-style: normal; white-space: pre-line; }
+  .home-footer-hours { margin-top: 4px; }
+  .home-footer-groups nav { display: flex; flex-direction: column; align-items: flex-start; }
+
+  .site-footer--homepage .footer-copyright {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 20px;
+    border-top: 1px solid #fffaf026;
+    color: #e1d2c2;
+    text-align: center;
+  }
+
+  .site-footer--homepage .footer-policies { justify-content: center; }
+  .site-footer--homepage .footer-credit-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .site-footer--homepage a:focus-visible { outline: 2px solid #fffaf0; outline-offset: 2px; }
+}

@@ -1,9 +1,29 @@
 import './site-footer.css'
 
-export default function SiteFooter({ business, reveal = false }) {
-  const { businessName, legalName, contactEmail, contactPhone, address, privacyEmail, grievanceName, grievanceEmail } = business
+export default function SiteFooter({ business, reveal = false, homepage = false }) {
+  const { businessName, legalName, contactEmail, contactPhone, address, openingHours, privacyEmail, grievanceName, grievanceEmail } = business
 
-  return <footer className="site-footer" id="contact" tabIndex={-1} data-reveal={reveal ? '' : undefined}>
+  return <footer className={homepage ? 'site-footer site-footer--homepage' : 'site-footer'} id="contact" tabIndex={-1} data-reveal={reveal ? '' : undefined}>
+    {homepage && <div className="home-footer-groups">
+      <div>
+        <p className="home-footer-wordmark">{businessName}</p>
+        <p>Construction and interiors under one roof.</p>
+      </div>
+
+      {(address || openingHours) && <div>
+        <h2>Visit us</h2>
+        {address && <address>{address}</address>}
+        {openingHours && <p className="home-footer-hours">{openingHours}</p>}
+      </div>}
+
+      <nav aria-label="Explore">
+        <h2>Explore</h2>
+        <a className="footer-link" href="/services.html">Services</a>
+        <a className="footer-link" href="#discuss-project">Contact</a>
+        {contactEmail && <a className="footer-link" href={`mailto:${contactEmail}`}>{contactEmail}</a>}
+      </nav>
+    </div>}
+
     <div className="footer-grid">
       <div>
         <h2 className="footer-heading">Contact Us</h2>
