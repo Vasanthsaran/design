@@ -89,6 +89,16 @@ export default function ServiceEnquiry({ service, preview, services, catalogueMe
           <label hidden>Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
           <div className="detail-enquiry-wide">
             <p id="enquiry-privacy">We use your {homepage && 'name, '}contact details and description to reply about this service. Read our <a href="/privacy.html">Privacy Policy</a>.</p>
+            {homepage && <aside className="project-process" aria-label="How a project runs">
+              <h3>How a project runs</h3>
+              <ol>
+                <li><strong>Site visit &amp; brief</strong><span>We visit your plot or home, take measurements and understand budget and timeline.</span></li>
+                <li><strong>Plans, 3D &amp; estimate</strong><span>Approval-ready plans, 3D views of every room and an itemised quote you can hold us to.</span></li>
+                <li><strong>Build &amp; finish</strong><span>One supervisor runs every trade on site, with weekly photo updates on WhatsApp.</span></li>
+                <li><strong>Handover &amp; warranty</strong><span>Snag-free handover, documentation and a one-year workmanship warranty.</span></li>
+              </ol>
+              <blockquote>“They took the whole house off our hands. Every trade, one team, no surprises on the bill.”<cite>Harsha · Vizag</cite></blockquote>
+            </aside>}
             <label className="detail-enquiry-consent">
               <input type="checkbox" name="replyConsent" value={notice.version} required />
               <span>I agree that Ghar One may contact me about this enquiry.</span>
