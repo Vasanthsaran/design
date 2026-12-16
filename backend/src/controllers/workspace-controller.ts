@@ -57,7 +57,7 @@ export const getPublicSettings: RequestHandler = async (_request, response) => {
     businessName: businessName === 'GharDone' ? 'Ghar One' : businessName,
     legalName: approved ? legalName : null,
     contactEmail: approved ? contactEmail : null,
-    contactPhone: approved ? contactPhone : null,
+    contactPhone,
     address: approved ? address : null,
     privacyEmail,
     grievanceName: grievanceName && grievanceEmail ? grievanceName : null,
