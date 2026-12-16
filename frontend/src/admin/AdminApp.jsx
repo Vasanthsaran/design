@@ -158,12 +158,12 @@ function Workspace({ admin, onExpired, onLogout }) {
         </main>
         <nav className="tabbar" aria-label="Quick navigation">
           {[['dashboard', 'Home', 'M4 11 12 4l8 7v9H4z'], ['enquiries', 'Enquiries', 'M4 5h16v11H9l-5 4z'], ['services', 'Services', 'm12 3 9 5-9 5-9-5zM3 14l9 5 9-5']].map(([key, label, d]) => (
-            <a key={key} href={`#${key}`} aria-current={page === key ? 'page' : undefined}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{label}
+            <a key={key} href={`#${key}`} aria-label={label} aria-current={page === key ? 'page' : undefined}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
             </a>
           ))}
           <details className="more" onClick={(event) => event.target.closest('a, button') && (event.currentTarget.open = false)}>
-            <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>More</summary>
+            <summary aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg></summary>
             <div className="more-menu">
               <a href="#projects">Projects</a><a href="#media">Media Library</a><a href="#settings">Settings</a><a href="/">View website</a>
               <button className="button" disabled={status.busy} onClick={() => confirmLeave() && save(async () => {
