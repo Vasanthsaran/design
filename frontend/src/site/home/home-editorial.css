@@ -47,10 +47,11 @@
 .editorial-nav-links a:hover { text-decoration: underline; text-underline-offset: 5px; }
 
 .editorial-hero-inner { flex: 1; display: flex; align-items: flex-end; padding-block: 58px clamp(68px, 9vh, 110px); }
-.editorial-hero-copy { max-width: 580px; }
+.editorial-hero-copy { max-width: 640px; }
+.editorial-menu-button { display: none; }
 .editorial-kicker { font-size: 12px; font-weight: 600; letter-spacing: .105em; text-transform: uppercase; }
 .editorial-hero h1 {
-  max-width: 9ch;
+  max-width: 12ch;
   margin-block: 14px 16px;
   font: 500 clamp(60px, 7vw, 106px)/.90 var(--display-font);
   letter-spacing: -.045em;
@@ -95,7 +96,7 @@
 
 @media (max-width: 650px) {
   .editorial-frame { width: calc(100% - 36px); }
-  .editorial-hero { min-height: clamp(465px, 70svh, 590px); }
+  .editorial-hero { min-height: clamp(560px, 82svh, 660px); }
   .editorial-hero-photo img { object-position: 50% 55%; }
   .editorial-hero::after {
     background: linear-gradient(180deg, #21170fc9, #251b1354 34%, #20170f96 55%, #21170fed),
@@ -103,10 +104,42 @@
   }
   .editorial-nav { min-height: 60px; column-gap: 10px; }
   .editorial-wordmark { font-size: 23px; }
-  .editorial-nav-links { gap: 0 12px; }
-  .editorial-nav-links a { font-size: 12px; }
+  .editorial-nav { position: relative; flex-wrap: nowrap; }
+  .editorial-menu-button {
+    display: inline-flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .editorial-menu-button span,
+  .editorial-menu-button span::before,
+  .editorial-menu-button span::after { display: block; width: 24px; height: 2px; background: currentColor; content: ''; }
+  .editorial-menu-button span { position: relative; }
+  .editorial-menu-button span::before { position: absolute; top: -7px; }
+  .editorial-menu-button span::after { position: absolute; top: 7px; }
+  .editorial-menu-button[aria-expanded='true'] span { background: none; }
+  .editorial-menu-button[aria-expanded='true'] span::before { top: 0; transform: rotate(45deg); }
+  .editorial-menu-button[aria-expanded='true'] span::after { top: 0; transform: rotate(-45deg); }
+  .editorial-nav-links {
+    position: absolute;
+    z-index: 6;
+    inset: 100% 0 auto;
+    display: none;
+    flex-direction: column;
+    padding: 8px 18px;
+    background: #29221bf2;
+  }
+  .editorial-nav-links[data-open='true'] { display: flex; }
+  .editorial-nav-links a { font-size: 16px; }
   .editorial-hero-inner { padding-block: 30px 36px; }
-  .editorial-hero h1 { font-size: clamp(51px, 15vw, 72px); }
+  .editorial-hero h1 { max-width: none; font-size: clamp(40px, 12vw, 56px); line-height: .98; letter-spacing: -.03em; }
+  .editorial-hero-description { max-width: none; }
+  .editorial-button { min-height: 52px; padding-inline: 26px; font-size: 15px; }
   .editorial-button { padding-inline: 12px; font-size: 12px; }
   .editorial-about-inner { grid-template-columns: 1fr; }
 }
@@ -140,36 +173,31 @@
   #discuss-project.home-enquiry { grid-template-columns: minmax(0, 1fr); padding-inline: 18px; }
 }
 
-.home-planning { display: none; }
+.home-planning {
+  padding: clamp(64px, 9vw, 110px) max(20px, calc((100% - 1120px) / 2));
+  background: linear-gradient(#29221bb3, #29221bb3) center / cover,
+    #29221b url('/service-photos/construction-works.webp') center / cover;
+  color: #fffaf0;
+  font-family: 'Inter', 'Arimo', sans-serif;
+}
 
-@media (max-width: 767px) {
-  .home-planning {
-    display: block;
-    padding: 64px 20px;
-    background: linear-gradient(#29221bb3, #29221bb3) center / cover,
-      #29221b url('/service-photos/construction-works.webp') center / cover;
-    color: #fffaf0;
-    font-family: 'Inter', 'Arimo', sans-serif;
-  }
+.home-planning h2 {
+  max-width: 448px;
+  font: 650 36px/45px 'Cormorant Garamond', Georgia, serif;
+}
 
-  .home-planning h2 {
-    max-width: 448px;
-    font: 650 36px/45px 'Cormorant Garamond', Georgia, serif;
-  }
+.home-planning p {
+  max-width: 448px;
+  margin-top: 12px;
+  color: #f5ebde;
+  font-size: 15px;
+  line-height: 1.5;
+}
 
-  .home-planning p {
-    max-width: 448px;
-    margin-top: 12px;
-    color: #f5ebde;
-    font-size: 15px;
-    line-height: 1.5;
-  }
-
-  .home-planning .editorial-button {
-    min-height: 48px;
-    margin-top: 28px;
-    padding-inline: 24px;
-    font-size: 14px;
-    font-weight: 500;
-  }
+.home-planning .editorial-button {
+  min-height: 48px;
+  margin-top: 28px;
+  padding-inline: 24px;
+  font-size: 14px;
+  font-weight: 500;
 }

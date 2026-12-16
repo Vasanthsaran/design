@@ -40,8 +40,11 @@ body { margin: 0; }
   text-decoration: none;
 }
 
-.contact-page .contact-pill { margin-top: 20px; }
-.estimate-enquiry { margin-top: 46px; }
+.contact-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+.contact-page .contact-pill { gap: 8px; min-height: 56px; }
+.contact-page .contact-pill--outline { background: none; color: var(--ink); }
+.contact-page svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+.estimate-enquiry { margin-top: 40px; }
 .estimate-enquiry h2 { font: 600 34px/1.1 'Cormorant Garamond', Georgia, serif; }
 .estimate-enquiry :is(form, [role='status']:not(:empty), [role='alert']) { margin-top: 16px; }
 
@@ -93,25 +96,31 @@ body { margin: 0; }
   font-size: 14px;
 }
 .detail-enquiry-consent input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--ink); }
-.estimate-enquiry button { width: 100%; cursor: pointer; }
+.estimate-enquiry button { width: 100%; border-color: #8a5a3b; background: #8a5a3b; color: #fffaf0; cursor: pointer; }
 .estimate-enquiry button:disabled { opacity: .6; cursor: default; }
 .estimate-enquiry .detail-enquiry-error { color: #842e20; }
 
 .contact-details {
   display: grid;
-  gap: 18px;
+  gap: 26px;
   margin-top: 48px;
-  padding-top: 24px;
+  padding-top: 32px;
   border-top: 1px solid var(--contact-line);
 }
-.contact-details h2 { font-size: 15px; font-weight: 600; }
-.contact-details address { white-space: pre-line; font-style: normal; }
+.contact-details > div { display: flex; gap: 14px; }
+.contact-details > div > svg { margin-top: 2px; color: #8a5a3b; }
+.contact-details h2 { font-size: 16px; font-weight: 600; }
+.contact-details address { white-space: pre-line; font-style: normal; color: var(--muted); }
+.contact-details > div a { color: var(--muted); }
 .contact-location {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: 48px;
-  padding: 10px 14px;
-  border: 1px solid var(--contact-line);
+  justify-content: center;
+  gap: 8px;
+  min-height: 220px;
   border-radius: 8px;
+  background: #e8e0d3;
+  color: var(--muted);
+  font-size: 14px;
+  text-decoration: none;
 }

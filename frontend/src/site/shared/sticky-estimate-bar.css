@@ -1,0 +1,28 @@
+.sticky-bar { display: none; }
+
+@media (max-width: 767px) {
+  .sticky-bar {
+    position: fixed;
+    z-index: 20;
+    inset: auto 0 0;
+    display: flex;
+    gap: 12px;
+    padding: 14px 18px calc(14px + env(safe-area-inset-bottom));
+    background: #f3efe7f2;
+    border-top: 1px solid #d9d0c2;
+    font-family: 'Inter', 'Arimo', sans-serif;
+  }
+
+  .sticky-bar-icon, .sticky-bar-estimate {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    border-radius: 999px;
+  }
+
+  .sticky-bar-icon { flex: none; width: 52px; border: 1px solid #d9d0c2; color: #292019; }
+  .sticky-bar-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+  .sticky-bar-estimate { flex: 1; background: #8a5a3b; color: #fffaf0; font-size: 16px; font-weight: 600; }
+  .sticky-bar a:focus-visible { outline: 2px solid #292019; outline-offset: 2px; }
+}

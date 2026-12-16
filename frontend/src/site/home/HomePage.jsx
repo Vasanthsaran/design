@@ -1,8 +1,9 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import ServiceEnquiry from '../services/ServiceEnquiry.jsx'
 import ServicePhoto from '../services/ServicePhoto.jsx'
 import { catalogueStatus, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
 import SiteFooter from '../shared/SiteFooter.jsx'
+import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import { useScrollReveal } from '../shared/useScrollReveal.js'
 import { ProjectProcess, RecentWork, useRecentProjects } from './HomeProjectSections.jsx'
@@ -26,6 +27,7 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
   const business = useBusinessSettings()
   const previousAnchorTops = useRef({})
   const recentProjects = useRecentProjects(projects)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useLayoutEffect(() => {
     // Keep the jump in view when content above the target changes height.
@@ -57,22 +59,25 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
         </picture>
         <nav className="editorial-nav editorial-frame" aria-label="Primary">
           <a href="#top" className="editorial-wordmark">{business.businessName}</a>
-          <ul className="editorial-nav-links">
+          <button type="button" className="editorial-menu-button" aria-expanded={menuOpen} aria-controls="editorial-nav-links"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'} onClick={() => setMenuOpen(!menuOpen)}>
+            <span aria-hidden="true" />
+          </button>
+          <ul className="editorial-nav-links" id="editorial-nav-links" data-open={menuOpen}>
             {navLinks.map((label) => (
-              <li key={label}><a href={`#${label.toLowerCase()}`}>{label}</a></li>
+              <li key={label}><a href={`#${label.toLowerCase()}`} onClick={() => setMenuOpen(false)}>{label}</a></li>
             ))}
           </ul>
         </nav>
         <div className="editorial-hero-inner editorial-frame">
           <div className="editorial-hero-copy">
-            <p className="editorial-kicker">Residential &amp; commercial</p>
-            <h1>Construction &amp; Interiors</h1>
-            <p className="editorial-hero-description">All your 🏠 works at one place</p>
+            <p className="editorial-kicker">Construction &amp; interiors</p>
+            <h1>Homes built and finished by one team</h1>
+            <p className="editorial-hero-description">All your 🏠 works at one place.</p>
             <div className="editorial-actions">
-              <a className="editorial-button editorial-button--primary" href="#discuss-project">
-                Discuss Your Project <span aria-hidden="true">→</span>
+              <a className="editorial-button editorial-button--primary" href="#services">
+                Explore services <span aria-hidden="true">→</span>
               </a>
-              <a className="editorial-button editorial-button--secondary" href="#services">Explore Services</a>
             </div>
           </div>
         </div>
@@ -118,11 +123,12 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
         <section className="home-planning" aria-labelledby="home-planning-heading">
           <h2 id="home-planning-heading">Planning to build or renovate?</h2>
           <p>Tell us about your plot, floor plan, or the space you want to change.</p>
-          <a className="editorial-button editorial-button--primary" href="#discuss-project">Discuss Your Project</a>
+          <a className="editorial-button editorial-button--primary" href="#discuss-project">Book a site visit</a>
         </section>
       </main>
 
       <SiteFooter business={business} reveal homepage hasRecentWork={recentProjects.length > 0} />
+      <StickyEstimateBar phone={business.contactPhone} />
     </>
   )
 }
