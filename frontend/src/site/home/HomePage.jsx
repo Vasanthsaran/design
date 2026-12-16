@@ -9,14 +9,9 @@ import { useScrollReveal } from '../shared/useScrollReveal.js'
 import '../shared/site-theme.css'
 import '../services/service-catalogue.css'
 import './home-page.css'
+import './home-editorial.css'
 
 const navLinks = ['Services', 'About', 'Contact']
-const heroBenefits = [
-  ['quality', 'Quality Craftsmanship'],
-  ['solutions', 'End-to-End Solutions'],
-  ['materials', 'Premium Materials'],
-]
-
 function HomePage() {
   const { services, status } = useServiceCatalogue()
   const message = catalogueStatus(services, status)
@@ -38,9 +33,6 @@ function HomePage() {
   }, [status, business])
 
   useEffect(() => {
-    // double frame so the start state is painted before the hero transition
-    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.hero').classList.add('is-loaded')))
-
     // the target did not exist when the browser first looked for the #hash
     document.getElementById(location.hash.slice(1))?.scrollIntoView()
   }, [])
@@ -49,44 +41,31 @@ function HomePage() {
 
   return (
     <>
-      <header className="band hero" id="top">
-        <nav className="site-nav" aria-label="Primary">
-          <a href="#top" className="brand">{business.businessName}</a>
-          <ul className="nav-links">
+      <header className="editorial-hero" id="top">
+        <picture className="editorial-hero-photo">
+          <source media="(max-width: 650px)" srcSet="/editorial-hero-mobile.webp" />
+          <img src="/editorial-hero.webp" alt="" width="1600" height="1066" fetchPriority="high" />
+        </picture>
+        <nav className="editorial-nav editorial-frame" aria-label="Primary">
+          <a href="#top" className="editorial-wordmark">{business.businessName}</a>
+          <ul className="editorial-nav-links">
             {navLinks.map((label) => (
-              <li key={label}><a href={`#${label.toLowerCase()}`} className="nav-link">{label}</a></li>
+              <li key={label}><a href={`#${label.toLowerCase()}`}>{label}</a></li>
             ))}
           </ul>
-          <div className="site-nav-rule" aria-hidden="true" />
         </nav>
-
-        <div className="hero-content">
-          <div className="hero-stage">
-            <div className="hero-media">
-              <img src="/home-hero.webp" alt="" width="1536" height="1024" fetchPriority="high" />
-            </div>
-            <div className="hero-copy">
-              <h1 className="hero-headline">Beautiful Spaces.<br /> Exceptional Craftsmanship.</h1>
-              <p>
-                All your <span className="hero-tagline-home">home&nbsp;</span>
-                <svg className="hero-tagline-icon" aria-hidden="true" viewBox="0 0 24 24">
-                  <use href="/home-hero-icons.svg#home" />
-                </svg>{' '}
-                works in one place.
-              </p>
-              <div className="hero-actions">
-                <a className="hero-button hero-button--primary" href="#discuss-project">Discuss Your Project</a>
-              </div>
+        <div className="editorial-hero-inner editorial-frame">
+          <div className="editorial-hero-copy">
+            <p className="editorial-kicker">Residential &amp; commercial</p>
+            <h1>Construction &amp; Interiors</h1>
+            <p className="editorial-hero-description">Planning, building and finishing, all in one place.</p>
+            <div className="editorial-actions">
+              <a className="editorial-button editorial-button--primary" href="#discuss-project">
+                Discuss Your Project <span aria-hidden="true">→</span>
+              </a>
+              <a className="editorial-button editorial-button--secondary" href="#services">Explore Services</a>
             </div>
           </div>
-          <ul className="hero-benefits">
-            {heroBenefits.map(([icon, label]) => (
-              <li key={icon}>
-                <svg aria-hidden="true" viewBox="0 0 32 32"><use href={`/home-hero-icons.svg#${icon}`} /></svg>
-                <span>{label}</span>
-              </li>
-            ))}
-          </ul>
         </div>
       </header>
 
@@ -112,11 +91,15 @@ function HomePage() {
           </div>
         </section>
 
-        <section className="band studio-band" id="about" aria-labelledby="about-heading" data-reveal>
-          <h2 className="section-label-row" id="about-heading">About</h2>
-          <p className="studio-statement">
-            Ghar One brings home services together for residential and commercial projects, from planning and design through construction, interiors, renovation, and maintenance.
-          </p>
+        <section className="editorial-about" id="about" aria-labelledby="about-heading">
+          <div className="editorial-frame editorial-about-inner">
+            <div>
+              <p className="editorial-kicker">About Ghar One</p>
+              <h2 id="about-heading">One place for the work your space needs.</h2>
+              <p>Ghar One brings home services together for residential and commercial projects, from planning and design through construction, interiors, renovation, and maintenance.</p>
+            </div>
+            <img src="/service-photos/interior-designs.webp" alt="" width="768" height="512" loading="lazy" decoding="async" />
+          </div>
         </section>
 
         <ServiceEnquiry services={services} catalogueMessage={message} />

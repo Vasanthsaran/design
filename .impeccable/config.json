@@ -31,6 +31,15 @@
         ],
         "createdAt": "2026-12-11T14:46:47.140Z",
         "reason": "Agent: the service detail pages follow the requested existing typography. The shared catalogue styles already use Roboto for body text."
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "frontend/src/site/home/home-editorial.css"
+        ],
+        "createdAt": "2026-12-16T09:46:11.817Z",
+        "reason": "Agent: the supplied editorial patch intentionally bundles Inter for navigation, body text, form controls, and footer copy, with Cormorant Garamond for display type."
       }
     ]
   }
