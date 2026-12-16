@@ -12,7 +12,7 @@ const ProjectEditor = lazy(() => import('./screens/ProjectEditor.jsx').then(({ P
 const Services = lazy(() => import('./screens/Services.jsx').then(({ Services }) => ({ default: Services })))
 
 const pages = {
-  dashboard: ['Dashboard', 'Projects, services and enquiries at a glance.'],
+  dashboard: ['Dashboard', 'Manage your website and enquiries.'],
   projects: ['Projects', 'Manage project details, cover images and publication status.'],
   services: ['Services', 'Manage the services visitors see on the Ghar One website.'],
   media: ['Media Library', 'Store images for your projects and services.'],
@@ -131,6 +131,10 @@ function Workspace({ admin, onExpired, onLogout }) {
           <a href="/" className="website-link">View website</a>
         </aside>
         <main id="admin-content" className="workspace-main">
+          <div className="mobile-bar">
+            <div className="sidebar-brand"><a href="#dashboard" className="wordmark">Ghar One</a><span>Admin workspace</span></div>
+            <span className="avatar" aria-hidden="true">GO</span>
+          </div>
           <header className="account">
             <span>{admin.email}</span>
             <button className="button" disabled={status.busy} onClick={() => confirmLeave() && save(async () => {
@@ -152,6 +156,23 @@ function Workspace({ admin, onExpired, onLogout }) {
             {page === 'settings' && <BusinessSettings onExpired={onExpired} />}
           </Suspense></ScreenBoundary>
         </main>
+        <nav className="tabbar" aria-label="Quick navigation">
+          {[['dashboard', 'Home', 'M4 11 12 4l8 7v9H4z'], ['enquiries', 'Enquiries', 'M4 5h16v11H9l-5 4z'], ['services', 'Services', 'm12 3 9 5-9 5-9-5zM3 14l9 5 9-5']].map(([key, label, d]) => (
+            <a key={key} href={`#${key}`} aria-current={page === key ? 'page' : undefined}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>{label}
+            </a>
+          ))}
+          <details className="more" onClick={(event) => event.target.closest('a, button') && (event.currentTarget.open = false)}>
+            <summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg>More</summary>
+            <div className="more-menu">
+              <a href="#projects">Projects</a><a href="#media">Media Library</a><a href="#settings">Settings</a><a href="/">View website</a>
+              <button className="button" disabled={status.busy} onClick={() => confirmLeave() && save(async () => {
+                await adminApi('/logout', { method: 'POST' })
+                onLogout()
+              }, '')}>Sign out</button>
+            </div>
+          </details>
+        </nav>
       </div>
     </>
   )
