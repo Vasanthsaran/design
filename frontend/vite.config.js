@@ -31,6 +31,6 @@ export default defineConfig(({ mode }) => {
       },
     },
     preview: { proxy },
-    build: { rollupOptions: { input: ['index.html', 'services.html', 'service-detail.html', 'admin.html', 'privacy.html', 'terms.html'] } },
+    build: { rollupOptions: { input: ['index.html', 'contact.html', 'services.html', 'service-detail.html', 'admin.html', 'privacy.html', 'terms.html'] } },
   }
 })

@@ -49,6 +49,16 @@
         ],
         "createdAt": "2026-12-16T14:24:15.212Z",
         "reason": "Agent: the two new homepage sections match the existing editorial homepage typography by using its bundled Inter for body text and Cormorant Garamond for display text."
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "frontend/src/site/shared/editorial-fonts.css",
+          "frontend/src/site/shared/site-footer.css"
+        ],
+        "createdAt": "2026-12-16T15:02:59.371Z",
+        "reason": "User requested the existing Ghar One fonts. Inter is the established homepage and footer sans serif, and the shared font-face reuses the same bundled font."
       }
     ]
   }

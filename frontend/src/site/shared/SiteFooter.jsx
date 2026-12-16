@@ -1,28 +1,53 @@
 import './site-footer.css'
 
-export default function SiteFooter({ business, reveal = false, homepage = false }) {
-  const { businessName, legalName, contactEmail, contactPhone, address, openingHours, privacyEmail, grievanceName, grievanceEmail } = business
+function FooterCopyright({ businessName, credit }) {
+  return <div className="footer-copyright">
+    <span>&copy; {businessName}</span>
+    <nav className="footer-policies" aria-label="Legal">
+      <a className="footer-link" href="/privacy.html">Privacy Policy</a>
+      <a className="footer-link" href="/terms.html">Terms</a>
+    </nav>
+    {credit && <span>Website by <a href="#top" className="footer-credit-link">Designn_code</a></span>}
+  </div>
+}
 
-  return <footer className={homepage ? 'site-footer site-footer--homepage' : 'site-footer'} id="contact" tabIndex={-1} data-reveal={reveal ? '' : undefined}>
-    {homepage && <div className="home-footer-groups">
+function DarkFooter({ business, hasRecentWork }) {
+  const { businessName, contactEmail, address, openingHours } = business
+
+  return <div className="dark-footer">
+    <div className="dark-footer-groups">
       <div>
-        <p className="home-footer-wordmark">{businessName}</p>
+        <p className="dark-footer-wordmark">{businessName}</p>
         <p>Construction and interiors under one roof.</p>
       </div>
 
       {(address || openingHours) && <div>
         <h2>Visit us</h2>
         {address && <address>{address}</address>}
-        {openingHours && <p className="home-footer-hours">{openingHours}</p>}
+        {openingHours && <p className="dark-footer-hours">{openingHours}</p>}
       </div>}
 
       <nav aria-label="Explore">
         <h2>Explore</h2>
         <a className="footer-link" href="/services.html">Services</a>
-        <a className="footer-link" href="#discuss-project">Contact</a>
+        {hasRecentWork && <a className="footer-link" href="#recent-work-heading">Our Work</a>}
+        <a className="footer-link" href="/contact.html">Request an estimate</a>
         {contactEmail && <a className="footer-link" href={`mailto:${contactEmail}`}>{contactEmail}</a>}
       </nav>
-    </div>}
+    </div>
+    <FooterCopyright businessName={businessName} credit />
+  </div>
+}
+
+export default function SiteFooter({ business, reveal = false, homepage = false, estimate = false, hasRecentWork = false }) {
+  const { businessName, legalName, contactEmail, contactPhone, address, privacyEmail, grievanceName, grievanceEmail } = business
+
+  if (estimate) return <footer className="site-footer site-footer--estimate">
+    <DarkFooter business={business} />
+  </footer>
+
+  return <footer className={homepage ? 'site-footer site-footer--homepage' : 'site-footer'} id="contact" tabIndex={-1} data-reveal={reveal ? '' : undefined}>
+    {homepage && <DarkFooter business={business} hasRecentWork={hasRecentWork} />}
 
     <div className="footer-grid">
       <div>
@@ -49,13 +74,6 @@ export default function SiteFooter({ business, reveal = false, homepage = false 
 
     <div className="footer-silence" aria-hidden="true" />
 
-    <div className="footer-copyright">
-      <span>&copy; {businessName}</span>
-      <nav className="footer-policies" aria-label="Legal">
-        <a className="footer-link" href="/privacy.html">Privacy Policy</a>
-        <a className="footer-link" href="/terms.html">Terms</a>
-      </nav>
-      {reveal && <span>Website by <a href="#top" className="footer-credit-link">Designn_code</a></span>}
-    </div>
+    <FooterCopyright businessName={businessName} credit={reveal} />
   </footer>
 }

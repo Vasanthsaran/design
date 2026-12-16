@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import notice from '../../../../backend/prisma/enquiry-notice.json'
 
-export default function ServiceEnquiry({ service, preview, services, catalogueMessage }) {
+export default function ServiceEnquiry({ service, preview, services, catalogueMessage, estimate = false }) {
   const homepage = services !== undefined
   const [state, setState] = useState({})
   const [replyMethod, setReplyMethod] = useState('email')
@@ -42,9 +42,9 @@ export default function ServiceEnquiry({ service, preview, services, catalogueMe
     }
   }
 
-  return <section className={homepage ? 'home-enquiry' : 'detail-enquiry'} id={homepage ? 'discuss-project' : 'enquire'}
+  return <section className={estimate ? 'estimate-enquiry' : homepage ? 'home-enquiry' : 'detail-enquiry'} id={homepage && !estimate ? 'discuss-project' : 'enquire'}
     tabIndex={homepage ? -1 : undefined} aria-labelledby="enquiry-heading">
-    {homepage ? <div>
+    {estimate ? <h2 id="enquiry-heading">Request an estimate</h2> : homepage ? <div>
       <p className="home-enquiry-eyebrow">Start a conversation</p>
       <h2 id="enquiry-heading">Tell us what<br /> you're planning.</h2>
       <p>Share a few details about your home project.</p>
@@ -54,15 +54,16 @@ export default function ServiceEnquiry({ service, preview, services, catalogueMe
       {preview && <p>Submissions are disabled in preview.</p>}
     </div>}
     <div>
+      {estimate && catalogueMessage && <p role="status">{catalogueMessage}</p>}
       {!state.sent && <form onSubmit={submit} aria-describedby="enquiry-privacy">
         <fieldset className="detail-enquiry-fields" disabled={preview || state.busy || (homepage && !services.length)}>
           {homepage ? <>
-            <label><span id="enquiry-service-label">Service</span>
+            {!estimate && <label><span id="enquiry-service-label">Service</span>
               <select name="serviceSlug" defaultValue="" aria-labelledby="enquiry-service-label" required>
                 <option value="" disabled>{catalogueMessage ?? 'Select a service'}</option>
                 {services.map(({ slug, title }) => <option key={slug} value={slug}>{title}</option>)}
               </select>
-            </label>
+            </label>}
             <label>Your name<input name="name" autoComplete="name" placeholder="Full name" maxLength={100} pattern=".*\S.*" required /></label>
           </> : <label>How should we reply?
             <select value={replyMethod} onChange={(event) => setReplyMethod(event.target.value)}>
@@ -80,11 +81,20 @@ export default function ServiceEnquiry({ service, preview, services, catalogueMe
               const valid = /^\+?[0-9(). -]+$/.test(phone) && /^\d{7,15}$/.test(phone.replace(/\D/g, ''))
               field.setCustomValidity(!phone || valid ? '' : 'Enter a phone number with 7 to 15 digits.')
             }} /></label>}
+          {estimate && <fieldset className="estimate-services">
+            <legend>What do you need?</legend>
+            <div>
+              {services.map(({ slug, title }) => <label key={slug}>
+                <input type="radio" name="serviceSlug" value={slug} required />
+                <span>{title}</span>
+              </label>)}
+            </div>
+          </fieldset>}
           <label className="detail-enquiry-wide">
             <span id="enquiry-message-label">{homepage ? 'Project details' : 'Short project description'}</span>
             <textarea name="message" rows={4} maxLength={1000} required aria-labelledby="enquiry-message-label" aria-describedby="enquiry-message-hint"
               placeholder={homepage ? 'Tell us about your requirements' : undefined} />
-            <span id="enquiry-message-hint">Share the work you have in mind. Leave out full addresses, identity numbers and payment details.</span>
+            <span id="enquiry-message-hint">{estimate ? 'Share the site locality and the work you have in mind.' : 'Share the work you have in mind.'} Leave out full addresses, identity numbers and payment details.</span>
           </label>
           <label hidden>Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
           <div className="detail-enquiry-wide">
@@ -94,8 +104,8 @@ export default function ServiceEnquiry({ service, preview, services, catalogueMe
               <span>I agree that Ghar One may contact me about this enquiry.</span>
             </label>
             <button className="chip-btn" type="submit">
-              {state.busy ? 'Sending…' : homepage ? 'Discuss Your Project' : 'Send enquiry'}
-              {homepage && <span aria-hidden="true">↗</span>}
+              {state.busy ? 'Sending…' : estimate ? 'Send my request' : homepage ? 'Discuss Your Project' : 'Send enquiry'}
+              {homepage && !estimate && <span aria-hidden="true">↗</span>}
             </button>
           </div>
         </fieldset>

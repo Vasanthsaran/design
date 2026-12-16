@@ -1,16 +1,4 @@
-@font-face {
-  font-family: 'Cormorant Garamond';
-  src: url('/fonts/cormorant-garamond-editorial.woff2') format('woff2');
-  font-weight: 400 700;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Inter';
-  src: url('/fonts/inter-editorial.woff2') format('woff2');
-  font-weight: 400 700;
-  font-display: swap;
-}
+@import '../shared/editorial-fonts.css';
 
 .editorial-frame { width: min(calc(100% - 48px), 1120px); margin-inline: auto; }
 
@@ -152,8 +140,7 @@
   #discuss-project.home-enquiry { grid-template-columns: minmax(0, 1fr); padding-inline: 18px; }
 }
 
-.home-planning,
-.site-footer--homepage .home-footer-groups { display: none; }
+.home-planning { display: none; }
 
 @media (max-width: 767px) {
   .home-planning {
@@ -185,46 +172,4 @@
     font-size: 14px;
     font-weight: 500;
   }
-
-  .site-footer.site-footer--homepage {
-    padding: 0 0 calc(96px + env(safe-area-inset-bottom));
-    background: #24201c;
-    color: #eee2d4;
-  }
-
-  .site-footer--homepage > :is(.footer-grid, .footer-silence) { display: none; }
-
-  .site-footer--homepage .home-footer-groups {
-    display: grid;
-    gap: 40px;
-    padding: 56px 20px;
-    font-size: 14px;
-    line-height: 1.625;
-    overflow-wrap: anywhere;
-  }
-
-  .home-footer-groups .home-footer-wordmark {
-    margin-bottom: 8px;
-    color: #fffaf0;
-    font: 650 30px/36px 'Cormorant Garamond', Georgia, serif;
-  }
-
-  .home-footer-groups h2 { margin-bottom: 8px; color: #fffaf0; font: inherit; font-weight: 600; }
-  .home-footer-groups address { font-style: normal; white-space: pre-line; }
-  .home-footer-hours { margin-top: 4px; }
-  .home-footer-groups nav { display: flex; flex-direction: column; align-items: flex-start; }
-
-  .site-footer--homepage .footer-copyright {
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    padding: 20px;
-    border-top: 1px solid #fffaf026;
-    color: #e1d2c2;
-    text-align: center;
-  }
-
-  .site-footer--homepage .footer-policies { justify-content: center; }
-  .site-footer--homepage .footer-credit-link { display: inline-flex; align-items: center; min-height: 44px; }
-  .site-footer--homepage a:focus-visible { outline: 2px solid #fffaf0; outline-offset: 2px; }
 }

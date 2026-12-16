@@ -122,7 +122,7 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
         </section>
       </main>
 
-      <SiteFooter business={business} reveal homepage />
+      <SiteFooter business={business} reveal homepage hasRecentWork={recentProjects.length > 0} />
     </>
   )
 }
