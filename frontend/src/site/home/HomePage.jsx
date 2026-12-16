@@ -1,25 +1,29 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { createRoot } from 'react-dom/client'
 import ServiceEnquiry from '../services/ServiceEnquiry.jsx'
 import ServicePhoto from '../services/ServicePhoto.jsx'
 import { catalogueStatus, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
 import SiteFooter from '../shared/SiteFooter.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import { useScrollReveal } from '../shared/useScrollReveal.js'
+import { ProjectProcess, RecentWork, useRecentProjects } from './HomeProjectSections.jsx'
 import '../shared/site-theme.css'
 import '../services/service-catalogue.css'
 import './home-page.css'
 import './home-editorial.css'
+import './home-project-sections.css'
 
 const navLinks = ['Services', 'About', 'Contact']
-function HomePage() {
+const empty = []
+
+export default function HomePage({ projects = empty, projectSteps = empty }) {
   const { services, status } = useServiceCatalogue()
   const message = catalogueStatus(services, status)
   const business = useBusinessSettings()
   const previousAnchorTops = useRef({})
+  const recentProjects = useRecentProjects(projects)
 
   useLayoutEffect(() => {
-    // Keep the jump in view when the catalogue pushes the target down.
+    // Keep the jump in view when content above the target changes height.
     for (const id of ['discuss-project', 'contact']) {
       const anchor = document.getElementById(id)
       const top = anchor.getBoundingClientRect().top
@@ -30,7 +34,7 @@ function HomePage() {
         anchor.scrollIntoView()
       }
     }
-  }, [status, business])
+  }, [status, business, recentProjects, projectSteps])
 
   useEffect(() => {
     // the target did not exist when the browser first looked for the #hash
@@ -58,7 +62,7 @@ function HomePage() {
           <div className="editorial-hero-copy">
             <p className="editorial-kicker">Residential &amp; commercial</p>
             <h1>Construction &amp; Interiors</h1>
-            <p className="editorial-hero-description">Planning, building and finishing, all in one place.</p>
+            <p className="editorial-hero-description">All your 🏠 works at one place</p>
             <div className="editorial-actions">
               <a className="editorial-button editorial-button--primary" href="#discuss-project">
                 Discuss Your Project <span aria-hidden="true">→</span>
@@ -70,6 +74,7 @@ function HomePage() {
       </header>
 
       <main>
+        <RecentWork projects={recentProjects} />
         <section className="band recent home-services" id="services" aria-labelledby="services-heading">
           <div className="frame">
             <h2 className="section-heading" id="services-heading">Our <em>Services</em></h2>
@@ -91,6 +96,7 @@ function HomePage() {
           </div>
         </section>
 
+        <ProjectProcess steps={projectSteps} />
         <section className="editorial-about" id="about" aria-labelledby="about-heading">
           <div className="editorial-frame editorial-about-inner">
             <div>
@@ -109,5 +115,3 @@ function HomePage() {
     </>
   )
 }
-
-createRoot(document.getElementById('root')).render(<HomePage />)

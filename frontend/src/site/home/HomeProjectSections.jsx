@@ -1,0 +1,79 @@
+import { useEffect, useState } from 'react'
+
+const empty = []
+
+export function useRecentProjects(projects) {
+  const [result, setResult] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    async function checkCovers() {
+      const ready = []
+      for (const project of projects) {
+        if (!active || ready.length === 4) break
+        if (project.published !== true || project.upcoming || !project.title?.trim() || !project.photo?.imageUrl) continue
+
+        const image = new Image()
+        image.src = project.photo.imageUrl
+        try {
+          await image.decode()
+          ready.push(project)
+        } catch {
+          // An unavailable cover makes the project ineligible.
+        }
+      }
+      if (active) setResult({ projects, ready })
+    }
+    if (projects.length) checkCovers()
+    return () => { active = false }
+  }, [projects])
+
+  return result?.projects === projects ? result.ready : empty
+}
+
+export function RecentWork({ projects }) {
+  if (!projects.length) return null
+
+  return (
+    <section className="home-project-section" aria-labelledby="recent-work-heading">
+      <div className="home-project-frame">
+        <h2 id="recent-work-heading">Recent Work</h2>
+      </div>
+      <div className="home-project-frame home-work-grid">
+        {projects.map(({ id, title, photo, location, year }) => {
+          const details = [location, year].filter(Boolean).join(' · ')
+          return (
+            <article key={id}>
+              <img src={photo.imageUrl} alt={photo.alt ?? ''} />
+              <h3>{title}</h3>
+              {details && <p>{details}</p>}
+            </article>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+export function ProjectProcess({ steps }) {
+  if (!steps.length) return null
+
+  return (
+    <section className="home-project-section" aria-labelledby="project-process-heading">
+      <div className="home-project-frame">
+        <h2 id="project-process-heading">How a Project Runs</h2>
+        <ol className="home-process-steps" role="list">
+          {steps.map(({ title, description }, index) => (
+            <li key={title}>
+              <div className="home-process-marker" aria-hidden="true"><span>{index + 1}</span></div>
+              <div>
+                <h3>{title}</h3>
+                <p>{description}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  )
+}
