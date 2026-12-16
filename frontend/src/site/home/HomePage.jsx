@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import ServiceEnquiry from '../services/ServiceEnquiry.jsx'
 import ServicePhoto from '../services/ServicePhoto.jsx'
 import { catalogueStatus, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
 import SiteFooter from '../shared/SiteFooter.jsx'
@@ -31,7 +30,7 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
 
   useLayoutEffect(() => {
     // Keep the jump in view when content above the target changes height.
-    for (const id of ['discuss-project', 'contact']) {
+    for (const id of ['contact']) {
       const anchor = document.getElementById(id)
       const top = anchor.getBoundingClientRect().top
       const previousTop = previousAnchorTops.current[id]
@@ -118,12 +117,10 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
           </div>
         </section>
 
-        <ServiceEnquiry services={services} catalogueMessage={message} />
-
         <section className="home-planning" aria-labelledby="home-planning-heading">
           <h2 id="home-planning-heading">Planning to build or renovate?</h2>
           <p>Tell us about your plot, floor plan, or the space you want to change.</p>
-          <a className="editorial-button editorial-button--primary" href="#discuss-project">Book a site visit</a>
+          <a className="editorial-button editorial-button--primary" href="/contact.html">Book a site visit</a>
         </section>
       </main>
 
