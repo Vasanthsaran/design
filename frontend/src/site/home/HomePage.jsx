@@ -53,11 +53,11 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
     <>
       <header className="editorial-hero" id="top">
         <picture className="editorial-hero-photo">
-          <source media="(max-width: 650px)" srcSet="/editorial-hero-mobile.webp" />
+          <source media="(max-width: 650px)" srcSet="/editorial-hero-home-mobile.webp" />
           <img src="/editorial-hero.webp" alt="" width="1600" height="1066" fetchPriority="high" />
         </picture>
         <nav className="editorial-nav editorial-frame" aria-label="Primary">
-          <a href="#top" className="editorial-wordmark">{business.businessName}</a>
+          <a href="#top" className="editorial-wordmark"><span className="editorial-wordmark-g">{business.businessName.slice(0, 1)}</span>{business.businessName.slice(1)}</a>
           <button type="button" className="editorial-menu-button" aria-expanded={menuOpen} aria-controls="editorial-nav-links"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'} onClick={() => setMenuOpen(!menuOpen)}>
             <span aria-hidden="true" />
