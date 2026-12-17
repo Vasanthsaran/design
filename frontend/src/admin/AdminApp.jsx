@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adminApi } from './adminApi.js'
+import { adminApi, adminCache } from './adminApi.js'
 import { Failed, Feedback, Field, Loading, Notice, useSave } from './workspace-ui.jsx'
 import './admin-workspace.css'
 
@@ -181,11 +181,15 @@ function Workspace({ admin, onExpired, onLogout }) {
 function App() {
   const [state, setState] = useState({ loading: true })
   const [attempt, setAttempt] = useState(0)
-  const expire = useCallback(() => setState({ flash: 'Your session ended. Sign in again to continue.' }), [])
+  const expire = useCallback(() => {
+    adminCache.clear()
+    setState({ flash: 'Your session ended. Sign in again to continue.' })
+  }, [])
 
   useEffect(() => {
     function restore(event) {
       if (!event.persisted) return
+      adminCache.clear()
       setState({ loading: true })
       setAttempt((current) => current + 1)
     }
@@ -208,6 +212,7 @@ function App() {
   }} /></main>
   if (!state.admin) return <Login flash={state.flash} onLogin={(admin) => setState({ admin })} />
   return <Workspace admin={state.admin} onExpired={expire} onLogout={() => {
+    adminCache.clear()
     history.replaceState(null, '', location.pathname + location.search)
     setState({ flash: 'You are signed out.' })
   }} />

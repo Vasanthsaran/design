@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { adminApi } from './adminApi.js'
+import { adminCache } from './adminApi.js'
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 export const imageName = (asset) => asset.name || asset.publicPath?.split('/').at(-1) || `Image ${asset.id.slice(0, 8)}`
@@ -25,15 +25,21 @@ export function useResource(path, onExpired) {
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
-    const controller = new AbortController()
-    adminApi(path, { signal: controller.signal }).then((data) => {
-      setResult({ data })
-    }).catch((error) => {
-      if (error.name === 'AbortError') return
-      if (error.status === 401) onExpired()
-      else setResult({ error: error.message })
-    })
-    return () => controller.abort()
+    let active = true
+    let sequence = 0
+    function refresh(force = false) {
+      const current = ++sequence
+      adminCache.read(path, { force }).then((data) => {
+        if (active && current === sequence) setResult({ data })
+      }).catch((error) => {
+        if (!active || current !== sequence || error.name === 'AbortError') return
+        if (error.status === 401) onExpired()
+        else setResult((previous) => previous.data !== undefined ? previous : { error: error.message })
+      })
+    }
+    refresh(version > 0)
+    const unwatch = adminCache.watch(refresh)
+    return () => { active = false; unwatch() }
   }, [path, version, onExpired])
 
   function reload() {

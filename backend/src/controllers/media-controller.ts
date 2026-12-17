@@ -12,6 +12,7 @@ import { mediaStorage } from '../services/media-storage.ts'
 import { thumbnailWebp, uploadWebp, webpContentType } from '../services/media-image.ts'
 import { mediaQuery, publicMediaReferences } from '../services/public-media.ts'
 import { validate } from './workspace-controller.ts'
+import { cachedEndpoint } from '../services/cache.ts'
 
 const mediaFields = { id: true, name: true, contentType: true, publicPath: true, createdAt: true } as const
 const supported = ['image/jpeg', 'image/png', webpContentType] as const
@@ -43,10 +44,10 @@ function imageType(data: Buffer) {
   if (data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP') return webpContentType
 }
 
-export const getMedia: RequestHandler = async (_request, response) => {
+export const getMedia = cachedEndpoint('admin', 'media', async () => {
   const assets = await db.mediaAsset.findMany({ orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: mediaFields })
-  ok(response, { assets, uploadsEnabled: Boolean(mediaStorage) })
-}
+  return { assets, uploadsEnabled: Boolean(mediaStorage) }
+})
 
 export const uploadMedia: RequestHandler = async (request, response) => {
   if (!mediaStorage) throw new HttpError(503, 'STORAGE_UNAVAILABLE', 'Image uploads are unavailable until storage is configured.')

@@ -115,6 +115,18 @@ test('disables storage for authenticated requests to public endpoints', async (t
   assert.equal((await onRequest({ request, env })).headers.get('cache-control'), 'no-store')
 })
 
+test('never serves a stale edge catalogue and forwards cache versions', async (t) => {
+  let version = 'first'
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ success: true, data: version }, {
+    headers: { 'Cache-Control': 'private, no-cache', 'X-Cache-Version': version },
+  }))
+  const read = () => onRequest({ env, request: new Request('https://ghardone.example/api/services') })
+  assert.equal((await read()).headers.get('x-cache-version'), 'first')
+  version = 'second'
+  assert.equal((await read()).headers.get('x-cache-version'), 'second')
+  assert.equal(fetch.mock.callCount(), 2)
+})
+
 test('routes only public media reads to the Worker and falls back on a missing thumbnail', async (t) => {
   const origin = 'https://ghardone.example'
   const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('Render'))

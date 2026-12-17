@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { createResourceCache, notifyCacheChange } from '../src/shared/resourceCache.js'
+
+function browser(t) {
+  const storage = Object.create(null)
+  Object.defineProperties(storage, {
+    getItem: { value: (key) => storage[key] ?? null },
+    setItem: { value: (key, value) => { storage[key] = value } },
+    removeItem: { value: (key) => { delete storage[key] } },
+  })
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage })
+  globalThis.window = new EventTarget()
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else delete globalThis.localStorage
+    delete globalThis.window
+  })
+  return storage
+}
+
+const payload = (data, version) => Response.json({ success: true, data }, {
+  headers: version ? { 'X-Cache-Version': version } : {},
+})
+
+test('public cache reuses validated data across reloads and removes old generations', async (t) => {
+  const storage = browser(t)
+  let version = 'first'
+  let reads = 0
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) return payload(version)
+    reads++
+    return payload([version], version)
+  })
+  const cache = createResourceCache('public')
+  assert.deepEqual(await cache.read('/services'), ['first'])
+  assert.deepEqual(await cache.read('/services'), ['first'])
+  assert.deepEqual(await createResourceCache('public').read('/services'), ['first'])
+  assert.equal(reads, 1)
+  version = 'second'
+  assert.deepEqual(await cache.read('/services'), ['second'])
+  assert.equal(reads, 2)
+  assert.ok(Object.keys(storage).every((key) => !key.includes(':first:')))
+  notifyCacheChange(['public'])
+  assert.ok(Object.keys(storage).every((key) => !key.startsWith('gharone:public-cache:')))
+})
+
+test('admin cache is memory-only and checks server versions on reuse', async (t) => {
+  const storage = browser(t)
+  let version = 'one'
+  let reads = 0
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) return payload(version)
+    reads++
+    return payload({ private: version }, version)
+  })
+  const cache = createResourceCache('admin')
+  assert.deepEqual(await cache.read('/enquiries'), { private: 'one' })
+  assert.deepEqual(await cache.read('/enquiries'), { private: 'one' })
+  assert.equal(reads, 1)
+  assert.deepEqual(Object.keys(storage), [])
+  version = 'two'
+  assert.deepEqual(await cache.read('/enquiries'), { private: 'two' })
+  cache.clear()
+  assert.deepEqual(await cache.read('/enquiries'), { private: 'two' })
+  assert.equal(reads, 3)
+})
+
+test('a response from before invalidation cannot repopulate the public cache', async (t) => {
+  const storage = browser(t)
+  let respond, started
+  const loading = new Promise((resolve) => { started = resolve })
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) return payload('old')
+    started()
+    return new Promise((resolve) => { respond = resolve })
+  })
+  const cache = createResourceCache('public')
+  const read = cache.read('/settings')
+  await loading
+  notifyCacheChange(['public'])
+  respond(payload({ businessName: 'Old' }, 'old'))
+  await assert.rejects(read, { name: 'AbortError' })
+  assert.ok(Object.keys(storage).every((key) => !key.startsWith('gharone:public-cache:')))
+})
+
+test('a changed version during a fetch is checked again before caching', async (t) => {
+  browser(t)
+  let version = 'old'
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) return payload(version)
+    version = 'new'
+    return payload({ businessName: 'Current' }, version)
+  })
+  const cache = createResourceCache('public')
+  assert.deepEqual(await cache.read('/settings'), { businessName: 'Current' })
+  assert.equal(cache.currentVersion(), 'new')
+})
+
+test('visible tabs check every minute and refresh when notified or focused', (t) => {
+  browser(t)
+  globalThis.document = Object.assign(new EventTarget(), { hidden: false })
+  t.after(() => { delete globalThis.document })
+  let tick, refreshes = 0
+  t.mock.method(globalThis, 'setInterval', (callback, delay) => {
+    assert.equal(delay, 60_000)
+    tick = callback
+    return 1
+  })
+  const clear = t.mock.method(globalThis, 'clearInterval', () => {})
+  const unwatch = createResourceCache('admin').watch(() => { refreshes++ })
+  tick()
+  document.hidden = true
+  tick()
+  assert.equal(refreshes, 1)
+  document.hidden = false
+  window.dispatchEvent(new Event('focus'))
+  const storage = new Event('storage')
+  Object.assign(storage, { key: 'gharone:cache-change', newValue: JSON.stringify({ scopes: ['admin'] }) })
+  window.dispatchEvent(storage)
+  assert.equal(refreshes, 3)
+  unwatch()
+  assert.equal(clear.mock.callCount(), 1)
+})

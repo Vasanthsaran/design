@@ -13,10 +13,7 @@ function unavailable(reason, upstreamStatus) {
   }, { status: 502, headers: { 'Cache-Control': 'no-store' } })
 }
 
-const publicCatalogue = /^\/api\/services(?:\/[a-z0-9-]+)?\/?$/
-const catalogueCache = 'public, max-age=60, stale-while-revalidate=600'
-
-export async function onRequest({ request, env, waitUntil }) {
+export async function onRequest({ request, env }) {
   const incoming = new URL(request.url)
   let reason = 'public_media_fetch_failed'
 
@@ -25,15 +22,6 @@ export async function onRequest({ request, env, waitUntil }) {
       && /^\/api\/media\/[^/]+$/.test(incoming.pathname)) {
       const media = await env.PUBLIC_MEDIA.fetch(request)
       if (media.status !== 204) return media
-    }
-
-    // Anonymous catalogue reads are served from Cloudflare's edge for 60s; admin edits show up within a minute.
-    const cacheable = request.method === 'GET' && publicCatalogue.test(incoming.pathname)
-      && !request.headers.has('cookie') && !request.headers.has('authorization')
-    const cacheKey = new Request(incoming.origin + incoming.pathname + incoming.search)
-    if (cacheable) {
-      const hit = await caches.default.match(cacheKey)
-      if (hit) return hit
     }
 
     const { RENDER_API_ORIGIN: origin, PAGES_PROXY_SECRET: secret } = env
@@ -75,14 +63,10 @@ export async function onRequest({ request, env, waitUntil }) {
     const headers = new Headers(response.headers)
     if (/^\/api\/admin(?:\/|$)/i.test(incoming.pathname)
       || request.headers.has('cookie') || request.headers.has('authorization') || headers.has('set-cookie')
-      || (headers.get('cache-control') !== 'private, no-cache'
-        && !(cacheable && response.status === 200 && headers.get('cache-control') === catalogueCache))) {
+      || !['GET', 'HEAD'].includes(request.method)
+      || ![200, 304].includes(response.status)
+      || headers.get('cache-control') !== 'private, no-cache') {
       headers.set('Cache-Control', 'no-store')
-    }
-    if (cacheable && response.status === 200 && headers.get('cache-control') === catalogueCache) {
-      const [body, copy] = response.body.tee()
-      waitUntil(caches.default.put(cacheKey, new Response(copy, { status: 200, headers })))
-      return new Response(body, { status: 200, headers })
     }
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
   } catch {

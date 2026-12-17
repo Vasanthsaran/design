@@ -1,0 +1,150 @@
+const interval = 60_000
+const publicPrefix = 'gharone:public-cache:'
+const changeKey = 'gharone:cache-change'
+const changeEvent = 'gharone:cache-change'
+
+function removePublicEntries(keepVersion) {
+  try {
+    for (const key of Object.keys(localStorage)) {
+      if (key === 'business-settings' || key.startsWith('gharone:services') ||
+        (key.startsWith(publicPrefix) && (!keepVersion || !key.startsWith(publicPrefix + keepVersion + ':')))) {
+        localStorage.removeItem(key)
+      }
+    }
+  } catch { /* Storage can be unavailable. */ }
+}
+
+export function notifyCacheChange(scopes) {
+  if (scopes.includes('public')) removePublicEntries()
+  try { localStorage.setItem(changeKey, JSON.stringify({ scopes, id: Math.random() })) } catch { /* Same-tab notification still works. */ }
+  window.dispatchEvent(new CustomEvent(changeEvent, { detail: scopes }))
+}
+
+async function request(url, scope) {
+  const response = await fetch(url, {
+    cache: url.endsWith('/cache-version') || scope === 'admin' ? 'no-store' : 'no-cache',
+    credentials: scope === 'public' ? 'omit' : 'same-origin',
+    signal: AbortSignal.timeout?.(15_000),
+  }).catch(() => { throw new Error('Could not connect. Try again.') })
+  const payload = await response.json().catch(() => null)
+  const version = response.headers.get('X-Cache-Version')
+  if (!response.ok || payload?.success !== true) {
+    throw Object.assign(new Error(payload?.error?.message ?? 'The request could not be completed. Try again.'), {
+      status: response.status, version,
+    })
+  }
+  return { data: payload.data, version }
+}
+
+export function createResourceCache(scope) {
+  const base = scope === 'public' ? '/api' : '/api/admin'
+  const entries = new Map()
+  const pending = new Map()
+  const listeners = new Set()
+  let version, checking, generation = 0
+
+  function clear() {
+    generation++
+    entries.clear()
+    pending.clear()
+    version = undefined
+    checking = undefined
+  }
+
+  function changed(scopes) {
+    if (!scopes?.includes(scope)) return
+    clear()
+    for (const refresh of listeners) refresh()
+  }
+
+  window.addEventListener(changeEvent, (event) => changed(event.detail))
+  window.addEventListener('storage', (event) => {
+    if (event.key !== changeKey || !event.newValue) return
+    try { changed(JSON.parse(event.newValue).scopes) } catch { /* Ignore malformed notifications. */ }
+  })
+
+  function checkVersion() {
+    if (checking) return checking
+    const started = generation
+    const task = request(base + '/cache-version', scope).then(({ data }) => {
+      if (started !== generation) throw new DOMException('Cache invalidated', 'AbortError')
+      if (typeof data !== 'string' || !data) throw new Error('Invalid cache version')
+      if (version !== data) {
+        entries.clear()
+        pending.clear()
+        version = data
+        if (scope === 'public') removePublicEntries(version)
+      }
+      return data
+    }).finally(() => { if (checking === task) checking = undefined })
+    checking = task
+    return task
+  }
+
+  async function read(path, { force = false, valid = () => true } = {}) {
+    const started = generation
+    // Retry once if a database write lands between the version and resource requests.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const current = await checkVersion()
+      if (started !== generation) throw new DOMException('Cache invalidated', 'AbortError')
+      const key = publicPrefix + current + ':' + path
+      if (!force && entries.has(path) && valid(entries.get(path))) return entries.get(path)
+      if (!force && scope === 'public') {
+        try {
+          const cached = JSON.parse(localStorage.getItem(key))
+          if (cached !== null && valid(cached)) {
+            entries.set(path, cached)
+            return cached
+          }
+        } catch { /* Ignore unavailable or corrupt storage. */ }
+      }
+      let task = pending.get(path)
+      if (!task) {
+        task = request(base + path, scope)
+        pending.set(path, task)
+      }
+      try {
+        const result = await task
+        if (started !== generation) throw new DOMException('Cache invalidated', 'AbortError')
+        if (version !== current || result.version !== current) continue
+        if (!valid(result.data)) throw new Error('Invalid cached response')
+        entries.set(path, result.data)
+        if (entries.size > 64) entries.delete(entries.keys().next().value)
+        if (scope === 'public') {
+          try {
+            localStorage.setItem(key, JSON.stringify(result.data))
+            const keys = Object.keys(localStorage).filter((name) => name.startsWith(publicPrefix))
+            if (keys.length > 64) localStorage.removeItem(keys[0])
+          } catch { /* The in-memory cache is still usable. */ }
+        }
+        return result.data
+      } catch (error) {
+        if (started !== generation) throw new DOMException('Cache invalidated', 'AbortError')
+        if (error.version && error.version !== current) continue
+        if (error.status === 401) clear()
+        throw error
+      } finally {
+        if (pending.get(path) === task) pending.delete(path)
+      }
+    }
+    throw new Error('The data changed while loading. Try again.')
+  }
+
+  function watch(refresh) {
+    listeners.add(refresh)
+    const visible = () => { if (!document.hidden) refresh() }
+    const timer = setInterval(visible, interval)
+    window.addEventListener('focus', visible)
+    window.addEventListener('pageshow', visible)
+    document.addEventListener('visibilitychange', visible)
+    return () => {
+      listeners.delete(refresh)
+      clearInterval(timer)
+      window.removeEventListener('focus', visible)
+      window.removeEventListener('pageshow', visible)
+      document.removeEventListener('visibilitychange', visible)
+    }
+  }
+
+  return { read, watch, clear, currentVersion: () => version }
+}

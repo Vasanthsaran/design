@@ -28,7 +28,7 @@ test('admin endpoints require a live session and writes require the workspace or
     body: JSON.stringify({ email, password: suppliedPassword }),
   })
 
-  for (const endpoint of ['session', 'dashboard', 'projects', 'services', 'media', 'enquiries', 'settings']) {
+  for (const endpoint of ['session', 'cache-version', 'dashboard', 'projects', 'services', 'media', 'enquiries', 'settings']) {
     const response = await fetch(`${base}/${endpoint}`)
     assert.equal(response.status, 401, endpoint)
     assert.equal(response.headers.get('cache-control'), 'no-store')
@@ -55,6 +55,13 @@ test('admin endpoints require a live session and writes require the workspace or
   const dashboard = await fetch(`${base}/dashboard`, { headers: { Cookie: cookie } })
   const { data } = await dashboard.json()
   assert.equal(dashboard.status, 200)
+  const adminVersion = async () => {
+    const response = await fetch(`${base}/cache-version`, { headers: { Cookie: cookie } })
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    return (await response.json()).data
+  }
+  const publicVersion = async () => (await (await fetch(`${base.replace(/\/admin$/, '')}/cache-version`)).json()).data
+  assert.equal(dashboard.headers.get('x-cache-version'), await adminVersion())
   assert.equal(data.totalProjects, await db.project.count())
   assert.equal(data.activeServices, await db.service.count({ where: { published: true } }))
   assert.equal(data.totalProjects, data.publishedProjects + data.draftProjects + data.upcomingProjects)
@@ -85,6 +92,7 @@ test('admin endpoints require a live session and writes require the workspace or
   const asset = await db.mediaAsset.findFirstOrThrow({ where: { publicPath: { not: null } } })
   const cover = { assetId: asset.id, alt: 'Example cover', uncropped: true }
   try {
+    const beforeInvalid = [await publicVersion(), await adminVersion()]
     assert.equal((await saveService({ ...payload, title: 'Invalid\0 title' })).status, 400)
     assert.equal((await saveService(payload, undefined, 'https://untrusted.invalid')).status, 403)
     assert.equal((await saveService({ ...payload, process: [['Missing description']] })).status, 400)
@@ -93,6 +101,7 @@ test('admin endpoints require a live session and writes require the workspace or
     const badCover = await saveService({ ...payload, cover: { ...cover, assetId: randomUUID() } })
     assert.equal(badCover.status, 400)
     assert.equal((await badCover.json()).error.code, 'INVALID_REFERENCE')
+    assert.deepEqual([await publicVersion(), await adminVersion()], beforeInvalid)
 
     const created = await saveService({ ...payload, cover })
     assert.equal(created.status, 200)
@@ -103,9 +112,13 @@ test('admin endpoints require a live session and writes require the workspace or
     assert.equal((await list()).find(({ id }) => id === service.id)?.published, false)
 
     const { process, faqs, ...legacyPayload } = payload
+    const beforePublish = [await publicVersion(), await adminVersion()]
+    assert.equal((await fetch(bySlug)).status, 404)
     assert.equal((await saveService({ ...legacyPayload, published: true, cover }, service.id)).status, 200)
     const detail = await fetch(bySlug)
     assert.equal(detail.status, 200)
+    assert.notEqual(detail.headers.get('x-cache-version'), beforePublish[0])
+    assert.notEqual(await adminVersion(), beforePublish[1])
     const published = (await detail.json()).data
     assert.equal(published.serviceId, service.id)
     assert.equal(published.imageUrl, asset.publicPath)
@@ -124,6 +137,11 @@ test('admin endpoints require a live session and writes require the workspace or
     assert.equal(pending.published, true)
     assert.equal((pending.draft as { title: string }).title, edits.title)
     assert.deepEqual((await (await fetch(bySlug)).json()).data, published)
+    const conditional = await fetch(bySlug, {
+      headers: { 'If-None-Match': detail.headers.get('etag')!, 'Cache-Control': 'max-age=0' },
+    })
+    assert.equal(conditional.status, 304)
+    assert.equal(conditional.headers.get('x-cache-version'), await publicVersion())
     assert.equal((await saveService({ ...edits, published: true, revision }, service.id)).status, 409)
     assert.equal((await saveService({ ...edits, published: true, revision: pending.revision }, service.id)).status, 200)
     const renamed = (await (await fetch(bySlug)).json()).data
@@ -295,6 +313,7 @@ test('admin endpoints require a live session and writes require the workspace or
   })
 
   await t.test('the admin queue includes service details and keeps its status workflow', async () => {
+    const beforeEnquiry = [await publicVersion(), await adminVersion()]
     const entry = await db.enquiry.create({
       data: {
         name: 'Test customer', phone: '+91 90000 00000', location: 'Kochi',
@@ -302,6 +321,8 @@ test('admin endpoints require a live session and writes require the workspace or
       },
     })
     try {
+      assert.equal(await publicVersion(), beforeEnquiry[0])
+      assert.notEqual(await adminVersion(), beforeEnquiry[1])
       const listing = await fetch(`${base}/enquiries`, { headers: { Cookie: cookie } })
       assert.equal(listing.headers.get('cache-control'), 'no-store')
       const record = (await listing.json()).data.find(({ id }: { id: string }) => id === entry.id)

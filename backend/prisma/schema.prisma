@@ -191,3 +191,9 @@ model AdminActivity {
 
   @@index([createdAt, id])
 }
+
+model CacheVersion {
+  id      Int    @id
+  public  String @db.Uuid
+  admin   String @db.Uuid
+}

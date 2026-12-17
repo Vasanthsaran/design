@@ -5,9 +5,11 @@ import { getPublicImage } from '../controllers/media-controller.ts'
 import { getService, getServices } from '../controllers/service-catalogue-controller.ts'
 import { getHealth } from '../controllers/health.ts'
 import { jsonBody } from '../middleware/http.ts'
+import { cacheVersion } from '../services/cache.ts'
 
 export const api = Router()
 api.get('/health', getHealth)
+api.get('/cache-version', cacheVersion('public'))
 api.get('/services', getServices)
 api.get('/services/:slug', getService)
 api.post('/services/:slug/enquiries', limitEnquiry, jsonBody('16kb'), submitEnquiry)

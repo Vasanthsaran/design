@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { adminApi } from '../adminApi.js'
 import { Feedback, Field, Resource, useSave } from '../workspace-ui.jsx'
 
@@ -11,22 +12,37 @@ const fields = [
 
 export function BusinessSettings({ onExpired }) {
   const [state, save] = useSave(onExpired)
-  return <Resource path="/settings" onExpired={onExpired}>{(data) => (
-    <form className="editor" onSubmit={(event) => {
+  return <Resource path="/settings" onExpired={onExpired}>{(data, reload) => (
+    <SettingsForm data={data} state={state} save={save} reload={reload} />
+  )}</Resource>
+}
+
+function SettingsForm({ data, state, save, reload }) {
+  const [edits, setEdits] = useState({})
+  const input = (key) => ({
+    value: edits[key] ?? data[key] ?? '',
+    disabled: state.busy,
+    onChange: (event) => {
+      const value = event.target.value
+      setEdits((current) => ({ ...current, [key]: value === (data[key] ?? '') ? undefined : value }))
+    },
+  })
+  return (
+    <form className="editor" onSubmit={async (event) => {
       event.preventDefault()
       const form = new FormData(event.currentTarget)
       const values = Object.fromEntries(fields.map(([key]) => [key, form.get(key).trim() || null]))
-      save(() => adminApi('/settings', { method: 'PUT', data: values }), 'Business settings saved.')
+      if (await save(() => adminApi('/settings', { method: 'PUT', data: values }), 'Business settings saved.')) reload()
     }}>
       <h2>Business details</h2>
       <p className="muted">Confirm the address, email and phone for publication before adding the legal business name. Set a privacy requests email before launch. The privacy and grievance fields are public when provided.</p>
       {fields.map(([key, label, type, maxLength]) => (
         <Field label={label} key={key}>{key === 'address'
-          ? <textarea name={key} defaultValue={data[key] ?? ''} rows={4} maxLength={maxLength} />
-          : <input name={key} defaultValue={data[key] ?? ''} type={type} maxLength={maxLength} required={key === 'businessName'} />}</Field>
+          ? <textarea name={key} {...input(key)} rows={4} maxLength={maxLength} />
+          : <input name={key} {...input(key)} type={type} maxLength={maxLength} required={key === 'businessName'} />}</Field>
       ))}
       <Feedback state={state} />
       <button className="button primary" disabled={state.busy}>{state.busy ? 'Saving…' : 'Save business details'}</button>
     </form>
-  )}</Resource>
+  )
 }

@@ -5,6 +5,7 @@ import { Prisma } from '../generated/prisma/client.ts'
 import { HttpError, ok } from '../middleware/http.ts'
 import { recordChange, serviceCoverFields } from '../services/workspace-data.ts'
 import { validate } from './workspace-controller.ts'
+import { cachedEndpoint } from '../services/cache.ts'
 
 const uuid = z.uuid()
 const text = (max: number) => z.string().trim().min(1).max(max)
@@ -41,17 +42,17 @@ const order = z.strictObject({ ids: z.array(uuid).min(2), previousIds: z.array(u
 const orderBy = [{ position: 'asc' }, { slug: 'asc' }] as const
 const conflict = () => new HttpError(409, 'SERVICE_CHANGED', 'The service catalogue changed. Return to the list and reload before saving again.')
 
-export const getServices: RequestHandler = async (_request, response) => {
+export const getServices = cachedEndpoint('admin', 'services', async () => {
   const services = await db.service.findMany({
     orderBy: [...orderBy],
     include: { media: { orderBy: { position: 'asc' }, select: { ...serviceCoverFields, position: true, caption: true } } },
   })
-  ok(response, services.map(({ media, ...row }) => ({
+  return services.map(({ media, ...row }) => ({
     ...row,
     media: media.filter(({ position }) => position === 0).map(({ assetId, alt, uncropped }) => ({ assetId, alt, uncropped })),
     gallery: media.filter(({ position }) => position > 0).map(({ assetId, alt, caption }) => ({ assetId, alt, caption: caption ?? '' })),
-  })))
-}
+  }))
+})
 
 export const saveService: RequestHandler = async (request, response) => {
   const id = request.params.id ? validate(uuid, request.params.id) : undefined

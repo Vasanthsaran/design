@@ -58,7 +58,10 @@ test('health and the ordered public catalogue are served from PostgreSQL', async
 
   const catalogue = await fetch(`${base}/api/services`)
   assert.equal(catalogue.status, 200)
-  assert.equal(catalogue.headers.get('cache-control'), 'public, max-age=60, stale-while-revalidate=600')
+  assert.equal(catalogue.headers.get('cache-control'), 'private, no-cache')
+  const version = await fetch(`${base}/api/cache-version`)
+  assert.equal(version.headers.get('cache-control'), 'no-store')
+  assert.equal((await version.json()).data, catalogue.headers.get('x-cache-version'))
   const records = await db.service.findMany({ orderBy: { position: 'asc' } })
   const expected = fixture.map(({ process, faqs, relatedSlugs, ...service }, position) => {
     const record = records[position]
@@ -79,7 +82,8 @@ test('health and the ordered public catalogue are served from PostgreSQL', async
   const { id, process, faqs, relatedSlugs } = fixture[0]
   const detail = await fetch(`${base}/api/services/${id}`)
   assert.equal(detail.status, 200)
-  assert.equal(detail.headers.get('cache-control'), 'public, max-age=60, stale-while-revalidate=600')
+  assert.equal(detail.headers.get('cache-control'), 'private, no-cache')
+  assert.equal(detail.headers.get('x-cache-version'), catalogue.headers.get('x-cache-version'))
   const tag = detail.headers.get('etag')
   assert.ok(tag)
   assert.equal((await fetch(`${base}/api/services/${id}`, { headers: { 'If-None-Match': tag, 'Cache-Control': 'max-age=0' } })).status, 304)

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import notice from '../../../../backend/prisma/enquiry-notice.json'
+import { notifyCacheChange } from '../../shared/resourceCache.js'
 
 export default function ServiceEnquiry({ service, preview, services, catalogueMessage, estimate = false }) {
   const homepage = services !== undefined
@@ -34,6 +35,7 @@ export default function ServiceEnquiry({ service, preview, services, catalogueMe
         return
       }
       attempt.current = null
+      notifyCacheChange(['admin'])
       setState({ sent: true })
     } catch {
       setState({ error: 'We could not confirm your enquiry was received. Please try again.' })

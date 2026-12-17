@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { db } from '../database/prisma-client.ts'
 import { HttpError, ok } from '../middleware/http.ts'
 import { coverFields, dashboard, readSettings, recordChange, settingsFields } from '../services/workspace-data.ts'
+import { cachedEndpoint } from '../services/cache.ts'
 
 const text = (max: number) => z.string().trim().min(1).max(max)
 const uuid = z.uuid()
@@ -47,13 +48,12 @@ export function validate<T>(schema: z.ZodType<T>, input: unknown) {
   return result.data
 }
 
-export const getDashboard: RequestHandler = async (_request, response) => ok(response, await dashboard())
-export const getSettings: RequestHandler = async (_request, response) => ok(response, await readSettings())
-export const getPublicSettings: RequestHandler = async (_request, response) => {
+export const getDashboard = cachedEndpoint('admin', 'dashboard', dashboard)
+export const getSettings = cachedEndpoint('admin', 'settings', readSettings)
+export const getPublicSettings = cachedEndpoint('public', 'settings', async () => {
   const { businessName, legalName, contactEmail, contactPhone, address, privacyEmail, grievanceName, grievanceEmail } = await readSettings()
   const approved = Boolean(legalName && contactEmail && address)
-  response.set('Cache-Control', 'private, no-cache')
-  ok(response, {
+  return {
     businessName: businessName === 'GharDone' ? 'Ghar One' : businessName,
     legalName: approved ? legalName : null,
     contactEmail: approved ? contactEmail : null,
@@ -62,25 +62,23 @@ export const getPublicSettings: RequestHandler = async (_request, response) => {
     privacyEmail,
     grievanceName: grievanceName && grievanceEmail ? grievanceName : null,
     grievanceEmail: grievanceName && grievanceEmail ? grievanceEmail : null,
-  })
-}
+  }
+})
 
-export const getProjects: RequestHandler = async (_request, response) => {
-  ok(response, await db.project.findMany({
+export const getProjects = cachedEndpoint('admin', 'projects', () =>
+  db.project.findMany({
     orderBy: [...ordering],
     include: {
       media: { where: { position: 0 }, select: coverFields },
       services: { select: { serviceId: true } },
     },
   }))
-}
-export const getEnquiries: RequestHandler = async (_request, response) => {
-  ok(response, await db.enquiry.findMany({
+export const getEnquiries = cachedEndpoint('admin', 'enquiries', () =>
+  db.enquiry.findMany({
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     omit: { submissionId: true },
     include: { service: { select: { id: true, title: true } } },
   }))
-}
 
 export const saveProject: RequestHandler = async (request, response) => {
   const id = request.params.id ? validate(uuid, request.params.id) : undefined

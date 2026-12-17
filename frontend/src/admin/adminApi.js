@@ -1,3 +1,7 @@
+import { createResourceCache, notifyCacheChange } from '../shared/resourceCache.js'
+
+export const adminCache = createResourceCache('admin')
+
 export async function adminApi(path, { method = 'GET', data, file, signal } = {}) {
   const timeout = AbortSignal.timeout?.(file ? 45_000 : 15_000)
   const response = await fetch(`/api/admin${path}`, {
@@ -17,9 +21,14 @@ export async function adminApi(path, { method = 'GET', data, file, signal } = {}
   })
   const payload = await response.json().catch(() => null)
   if (!response.ok || payload?.success !== true) {
+    if (response.status === 401) adminCache.clear()
     throw Object.assign(new Error(payload?.error?.message ?? 'The request could not be completed. Try again.'), {
       status: response.status,
     })
+  }
+  if (method !== 'GET') {
+    const publicChange = /^\/(services|projects|media|settings)(?:\/|$)/.test(path)
+    notifyCacheChange(publicChange ? ['admin', 'public'] : ['admin'])
   }
   return payload.data
 }
