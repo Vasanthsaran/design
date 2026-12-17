@@ -125,7 +125,7 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
       </main>
 
       <SiteFooter business={business} reveal homepage hasRecentWork={recentProjects.length > 0} />
-      <StickyEstimateBar phone={business.contactPhone} businessName={business.businessName} />
+      <StickyEstimateBar phone={business.contactPhone} businessName={business.businessName} loading={business.contactLoading} />
     </>
   )
 }

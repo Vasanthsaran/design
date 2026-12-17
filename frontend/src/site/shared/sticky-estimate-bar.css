@@ -21,9 +21,11 @@
     border-radius: 999px;
   }
 
-  .sticky-bar-icon { flex: none; width: 52px; border: 1px solid #d9d0c2; color: #292019; }
+  .sticky-bar-icon { flex: none; width: 52px; border: 1px solid #d9d0c2; color: #292019; background: transparent; padding: 0; cursor: pointer; }
   .sticky-bar-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
   .sticky-bar-icon .sticky-bar-wa { fill: #25d366; stroke: none; }
   .sticky-bar-estimate { flex: 1; background: #8a5a3b; color: #fffaf0; font-size: 16px; font-weight: 600; }
-  .sticky-bar a:focus-visible { outline: 2px solid #292019; outline-offset: 2px; }
+  .sticky-bar :is(a, button):focus-visible { outline: 2px solid #292019; outline-offset: 2px; }
+  .sticky-bar-status { position: absolute; bottom: 100%; left: 18px; right: 18px; margin: 0; padding: 8px 14px; border-radius: 8px; background: #292019; color: #fffaf0; font-size: 14px; }
+  .sticky-bar-status:empty { padding: 0; }
 }

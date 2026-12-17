@@ -1,8 +1,10 @@
 import { usePublicData } from './publicCache.js'
 
 const defaultBusiness = { businessName: 'Ghar One' }
+const loadingBusiness = { ...defaultBusiness, contactLoading: true }
 const valid = (data) => typeof data?.businessName === 'string'
 
 export function useBusinessSettings() {
-  return usePublicData('/settings', valid).data ?? defaultBusiness
+  const { data, status } = usePublicData('/settings', valid)
+  return data ?? (status === 'loading' ? loadingBusiness : defaultBusiness)
 }
