@@ -70,9 +70,9 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
         </nav>
         <div className="editorial-hero-inner editorial-frame">
           <div className="editorial-hero-copy">
-            <p className="editorial-kicker">Construction &amp; interiors</p>
-            <h1>Homes built and finished by one team</h1>
-            <p className="editorial-hero-description">All your 🏠 works at one place.</p>
+            <p className="editorial-kicker">All your 🏠 works at one place.</p>
+            <h1>Beautiful Spaces. Exceptional Craftsmanship.</h1>
+            <p className="editorial-hero-description">Construction &amp; interiors</p>
             <div className="editorial-actions">
               <a className="editorial-button editorial-button--primary" href="#services">
                 Explore services <span aria-hidden="true">→</span>
@@ -111,7 +111,7 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
             <div>
               <p className="editorial-kicker">About Ghar One</p>
               <h2 id="about-heading">One place for the work your space needs.</h2>
-              <p>Ghar One brings home services together for residential and commercial projects, from planning and design through construction, interiors, renovation, and maintenance.</p>
+              <p>Ghar One is an online company that brings all your home services together at affordable prices. We provide end-to-end solutions for residential and commercial projects, from planning and design through construction, interiors, renovation, and maintenance.</p>
             </div>
             <img src="/service-photos/interior-designs.webp" alt="" width="768" height="512" loading="lazy" decoding="async" />
           </div>

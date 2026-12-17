@@ -39,7 +39,8 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  font: 650 28px/1 var(--display-font);
+  font: 650 clamp(44px, 4vw, 56px)/1 var(--display-font);
+  letter-spacing: .035em;
 }
 
 .editorial-nav-links { display: flex; flex-wrap: wrap; gap: 0 26px; list-style: none; }
@@ -103,7 +104,7 @@
       linear-gradient(90deg, #21170f2e, transparent);
   }
   .editorial-nav { min-height: 60px; column-gap: 10px; }
-  .editorial-wordmark { font-size: 23px; }
+  .editorial-wordmark { font-size: 38px; }
   .editorial-nav { position: relative; flex-wrap: nowrap; }
   .editorial-menu-button {
     display: inline-flex;
