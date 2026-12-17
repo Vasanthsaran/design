@@ -4,6 +4,7 @@ import { catalogueStatus, serviceUrl, useServiceCatalogue } from '../services/us
 import SiteFooter from '../shared/SiteFooter.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
+import { usePublicData } from '../shared/publicCache.js'
 import { useScrollReveal } from '../shared/useScrollReveal.js'
 import { ProjectProcess, RecentWork, useRecentProjects } from './HomeProjectSections.jsx'
 import '../shared/site-theme.css'
@@ -15,28 +16,32 @@ import './home-project-sections.css'
 const navLinks = ['Services', 'About', 'Contact']
 const empty = []
 const steps = [
-  { title: 'Share your project', description: 'Tell us what you’d like to do and a little about the space.' },
-  { title: 'Review the scope and estimate', description: 'Go over the proposed work and estimated costs.' },
-  { title: 'Agree on the next steps', description: 'Decide how to proceed and what happens next.' },
+  { title: 'Consultation', description: 'Share your requirements, budget and details about your space.' },
+  { title: 'Planning and estimate', description: 'Review the proposed work, designs, materials and estimated costs.' },
+  { title: 'Execution', description: 'Once we agree on the plan, our team carries out the work.' },
+  { title: 'Completion and handover', description: 'Review the finished work together and complete the handover.' },
 ]
 
-export default function HomePage({ projects = empty, projectSteps = steps }) {
+export default function HomePage({ projects, projectSteps = steps }) {
   const { services, status } = useServiceCatalogue()
   const message = catalogueStatus(services, status)
   const business = useBusinessSettings()
   const previousAnchorTops = useRef({})
-  const recentProjects = useRecentProjects(projects)
+  const { data: publishedProjects = empty } = usePublicData(projects == null ? '/projects' : null, Array.isArray)
+  const recentProjects = useRecentProjects(projects ?? publishedProjects)
   const [menuOpen, setMenuOpen] = useState(false)
 
   useLayoutEffect(() => {
     // Keep the jump in view when content above the target changes height.
     for (const id of ['contact']) {
       const anchor = document.getElementById(id)
+      const scroller = window.matchMedia('(max-width: 767px)').matches
+        ? document.querySelector('.home-content') : document.scrollingElement
       const top = anchor.getBoundingClientRect().top
       const previousTop = previousAnchorTops.current[id]
-      previousAnchorTops.current[id] = top + window.scrollY
-      const wasVisible = previousTop >= window.scrollY && previousTop - window.scrollY < window.innerHeight
-      if (location.hash === `#${id}` && wasVisible && (top < 0 || top >= window.innerHeight)) {
+      previousAnchorTops.current[id] = top + scroller.scrollTop
+      const wasVisible = previousTop >= scroller.scrollTop && previousTop - scroller.scrollTop < scroller.clientHeight
+      if (location.hash === `#${id}` && wasVisible && (top < 0 || top >= scroller.clientHeight)) {
         anchor.scrollIntoView()
       }
     }
@@ -51,6 +56,7 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
 
   return (
     <>
+      <div className="home-content">
       <header className="editorial-hero" id="top">
         <picture className="editorial-hero-photo">
           <source media="(max-width: 650px)" srcSet="/editorial-hero-home-mobile.webp" />
@@ -110,8 +116,8 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
           <div className="editorial-frame editorial-about-inner">
             <div>
               <p className="editorial-kicker">About Ghar One</p>
-              <h2 id="about-heading">One place for the work your space needs.</h2>
-              <p>Ghar One is an online company that brings all your home services together at affordable prices. We provide end-to-end solutions for residential and commercial projects, from planning and design through construction, interiors, renovation, and maintenance.</p>
+              <h2 id="about-heading">Your partner for construction, interiors and renovation.</h2>
+              <p>Ghar One brings all your construction, renovation and home improvement services under one roof. From planning and design to construction, interiors and maintenance, we deliver reliable, quality solutions at affordable prices for residential and commercial spaces.</p>
             </div>
             <img src="/service-photos/interior-designs.webp" alt="" width="768" height="512" loading="lazy" decoding="async" />
           </div>
@@ -120,11 +126,12 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
         <section className="home-planning" aria-labelledby="home-planning-heading">
           <h2 id="home-planning-heading">Planning to build or renovate?</h2>
           <p>Tell us about your plot, floor plan, or the space you want to change.</p>
-          <a className="editorial-button editorial-button--primary" href="/contact.html">Book a site visit</a>
+          <a className="editorial-button editorial-button--primary" href="/contact.html">Get an estimate</a>
         </section>
       </main>
 
       <SiteFooter business={business} reveal homepage hasRecentWork={recentProjects.length > 0} />
+      </div>
       <StickyEstimateBar phone={business.contactPhone} businessName={business.businessName} loading={business.contactLoading} />
     </>
   )

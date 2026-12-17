@@ -92,7 +92,7 @@ function ProjectForm({ item, assets, services, onExpired, close, submit, onSaved
       <Field label="Description"><textarea name="description" defaultValue={item.description ?? ''} maxLength={5000} rows={5} /></Field>
       <fieldset className="detail-editor">
         <legend>Related services</legend>
-        <p className="muted">Published projects appear on the service pages you select.</p>
+        <p className="muted">Published projects appear on the service pages you select. Completed projects with a cover photo and a published service can also appear in Recent Work on the homepage.</p>
         {services.filter((service) => !service.archivedAt || linked.has(service.id)).map((service) => (
           <label className="check" key={service.id}>
             <input type="checkbox" name="services" value={service.id} defaultChecked={linked.has(service.id)} />

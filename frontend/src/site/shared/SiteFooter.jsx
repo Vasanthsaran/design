@@ -12,7 +12,7 @@ function FooterCopyright({ businessName, credit }) {
 }
 
 function DarkFooter({ business, hasRecentWork }) {
-  const { businessName, contactEmail, address, openingHours } = business
+  const { businessName, contactEmail, contactPhone, address, openingHours } = business
 
   return <div className="dark-footer">
     <div className="dark-footer-groups">
@@ -32,8 +32,14 @@ function DarkFooter({ business, hasRecentWork }) {
         <a className="footer-link" href="/services.html">Services</a>
         {hasRecentWork && <a className="footer-link" href="#recent-work-heading">Our Work</a>}
         <a className="footer-link" href="/contact.html">Request an estimate</a>
-        {contactEmail && <a className="footer-link" href={`mailto:${contactEmail}`}>{contactEmail}</a>}
       </nav>
+
+      {(contactPhone || contactEmail) && <nav aria-label="Contact us">
+        <h2>Contact us</h2>
+        {contactPhone && <a className="footer-link" href={`tel:${contactPhone.replace(/[^+0-9]/g, '')}`}>Call {contactPhone}</a>}
+        {contactPhone && <a className="footer-link" href={`https://wa.me/${contactPhone.replace(/[^0-9]/g, '')}`}>WhatsApp</a>}
+        {contactEmail && <a className="footer-link" href={`mailto:${contactEmail}`}>{contactEmail}</a>}
+      </nav>}
     </div>
     <FooterCopyright businessName={businessName} credit />
   </div>
@@ -55,6 +61,7 @@ export default function SiteFooter({ business, reveal = false, homepage = false,
         <div className="footer-rule" aria-hidden="true" />
         <div className="footer-lines">
           {contactPhone && <a href={`tel:${contactPhone.replace(/[^+0-9]/g, '')}`} className="footer-link">Call {contactPhone}</a>}
+          {contactPhone && <a href={`https://wa.me/${contactPhone.replace(/[^0-9]/g, '')}`} className="footer-link">WhatsApp</a>}
           {contactEmail && <a href={`mailto:${contactEmail}`} className="footer-link">Email {businessName}</a>}
           {!contactEmail && !contactPhone && <a className="footer-link" href="/services.html">Choose a service to send an enquiry</a>}
           {privacyEmail && <a href={`mailto:${privacyEmail}?subject=Privacy%20request`} className="footer-link">Privacy requests</a>}

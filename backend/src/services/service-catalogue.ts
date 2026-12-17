@@ -42,6 +42,22 @@ export async function listServices() {
   return services.map(publicService)
 }
 
+export async function listCompletedProjects() {
+  const cover = { position: 0, asset: { objectKey: { not: null } } } as const
+  const projects = await db.project.findMany({
+    where: { ...completedProject, services: { some: { service: liveService } }, media: { some: cover } },
+    orderBy: [{ position: 'asc' }, { slug: 'asc' }],
+    select: {
+      id: true, title: true, published: true, upcoming: true,
+      media: { where: cover, select: { assetId: true, alt: true } },
+    },
+  })
+  return projects.flatMap(({ media: [photo], ...project }) => photo ? [{
+    ...project,
+    photo: { imageUrl: `${mediaUrl(photo.assetId)}?width=960`, alt: photo.alt },
+  }] : [])
+}
+
 export async function findService(slug: string) {
   return db.$transaction(async (tx) => {
     const service = await tx.service.findUnique({

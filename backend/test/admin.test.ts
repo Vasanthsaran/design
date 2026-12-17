@@ -196,6 +196,12 @@ test('admin endpoints require a live session and writes require the workspace or
       assert.equal(response.status, 200)
       return (await response.json()).data
     }
+    const recentProjects = async () => {
+      const response = await fetch(base.replace(/\/admin$/, '') + '/projects')
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get('cache-control'), 'private, no-cache')
+      return (await response.json()).data
+    }
     const project = {
       slug: projectSlug, title: 'Test project', position: 0, category: 'Interiors', description: '',
       cover: { assetId: photos[0].id, alt: 'Project cover' },
@@ -219,11 +225,17 @@ test('admin endpoints require a live session and writes require the workspace or
       const { data: saved } = await draft.json()
       const projectPath = `/projects/${saved.id}`
       assert.deepEqual((await detailAt(serviceSlug)).projects, [])
+      assert.ok(!(await recentProjects()).some(({ id }: { id: string }) => id === saved.id))
       assert.equal((await write(projectPath, 'PUT', { ...project, status: 'upcoming' })).status, 200)
       assert.deepEqual((await detailAt(otherSlug)).projects, [])
+      assert.ok(!(await recentProjects()).some(({ id }: { id: string }) => id === saved.id))
       assert.equal((await write(projectPath, 'PUT', { ...project, status: 'published', serviceIds: [randomUUID()] })).status, 400)
       assert.equal((await write(projectPath, 'PUT', { ...project, status: 'published', serviceIds: [first.id, first.id] })).status, 400)
       assert.equal((await write(projectPath, 'PUT', { ...project, status: 'published' })).status, 200)
+      assert.deepEqual((await recentProjects()).find(({ id }: { id: string }) => id === saved.id), {
+        id: saved.id, title: project.title, published: true, upcoming: false,
+        photo: { imageUrl: `/api/media/${photos[0].id}?width=960`, alt: project.cover.alt },
+      })
       for (const slug of [serviceSlug, otherSlug]) {
         const { projects } = await detailAt(slug)
         assert.deepEqual(projects.map(({ id }: { id: string }) => id), [saved.id])
@@ -247,6 +259,8 @@ test('admin endpoints require a live session and writes require the workspace or
       assert.equal((await fetch(`${media}/${photos[1].id}?width=480`)).status, 404)
       assert.equal((await fetch(`${media}/${photos[0].id}?width=12000`)).status, 400)
       assert.equal(await db.mediaAsset.count({ where: { objectKey: { in: keys } } }), 2)
+      assert.equal((await write(projectPath, 'PUT', { ...project, status: 'published', serviceIds: [] })).status, 200)
+      assert.ok(!(await recentProjects()).some(({ id }: { id: string }) => id === saved.id))
     } finally {
       await db.project.deleteMany({ where: { slug: projectSlug } })
       await db.service.deleteMany({ where: { slug: { in: [serviceSlug, otherSlug] } } })

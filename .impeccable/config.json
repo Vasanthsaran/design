@@ -59,6 +59,12 @@
         ],
         "createdAt": "2026-12-16T15:02:59.371Z",
         "reason": "User requested the existing Ghar One fonts. Inter is the established homepage and footer sans serif, and the shared font-face reuses the same bundled font."
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-17T18:24:38.574Z",
+        "reason": "Existing Ghar One editorial typography shared by the homepage and contact bar; the WhatsApp feedback requests preserving the current website design."
       }
     ]
   }

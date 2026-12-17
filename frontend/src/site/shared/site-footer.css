@@ -137,7 +137,7 @@ address.footer-lines {
 
 @media (max-width: 767px) {
   .site-footer.site-footer--homepage { padding: 0; }
-  .site-footer--homepage > .dark-footer { display: block; }
+  .site-footer--homepage > .dark-footer { display: block; padding-bottom: 24px; }
   .site-footer--homepage > :is(.footer-grid, .footer-silence, .footer-copyright) { display: none; }
 }
 
