@@ -47,7 +47,7 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
     document.getElementById(location.hash.slice(1))?.scrollIntoView()
   }, [])
 
-  useScrollReveal()
+  useScrollReveal(services)
 
   return (
     <>
@@ -90,7 +90,7 @@ export default function HomePage({ projects = empty, projectSteps = steps }) {
             {message && <p role="status">{message}</p>}
             <div className="recent-grid" aria-busy={status === 'loading'}>
               {services.map((service) => (
-                <a key={service.serviceId} href={serviceUrl(service.slug)} className="project-card">
+                <a key={service.serviceId} href={serviceUrl(service.slug)} className="project-card reveal-card" data-reveal>
                   <ServicePhoto service={service} />
                   <div className="home-service-caption">
                     <h3 className="home-service-title">
