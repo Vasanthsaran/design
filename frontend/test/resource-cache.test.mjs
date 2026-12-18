@@ -46,6 +46,27 @@ test('public cache reuses validated data across reloads and removes old generati
   assert.ok(Object.keys(storage).every((key) => !key.startsWith('gharone:public-cache:')))
 })
 
+test('public snapshots are available before revalidation and removed on invalidation', async (t) => {
+  const storage = browser(t)
+  const key = 'gharone:public-cache:old:/services'
+  storage.setItem(key, JSON.stringify([{ title: 'Old service' }]))
+  const cache = createResourceCache('public')
+  const fetch = t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) return payload('new')
+    return payload([{ title: 'Current service' }], 'new')
+  })
+  assert.deepEqual(cache.peek('/services', Array.isArray), [{ title: 'Old service' }])
+  assert.equal(fetch.mock.callCount(), 0)
+  assert.equal(createResourceCache('admin').peek('/services', Array.isArray), undefined)
+  assert.deepEqual(await cache.read('/services'), [{ title: 'Current service' }])
+  assert.equal(storage.getItem(key), null)
+  assert.deepEqual(cache.peek('/services', Array.isArray), [{ title: 'Current service' }])
+  notifyCacheChange(['public'])
+  assert.equal(cache.peek('/services', Array.isArray), undefined)
+  storage.setItem(key, 'invalid JSON')
+  assert.equal(cache.peek('/services', Array.isArray), undefined)
+})
+
 test('admin cache is memory-only and checks server versions on reuse', async (t) => {
   const storage = browser(t)
   let version = 'one'

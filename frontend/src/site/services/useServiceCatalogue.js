@@ -1,16 +1,25 @@
-import { usePublicData } from '../shared/publicCache.js'
+import { peekPublicData, prefetchPublicData, usePublicData } from '../shared/publicCache.js'
 
 const emptyCatalogue = []
 export const serviceUrl = (slug) => `/services/${encodeURIComponent(slug)}`
 const validDetail = (data) => typeof data?.title === 'string'
 
+function catalogueDetail(path) {
+  return peekPublicData('/services', Array.isArray)?.find((service) =>
+    validDetail(service) && serviceUrl(service.slug) === path)
+}
+
+export function prefetchService(event) {
+  prefetchPublicData(event.currentTarget.pathname, validDetail)
+}
+
 export function useServiceCatalogue() {
-  const { data: services = emptyCatalogue, status } = usePublicData('/services', Array.isArray)
+  const { data: services = emptyCatalogue, status } = usePublicData('/services', Array.isArray, { cached: true })
   return { services, status }
 }
 
 export function useServiceDetail(slug) {
-  const { data: service, status } = usePublicData(slug ? `/services/${encodeURIComponent(slug)}` : null, validDetail)
+  const { data: service, status } = usePublicData(slug ? serviceUrl(slug) : null, validDetail, { cached: true, fallback: catalogueDetail })
   return { service, status }
 }
 

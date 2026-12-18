@@ -54,7 +54,7 @@ export function createResourceCache(scope) {
   function changed(scopes) {
     if (!scopes?.includes(scope)) return
     clear()
-    for (const refresh of listeners) refresh()
+    for (const refresh of listeners) refresh(scope === 'public')
   }
 
   window.addEventListener(changeEvent, (event) => changed(event.detail))
@@ -62,6 +62,20 @@ export function createResourceCache(scope) {
     if (event.key !== changeKey || !event.newValue) return
     try { changed(JSON.parse(event.newValue).scopes) } catch { /* Ignore malformed notifications. */ }
   })
+
+  function peek(path, valid) {
+    if (scope !== 'public') return
+    const data = entries.get(path)
+    if (data !== undefined && valid(data)) return data
+    try {
+      const keys = version ? [publicPrefix + version + ':' + path] : Object.keys(localStorage).filter(
+        (key) => key.startsWith(publicPrefix) && key.endsWith(':' + path),
+      )
+      if (keys.length !== 1) return
+      const cached = JSON.parse(localStorage.getItem(keys[0]))
+      if (cached !== null && valid(cached)) return cached
+    } catch { /* Ignore unavailable or corrupt storage. */ }
+  }
 
   function checkVersion() {
     if (checking) return checking
@@ -146,5 +160,5 @@ export function createResourceCache(scope) {
     }
   }
 
-  return { read, watch, clear, currentVersion: () => version }
+  return { read, peek, watch, clear, currentVersion: () => version }
 }

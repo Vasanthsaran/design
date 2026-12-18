@@ -23,8 +23,40 @@
     linear-gradient(180deg, rgb(26 18 12 / 38%), transparent 24%, transparent 66%, rgb(26 18 12 / 32%));
 }
 
-.editorial-hero-photo { position: absolute; z-index: -2; inset: 0; }
+.editorial-hero-photo { position: absolute; z-index: -2; inset: 0; overflow: hidden; }
 .editorial-hero-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 53%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .editorial-hero-photo img[data-loaded='true'] {
+    animation: editorial-hero-zoom 1200ms var(--ease-out-soft);
+  }
+
+  .editorial-hero-copy {
+    --hero-text-duration: 650ms;
+  }
+
+  .editorial-hero-copy > .editorial-kicker,
+  .editorial-hero-copy > h1,
+  .editorial-hero-copy > .editorial-hero-description,
+  .editorial-hero-copy > .editorial-actions {
+    animation: editorial-hero-settle var(--hero-text-duration) var(--ease-out-soft) backwards;
+  }
+
+  .editorial-hero-copy > .editorial-kicker { animation-delay: 80ms; }
+  .editorial-hero-copy > h1 { animation-delay: 240ms; }
+  .editorial-hero-copy > .editorial-hero-description { animation-delay: 400ms; }
+  .editorial-hero-copy > .editorial-actions { animation-delay: 560ms; }
+
+  @keyframes editorial-hero-zoom {
+    from { transform: scale(1.14); }
+    to { transform: scale(1); }
+  }
+
+  @keyframes editorial-hero-settle {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+}
 
 .editorial-nav {
   display: flex;
@@ -99,7 +131,7 @@
   .editorial-frame { width: calc(100% - 36px); }
   /* Hero matches the photo's ratio so its baked-in logo icon lines up with the wordmark. */
   .editorial-hero { aspect-ratio: 941 / 1672; min-height: 0; }
-  .editorial-hero-photo img { object-position: center top; }
+  .editorial-hero-photo img { object-position: center top; transform-origin: 9% 5.5%; }
   .editorial-hero::after { background: none; }
   .editorial-nav { min-height: 60px; column-gap: 10px; padding-top: 2vw; }
   .editorial-wordmark { margin-left: calc(15vw - 18px); font-size: 8.5vw; }

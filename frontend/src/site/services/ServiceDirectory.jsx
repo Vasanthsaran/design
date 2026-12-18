@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
-import { catalogueStatus, serviceUrl, useServiceCatalogue } from './useServiceCatalogue.js'
+import { catalogueStatus, prefetchService, serviceUrl, useServiceCatalogue } from './useServiceCatalogue.js'
 import ServicePhoto from './ServicePhoto.jsx'
 import SiteFooter from '../shared/SiteFooter.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
@@ -34,14 +34,14 @@ function ServiceDirectory() {
 
         {message && <p role="status">{message}</p>}
         <nav aria-label="Services">
-          {services.map((s) => <a key={s.serviceId} className="project-title" href={serviceUrl(s.slug)}>{s.title}</a>)}
+          {services.map((s) => <a key={s.serviceId} className="project-title" href={serviceUrl(s.slug)} onPointerEnter={prefetchService} onFocus={prefetchService}>{s.title}</a>)}
         </nav>
 
         {services.map((s) => (
           <section key={s.serviceId} className="service-details" id={s.slug}>
             <ServicePhoto service={s} />
             <div>
-              <h2><a href={serviceUrl(s.slug)}>{s.title}</a></h2>
+              <h2><a href={serviceUrl(s.slug)} onPointerEnter={prefetchService} onFocus={prefetchService}>{s.title}</a></h2>
               <p>{s.intro}</p>
               <ul>{s.items.map((item) => <li key={item}>{item}</li>)}</ul>
             </div>

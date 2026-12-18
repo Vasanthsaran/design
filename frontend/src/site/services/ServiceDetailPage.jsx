@@ -5,7 +5,7 @@ import SiteFooter from '../shared/SiteFooter.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import ServicePhoto from './ServicePhoto.jsx'
 import ServiceEnquiry from './ServiceEnquiry.jsx'
-import { serviceUrl, useServiceDetail } from './useServiceCatalogue.js'
+import { prefetchService, serviceUrl, useServiceDetail } from './useServiceCatalogue.js'
 import '../shared/site-theme.css'
 import './service-catalogue.css'
 import './directory-reset.css'
@@ -63,7 +63,7 @@ function PhotoPreview({ photo, close }) {
   </dialog>
 }
 
-function ServiceDetail({ service, preview }) {
+function ServiceDetail({ service, preview, loading }) {
   const { process = [], faqs = [], relatedServices = [], gallery = [], projects = [] } = service
   const [photo, setPhoto] = useState(null)
   const [missing, setMissing] = useState([])
@@ -71,10 +71,10 @@ function ServiceDetail({ service, preview }) {
 
   useEffect(() => {
     // On direct fragment URLs the target may render after the browser looks for it.
-    if (location.hash === '#enquire') {
+    if (!loading && location.hash === '#enquire') {
       document.getElementById('enquire')?.scrollIntoView({ behavior: 'instant' })
     }
-  }, [])
+  }, [loading])
 
   return (
     <>
@@ -82,7 +82,7 @@ function ServiceDetail({ service, preview }) {
         <div className="detail-hero-copy">
           <h1 className="section-heading">{service.title}</h1>
           {service.summary && <p>{service.summary}</p>}
-          <a className="chip-btn" href="#enquire">Enquire about this service</a>
+          {!loading && <a className="chip-btn" href="#enquire">Enquire about this service</a>}
         </div>
         {service.imageUrl && <ServicePhoto service={service} eager />}
       </header>
@@ -150,7 +150,7 @@ function ServiceDetail({ service, preview }) {
         <ServiceSection title="Related services">
           <div className="detail-related">
             {relatedServices.map((item) => (
-              <a key={item.serviceId} className="project-card" href={serviceUrl(item.slug)}>
+              <a key={item.serviceId} className="project-card" href={serviceUrl(item.slug)} onPointerEnter={preview ? undefined : prefetchService} onFocus={preview ? undefined : prefetchService}>
                 {item.imageUrl && <ServicePhoto service={item} />}
                 <h3 className="project-title">{item.title}</h3>
                 {item.summary && <p className="project-loc">{item.summary}</p>}
@@ -160,7 +160,7 @@ function ServiceDetail({ service, preview }) {
         </ServiceSection>
       )}
 
-      <ServiceEnquiry service={service} preview={preview} />
+      {loading ? <p role="status">Loading service details…</p> : <ServiceEnquiry service={service} preview={preview} />}
       {photo && <PhotoPreview photo={photo} close={() => setPhoto(null)} />}
     </>
   )
@@ -193,7 +193,7 @@ function DetailLayout({ service, status, preview = false }) {
           </ol>
         </nav>
 
-        {service ? <ServiceDetail key={service.serviceId ?? service.slug} service={service} preview={preview} /> : (
+        {service ? <ServiceDetail key={service.serviceId ?? service.slug} service={service} preview={preview} loading={status === 'loading'} /> : (
           <div className="detail-empty" role="status">
             <h1 className="section-heading">{title}</h1>
             {!preview && status !== 'loading' && <a className="chip-btn" href="/services.html">Browse services</a>}

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import ServicePhoto from '../services/ServicePhoto.jsx'
-import { catalogueStatus, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
+import { catalogueStatus, prefetchService, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
 import SiteFooter from '../shared/SiteFooter.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
@@ -30,6 +30,7 @@ export default function HomePage({ projects, projectSteps = steps }) {
   const { data: publishedProjects = empty } = usePublicData(projects == null ? '/projects' : null, Array.isArray)
   const recentProjects = useRecentProjects(projects ?? publishedProjects)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [heroImageLoaded, setHeroImageLoaded] = useState(false)
 
   useLayoutEffect(() => {
     // Keep the jump in view when content above the target changes height.
@@ -60,7 +61,8 @@ export default function HomePage({ projects, projectSteps = steps }) {
       <header className="editorial-hero" id="top">
         <picture className="editorial-hero-photo">
           <source media="(max-width: 650px)" srcSet="/editorial-hero-home-mobile.webp" />
-          <img src="/editorial-hero.webp" alt="" width="1600" height="1066" fetchPriority="high" />
+          <img src="/editorial-hero.webp" alt="" width="1600" height="1066" fetchPriority="high"
+            data-loaded={heroImageLoaded} onLoad={() => setHeroImageLoaded(true)} />
         </picture>
         <nav className="editorial-nav editorial-frame" aria-label="Primary">
           <a href="#top" className="editorial-wordmark"><span className="editorial-wordmark-g">{business.businessName.slice(0, 1)}</span>{business.businessName.slice(1)}</a>
@@ -96,7 +98,7 @@ export default function HomePage({ projects, projectSteps = steps }) {
             {message && <p role="status">{message}</p>}
             <div className="recent-grid" aria-busy={status === 'loading'}>
               {services.map((service) => (
-                <a key={service.serviceId} href={serviceUrl(service.slug)} className="project-card reveal-card" data-reveal>
+                <a key={service.serviceId} href={serviceUrl(service.slug)} onPointerEnter={prefetchService} onFocus={prefetchService} className="project-card reveal-card" data-reveal>
                   <ServicePhoto service={service} />
                   <div className="home-service-caption">
                     <h3 className="home-service-title">
