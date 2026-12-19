@@ -5,6 +5,7 @@ import SiteFooter from '../shared/SiteFooter.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import ServicePhoto from './ServicePhoto.jsx'
 import ServiceEnquiry from './ServiceEnquiry.jsx'
+import { subServicePrice } from './subServicePrice.js'
 import { prefetchService, serviceUrl, useServiceDetail } from './useServiceCatalogue.js'
 import '../shared/site-theme.css'
 import './service-catalogue.css'
@@ -64,7 +65,8 @@ function PhotoPreview({ photo, close }) {
 }
 
 function ServiceDetail({ service, preview, loading, businessName }) {
-  const { process = [], faqs = [], relatedServices = [], gallery = [], projects = [] } = service
+  const { process = [], faqs = [], relatedServices = [], gallery = [], projects = [], subServices = [] } = service
+  const [selectedOption, setSelectedOption] = useState('')
   const [photo, setPhoto] = useState(null)
   const [missing, setMissing] = useState([])
   const photos = gallery.filter(({ imageUrl }) => !missing.includes(imageUrl))
@@ -98,6 +100,24 @@ function ServiceDetail({ service, preview, loading, businessName }) {
           <ul className="detail-includes">
             {service.items.map((item, index) => <li key={index}>{item}</li>)}
           </ul>
+        </ServiceSection>
+      )}
+
+      {subServices.length > 0 && (
+        <ServiceSection title="Service options">
+          <div className="detail-sub-services">
+            {subServices.map((option) => <article key={option.id} className="detail-sub-service">
+              {option.imageUrl && <ServicePhoto service={option} />}
+              <h3 className="project-title">{option.title || 'Untitled sub-service'}</h3>
+              {option.description && <p>{option.description}</p>}
+              <strong className="sub-service-price">{subServicePrice(option)}</strong>
+              <button type="button" className="chip-btn" onClick={() => {
+                setSelectedOption(option.id)
+                document.getElementById('enquire')?.scrollIntoView()
+                document.getElementById('sub-service-choice')?.focus({ preventScroll: true })
+              }}>Enquire now</button>
+            </article>)}
+          </div>
         </ServiceSection>
       )}
 
@@ -160,7 +180,7 @@ function ServiceDetail({ service, preview, loading, businessName }) {
         </ServiceSection>
       )}
 
-      {loading ? <p role="status">Loading service details…</p> : <ServiceEnquiry service={service} preview={preview} businessName={businessName} />}
+      {loading ? <p role="status">Loading service details…</p> : <ServiceEnquiry service={service} preview={preview} businessName={businessName} selectedOption={selectedOption} onSelectOption={setSelectedOption} />}
       {photo && <PhotoPreview photo={photo} close={() => setPhoto(null)} />}
     </>
   )

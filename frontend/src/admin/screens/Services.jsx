@@ -128,6 +128,7 @@ function initialValues(item) {
     relatedSlugs: (content.relatedSlugs ?? item.relatedSlugs ?? []).join('\n'),
     cover: item.draft ? item.draft.cover : item.media?.[0] ?? null,
     gallery: content.gallery ?? item.gallery ?? [],
+    subServices: content.subServices ?? item.subServices ?? [],
   }
 }
 
@@ -164,6 +165,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
       ...values,
       title: values.title.trim() || 'Untitled service',
       ...values.cover, imageUrl: imageUrl(values.cover),
+      subServices: values.subServices.map((option) => ({ ...option, imageUrl: imageUrl(option) })),
       gallery: values.gallery.map((image) => ({ ...image, imageUrl: imageUrl(image) })),
       relatedServices: related.map((service) => ({
         ...service, ...service.media[0], imageUrl: imageUrl(service.media[0]), serviceId: service.id,
@@ -175,7 +177,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
     event.preventDefault()
     const published = event.nativeEvent.submitter?.value === 'publish'
     const path = item.id ? `/services/${item.id}` : '/services'
-    const data = { ...values, relatedSlugs: relatedSlugs(), revision: item.revision, published, saveDraft: published ? undefined : true }
+    const data = { ...values, subServices: values.subServices.map((option) => ({ ...option, priceUnit: option.priceUnit?.trim() || null })), relatedSlugs: relatedSlugs(), revision: item.revision, published, saveDraft: published ? undefined : true }
     const message = published ? 'Service published.' : item.published
       ? 'Draft saved. Your published page is still live.' : 'Service saved as a draft.'
     if (await save(() => adminApi(path, { method: item.id ? 'PUT' : 'POST', data }), '')) onSaved(message)
@@ -200,8 +202,12 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
       const uploaded = await adminApi('/media', { method: 'POST', file })
       setAssets((current) => [uploaded, ...current])
       if (target === 'cover') set('cover', { assetId: uploaded.id, alt: '', uncropped: false })
-      else addGalleryImage(uploaded.id)
-    }, target === 'cover' ? 'Image uploaded and selected as the cover.' : 'Image uploaded and added to the gallery.')
+      else if (target === 'gallery') addGalleryImage(uploaded.id)
+      else setValues((current) => ({
+        ...current, subServices: current.subServices.map((option) =>
+          option.id === target ? { ...option, assetId: uploaded.id } : option),
+      }))
+    }, target === 'cover' ? 'Image uploaded and selected as the cover.' : 'Image uploaded and selected.')
   }
 
   function addGalleryImage(assetId) {
@@ -284,6 +290,57 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadImage(event, 'gallery')} />
             </Field>}
           </>}
+        </fieldset>
+        <fieldset className="detail-editor service-rows">
+          <legend>Sub-services</legend>
+          {values.subServices.map((option, index) => {
+            const edit = (changes) => set('subServices', values.subServices.map((entry) =>
+              entry.id === option.id ? { ...entry, ...changes } : entry))
+            return <div key={option.id}>
+              <Field label="Sub-service name"><input required maxLength={150} value={option.title}
+                onChange={(event) => edit({ title: event.target.value })} /></Field>
+              <Field label="Description (optional)"><textarea rows={3} maxLength={500} value={option.description}
+                onChange={(event) => edit({ description: event.target.value })} /></Field>
+              <Field label="Sub-service image">
+                <select required value={option.assetId} onChange={(event) => edit({ assetId: event.target.value })}>
+                  <option value="">Choose an image</option>
+                  {assets.map((asset) => <option key={asset.id} value={asset.id}>{imageName(asset)}</option>)}
+                </select>
+              </Field>
+              {option.assetId && <CoverPreview key={option.assetId} url={imageUrl(option)} alt={option.alt} />}
+              {library.uploadsEnabled && <Field label="Upload sub-service image" hint="JPEG, PNG or WebP, up to 8 MB.">
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadImage(event, option.id)} />
+              </Field>}
+              <Field label="Image description"><input required maxLength={250} value={option.alt}
+                onChange={(event) => edit({ alt: event.target.value })} /></Field>
+              <Field label="Pricing"><select value={option.priceType} onChange={(event) => edit({
+                priceType: event.target.value,
+                ...(event.target.value === 'REQUEST' && { pricePaise: null, priceUnit: null }),
+              })}>
+                <option value="REQUEST">Price on request</option>
+                <option value="FIXED">Fixed price</option>
+                <option value="FROM">Starting price</option>
+              </select></Field>
+              {option.priceType !== 'REQUEST' && <>
+                <Field label="Price (₹)"><input type="number" min="0" max="21474836.47" step="0.01" required
+                  defaultValue={option.pricePaise == null ? '' : option.pricePaise / 100}
+                  onChange={(event) => edit({ pricePaise: event.target.value === '' ? null : Math.round(event.target.valueAsNumber * 100) })} /></Field>
+                <Field label="Pricing unit (optional)" hint="For example, sq. ft., room or day.">
+                  <input maxLength={60} value={option.priceUnit ?? ''} onChange={(event) => edit({ priceUnit: event.target.value || null })} />
+                </Field>
+              </>}
+              <div className="actions">
+                <MoveButtons label={option.title || 'sub-service'} index={index} count={values.subServices.length}
+                  move={(row, offset) => set('subServices', moved(values.subServices, row, offset))} />
+                <button type="button" className="button" onClick={() => {
+                  if (window.confirm('Remove this sub-service?')) set('subServices', values.subServices.filter(({ id }) => id !== option.id))
+                }}>Remove sub-service</button>
+              </div>
+            </div>
+          })}
+          <button type="button" className="button" disabled={values.subServices.length >= 40} onClick={() => set('subServices', [
+            ...values.subServices, { id: crypto.randomUUID(), title: '', description: '', assetId: '', alt: '', priceType: 'REQUEST', pricePaise: null, priceUnit: null },
+          ])}>Add sub-service</button>
         </fieldset>
         <ContentRows title="Service offerings" label="Offering" entries={values.items} change={(entries) => set('items', entries)} />
         <ContentRows title="Execution process" label="Step" detailLabel="Step description" entries={values.process} change={(entries) => set('process', entries)} />

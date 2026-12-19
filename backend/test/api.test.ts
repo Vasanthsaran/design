@@ -96,7 +96,7 @@ test('health and the ordered public catalogue are served from PostgreSQL', async
     success: true,
     data: {
       ...expected[0], process, faqs,
-      gallery: [], projects: [],
+      gallery: [], projects: [], subServices: [],
       relatedServices: relatedSlugs.map((slug) => expected.find((entry) => entry.slug === slug)),
     },
   })

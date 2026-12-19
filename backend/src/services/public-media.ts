@@ -6,6 +6,7 @@ export const completedProject = { published: true, upcoming: false } as const
 
 export const publicMediaReferences = {
   OR: [
+    { subServices: { some: { service: liveService } } },
     { serviceMedia: { some: { service: liveService } } },
     { projectMedia: { some: { position: 0, project: {
       ...completedProject,

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import notice from '../../../../backend/prisma/enquiry-notice.json'
 import { notifyCacheChange } from '../../shared/resourceCache.js'
 
-export default function ServiceEnquiry({ service, preview, services, catalogueMessage, estimate = false, businessName = 'Ghar One' }) {
+export default function ServiceEnquiry({ service, preview, services, catalogueMessage, estimate = false, businessName = 'Ghar One', selectedOption = '', onSelectOption }) {
   const homepage = services !== undefined
   const [state, setState] = useState({})
   const [replyMethod, setReplyMethod] = useState('email')
@@ -14,6 +14,7 @@ export default function ServiceEnquiry({ service, preview, services, catalogueMe
     if (preview || pending.current || state.sent) return
     const { serviceSlug = service?.slug, ...fields } = Object.fromEntries(new FormData(event.currentTarget))
     const data = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, value.trim()]))
+    if (!data.subServiceId) delete data.subServiceId
     const signature = JSON.stringify([serviceSlug, data])
     pending.current = true
     setState({ busy: true })
@@ -59,6 +60,15 @@ export default function ServiceEnquiry({ service, preview, services, catalogueMe
       {estimate && catalogueMessage && <p role="status">{catalogueMessage}</p>}
       {!state.sent && <form onSubmit={submit} aria-describedby="enquiry-privacy">
         <fieldset className="detail-enquiry-fields" disabled={preview || state.busy || (homepage && !services.length)}>
+          {!homepage && service.subServices?.length > 0 && <label className="detail-enquiry-wide">
+            Sub-service (optional)
+            <select id="sub-service-choice" name="subServiceId"
+              value={service.subServices.some(({ id }) => id === selectedOption) ? selectedOption : ''}
+              onChange={(event) => onSelectOption(event.target.value)}>
+              <option value="">General enquiry</option>
+              {service.subServices.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+            </select>
+          </label>}
           {homepage ? <>
             {!estimate && <label><span id="enquiry-service-label">Service</span>
               <select name="serviceSlug" defaultValue="" aria-labelledby="enquiry-service-label" required>

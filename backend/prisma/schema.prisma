@@ -91,6 +91,7 @@ model Service {
   media     ServiceMedia[]
   projects  ProjectService[]
   enquiries Enquiry[]
+  subServices SubService[]
 
   @@index([published, position, slug])
 }
@@ -109,6 +110,30 @@ model ServiceMedia {
   @@index([assetId])
 }
 
+enum SubServicePriceType {
+  FIXED
+  FROM
+  REQUEST
+}
+
+model SubService {
+  id String @id @db.Uuid
+  serviceId String @db.Uuid
+  assetId String @db.Uuid
+  title String
+  description String
+  alt String
+  priceType SubServicePriceType
+  pricePaise Int?
+  priceUnit String?
+  position Int
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+
+  @@index([serviceId, position])
+  @@index([assetId])
+}
+
 model Enquiry {
   id        String        @id @default(uuid()) @db.Uuid
   name      String?
@@ -118,6 +143,7 @@ model Enquiry {
   location  String?
   serviceId String?       @db.Uuid
   service   Service?      @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  subService Json?
   submissionId String?    @unique @db.Uuid
   consentPurpose String?
   consentAt DateTime?     @db.Timestamptz(3)
@@ -161,6 +187,7 @@ model MediaAsset {
   createdAt    DateTime       @default(now())
   projectMedia ProjectMedia[]
   serviceMedia ServiceMedia[]
+  subServices SubService[]
 }
 
 enum AdminRole {

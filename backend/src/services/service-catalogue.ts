@@ -64,6 +64,7 @@ export async function findService(slug: string) {
       where: { slug, ...liveService },
       select: {
         ...serviceSelect, process: true, faqs: true, relatedSlugs: true,
+        subServices: { orderBy: { position: 'asc' }, include: { asset: { select: { id: true, publicPath: true } } } },
         media: {
           where: { OR: [{ position: 0 }, { position: { gt: 0 }, asset: { objectKey: { not: null } } }] },
           orderBy: { position: 'asc' },
@@ -73,7 +74,7 @@ export async function findService(slug: string) {
     })
     if (!service) return null
 
-    const { process, faqs, relatedSlugs, media, ...content } = service
+    const { process, faqs, relatedSlugs, media, subServices, ...content } = service
     const gallery = media.filter(({ position }) => position > 0)
     const projects = await tx.project.findMany({
       where: { ...completedProject, services: { some: { serviceId: service.id } } },
@@ -96,6 +97,9 @@ export async function findService(slug: string) {
       ...publicService({ ...content, media: media.slice(0, 1).filter(({ position }) => position === 0) }),
       process,
       faqs,
+      subServices: subServices.map(({ serviceId, assetId, position, asset, ...option }) => ({
+        ...option, imageUrl: asset.publicPath ?? mediaUrl(asset.id),
+      })),
       gallery: gallery.map(({ asset, alt, caption }) => ({ alt, caption, imageUrl: mediaUrl(asset.id) })),
       projects: projects.map(({ media: [cover], ...project }) => ({
         ...project,

@@ -8,6 +8,7 @@ import { phoneNumber, validate } from './workspace-controller.ts'
 
 const submission = z.strictObject({
   submissionId: z.uuid(),
+  subServiceId: z.uuid().optional(),
   name: z.string().trim().min(1).max(100).optional(),
   phone: phoneNumber.optional(),
   email: z.string().trim().pipe(z.email().max(254)).optional(),
@@ -56,7 +57,7 @@ export const limitEnquiry: RequestHandler = async (request, response, next) => {
 
 export const submitEnquiry: RequestHandler = async (request, response) => {
   const serviceSlug = validate(slug, request.params.slug)
-  const { submissionId, name, email, phone, message, replyConsent } = validate(submission, request.body)
+  const { submissionId, subServiceId, name, email, phone, message, replyConsent } = validate(submission, request.body)
   if (Boolean(email) === Boolean(phone)) {
     throw new HttpError(400, 'INVALID_CONTACT', 'Enter either an email address or a phone number for our reply.')
   }
@@ -64,7 +65,7 @@ export const submitEnquiry: RequestHandler = async (request, response) => {
   const created = await db.$transaction(async (tx) => {
     const prior = () => tx.enquiry.findUnique({
       where: { submissionId },
-      select: { name: true, phone: true, email: true, message: true, consentPurpose: true, consentNoticeVersion: true, service: { select: { slug: true } } },
+      select: { subService: true, name: true, phone: true, email: true, message: true, consentPurpose: true, consentNoticeVersion: true, service: { select: { slug: true } } },
     })
     let existing = await prior()
     if (!existing) {
@@ -73,9 +74,14 @@ export const submitEnquiry: RequestHandler = async (request, response) => {
         select: { id: true },
       })
       if (!service) throw new HttpError(404, 'SERVICE_NOT_FOUND', 'This service is no longer available for enquiries.')
+      const option = subServiceId ? await tx.subService.findFirst({
+        where: { id: subServiceId, serviceId: service.id, service: { published: true, archivedAt: null } },
+        select: { id: true, title: true, priceType: true, pricePaise: true, priceUnit: true },
+      }) : null
+      if (subServiceId && !option) throw new HttpError(400, 'INVALID_REFERENCE', 'This sub-service is no longer available. Refresh the service page and choose again.')
       const { count } = await tx.enquiry.createMany({
         data: {
-          ...data, serviceId: service.id, submissionId,
+          ...data, serviceId: service.id, submissionId, ...(option && { subService: option }),
           consentPurpose: notice.purpose, consentAt: new Date(), consentNoticeVersion: replyConsent,
         },
         skipDuplicates: true,
@@ -83,7 +89,7 @@ export const submitEnquiry: RequestHandler = async (request, response) => {
       if (count) return true
       existing = await prior()
     }
-    if (existing?.service?.slug !== serviceSlug || existing.name !== data.name || existing.phone !== data.phone || existing.email !== data.email ||
+    if (existing?.service?.slug !== serviceSlug || (existing.subService as { id?: string } | null)?.id !== subServiceId || existing.name !== data.name || existing.phone !== data.phone || existing.email !== data.email ||
       existing.message !== data.message || existing.consentPurpose !== notice.purpose || existing.consentNoticeVersion !== replyConsent) {
       throw new HttpError(409, 'ENQUIRY_CONFLICT', 'This submission has already been used. Please try again.')
     }
