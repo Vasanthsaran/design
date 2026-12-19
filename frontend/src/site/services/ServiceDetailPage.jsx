@@ -26,6 +26,11 @@ const benefits = {
   'services-and-material-supply': ['Quality Materials', 'Reliable Support', 'Timely Delivery'],
 }
 
+const serviceIllustrations = new Set([
+  'construction-works', 'interior-designs', 'doors-and-windows', 'paint-works',
+  'fabrication-works', 'electrical', 'plumbing', 'plans-and-design', 'services-and-material-supply',
+])
+
 const slug = location.pathname.match(/^\/services\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/)?.[1]
 
 function ServiceSection({ title, children, id, eyebrow }) {
@@ -102,8 +107,15 @@ function ServiceDetail({ service, preview, loading, tabs }) {
       </header>
       {tabs}
       {(service.intro || service.summary) && <section className="detail-about">
-        <div><h2 className="detail-heading">About this Service</h2><p>{service.intro || service.summary}</p></div>
-        <div className="detail-about-art" aria-hidden="true"><ServiceIcon name="home" /><ServiceIcon name={serviceIcon(service.slug)} /></div>
+        <h2 className="detail-heading">About this Service</h2>
+        <p>{service.intro || service.summary}</p>
+        <div className="detail-about-art" aria-hidden="true">
+          {serviceIllustrations.has(service.slug) ? (
+            <img src={`/service-illustrations/${service.slug}.webp`} alt="" loading="lazy" decoding="async" />
+          ) : (
+            <><ServiceIcon name="home" /><ServiceIcon name={serviceIcon(service.slug)} /></>
+          )}
+        </div>
       </section>}
       {service.items?.length > 0 && (
         <ServiceSection title={offeringHeading(service.slug)}>

@@ -54,5 +54,5 @@ export function ServiceIcon({ name, className }) {
 }
 
 export function ServiceBrand({ businessName }) {
-  return <span className="service-brand"><ServiceIcon name="home" />{businessName}</span>
+  return <a className="service-brand" href="/" aria-label={`${businessName} home`}><ServiceIcon name="home" />{businessName}</a>
 }

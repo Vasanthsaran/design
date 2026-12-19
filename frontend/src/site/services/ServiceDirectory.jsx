@@ -31,7 +31,7 @@ function ServiceDirectory() {
     <main className="recent services-directory" id="top">
       <div className="frame">
         <header className="detail-topbar">
-          <a className="detail-back" href="/#services" aria-label="Back to home">‹</a>
+          <a className="detail-back" href="/" aria-label="Back to home">‹</a>
           <ServiceBrand businessName={business.businessName} />
         </header>
         <div className="directory-heading"><h1>Our Services</h1><p>Construction, design and interiors for your space.</p></div>

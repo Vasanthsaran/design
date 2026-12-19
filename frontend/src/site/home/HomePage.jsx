@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import ServicePhoto from '../services/ServicePhoto.jsx'
 import { catalogueStatus, prefetchService, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
 import SiteFooter from '../shared/SiteFooter.jsx'
@@ -35,9 +35,13 @@ export default function HomePage() {
       (top < 0 || top >= window.innerHeight)) anchor.scrollIntoView()
   }, [status, business, recentProjects])
 
-  useEffect(() => {
-    // the target did not exist when the browser first looked for the #hash
-    document.getElementById(location.hash.slice(1))?.scrollIntoView()
+  useLayoutEffect(() => {
+    // Direct section links may need to wait until React renders their target.
+    if (location.hash) {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    }
   }, [])
 
   useScrollReveal(services)
