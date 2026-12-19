@@ -2,7 +2,8 @@ import { peekPublicData, prefetchPublicData, usePublicData } from '../shared/pub
 
 const emptyCatalogue = []
 export const serviceUrl = (slug) => `/services/${encodeURIComponent(slug)}`
-const validDetail = (data) => typeof data?.title === 'string'
+const validDetail = (data) => typeof data?.title === 'string' && (data.projects === undefined ||
+  Array.isArray(data.projects) && data.projects.every((project) => typeof project.slug === 'string'))
 
 function catalogueDetail(path) {
   return peekPublicData('/services', Array.isArray)?.find((service) =>

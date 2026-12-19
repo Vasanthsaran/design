@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { prefetchProject, projectUrl } from '../projects/projectData.js'
 
 const empty = []
 const steps = [
@@ -50,20 +51,18 @@ export function RecentWork({ projects }) {
 
   return (
     <section className="home-project-section" aria-labelledby="recent-work-heading">
-      <div className="home-project-frame">
+      <div className="home-project-frame home-work-heading">
         <h2 id="recent-work-heading">Recent Work</h2>
+        <a href="/projects.html">View all projects →</a>
       </div>
       <div className="home-project-frame home-work-grid">
-        {projects.map(({ id, title, photo, location, year }) => {
-          const details = [location, year].filter(Boolean).join(' · ')
-          return (
-            <article key={id}>
-              <img src={photo.imageUrl} alt={photo.alt ?? ''} />
-              <h3>{title}</h3>
-              {details && <p>{details}</p>}
-            </article>
-          )
-        })}
+        {projects.map(({ id, slug, title, photo, category }) => <article key={id}>
+          <a href={projectUrl(slug)} onFocus={prefetchProject} onPointerEnter={prefetchProject}>
+            <img src={photo.imageUrl} alt={photo.alt ?? ''} />
+            <h3>{title}</h3>
+            {category && <p>{category}</p>}
+          </a>
+        </article>)}
       </div>
     </section>
   )

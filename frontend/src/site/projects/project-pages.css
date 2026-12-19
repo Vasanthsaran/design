@@ -1,0 +1,18 @@
+.project-page .project-overview {
+  padding: clamp(20px, 4vw, 44px);
+  border: 1px solid var(--detail-rule);
+  border-radius: 18px;
+  background: #fcf7f1;
+}
+.project-overview .project-category {
+  color: var(--detail-accent);
+  font-weight: 700;
+  font-size: 14px;
+}
+.project-overview .detail-copy {
+  font-size: clamp(16px, 1.8vw, 20px);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.project-actions { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.project-actions > a:last-child { font-weight: 600; color: var(--chip-bg); }

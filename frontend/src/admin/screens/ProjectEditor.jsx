@@ -153,6 +153,7 @@ function ProjectForm({ item, library, services, onExpired, close, submit, onSave
         <button type="button" className="button" disabled={busy} onClick={close}>Cancel</button>
       </div>
       {item.id && <div className="actions service-status-actions">
+        {item.published && <a className="button" href={`/projects/${encodeURIComponent(item.slug)}`} target="_blank" rel="noreferrer">View project page</a>}
         {statusOf(item) !== 'draft' && <button type="button" className="button" disabled={busy} onClick={unpublish}>{item.published ? 'Unpublish' : 'Move to draft'}</button>}
         <button type="button" className="button danger" disabled={busy} onClick={remove}>Delete project</button>
       </div>}

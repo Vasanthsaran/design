@@ -25,13 +25,15 @@ app.use('/api', api, () => { throw new HttpError(404, 'NOT_FOUND', 'Route not fo
 if (env.APP_ORIGIN) {
   const origin = env.APP_ORIGIN
   const host = new URL(origin).host
-  app.get(['/', /^\/services\/.+/, /\.html$/], (request, response, next) => {
+  app.get(['/', /^\/(services|projects)\/.+/, /\.html$/], (request, response, next) => {
     if (request.get('host')?.toLowerCase() === host) return next()
     const path = request.originalUrl.startsWith('/') ? request.originalUrl : '/'
     response.set('Cache-Control', 'no-store').redirect(307, origin + path)
   })
 }
 app.get(/^\/services\/.+/, (_request, response) => response.sendFile('service-detail.html', { root: frontend }))
+app.get(/^\/projects\/.+/, (_request, response) => response.sendFile('project-detail.html', { root: frontend }))
+app.get(['/projects', '/projects/'], (_request, response) => response.redirect(308, '/projects.html'))
 app.get('/ghardone-architectural-studio-interior-design.html', (_request, response) => {
   response.sendFile('index.html', { root: frontend })
 })

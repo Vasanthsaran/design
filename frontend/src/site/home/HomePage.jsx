@@ -5,6 +5,7 @@ import SiteFooter from '../shared/SiteFooter.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import { usePublicData } from '../shared/publicCache.js'
+import { validProjectList } from '../projects/projectData.js'
 import { useScrollReveal } from '../shared/useScrollReveal.js'
 import { ProjectProcess, RecentWork, useRecentProjects } from './HomeProjectSections.jsx'
 import '../shared/site-theme.css'
@@ -13,14 +14,14 @@ import './home-page.css'
 import './home-editorial.css'
 import './home-project-sections.css'
 
-const navLinks = ['Services', 'About', 'Contact']
+const navLinks = { Services: '#services', Projects: '/projects.html', About: '#about', Contact: '#contact' }
 const empty = []
 export default function HomePage() {
   const { services, status } = useServiceCatalogue()
   const message = catalogueStatus(services, status)
   const business = useBusinessSettings()
   const previousContactTop = useRef()
-  const { data: publishedProjects = empty } = usePublicData('/projects', Array.isArray)
+  const { data: publishedProjects = empty } = usePublicData('/projects', validProjectList)
   const recentProjects = useRecentProjects(publishedProjects)
   const [menuOpen, setMenuOpen] = useState(false)
   const [heroImageLoaded, setHeroImageLoaded] = useState(false)
@@ -61,8 +62,8 @@ export default function HomePage() {
             <span aria-hidden="true" />
           </button>
           <ul className="editorial-nav-links" id="editorial-nav-links" data-open={menuOpen}>
-            {navLinks.map((label) => (
-              <li key={label}><a href={`#${label.toLowerCase()}`} onClick={() => setMenuOpen(false)}>{label}</a></li>
+            {Object.entries(navLinks).map(([label, href]) => (
+              <li key={label}><a href={href} onClick={() => setMenuOpen(false)}>{label}</a></li>
             ))}
           </ul>
         </nav>

@@ -42,7 +42,7 @@ function DarkFooter({ business, hasRecentWork }) {
       <nav aria-label="Explore">
         <h2>Explore</h2>
         <a className="footer-link" href="/services.html">Services</a>
-        {hasRecentWork && <a className="footer-link" href="#recent-work-heading">Our Work</a>}
+        <a className="footer-link" href="/projects.html">{hasRecentWork ? 'Our Work' : 'Projects'}</a>
         <a className="footer-link" href="/contact.html">Request an estimate</a>
       </nav>
 

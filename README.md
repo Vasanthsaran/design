@@ -1,6 +1,6 @@
 # Ghar One
 
-Ghar One serves the React home page at `/`, the service directory at `/services.html`, and service details at `/services/:slug`. The pages read published service content from PostgreSQL through the API. The repository-root Vercel build serves these same React pages.
+Ghar One serves the React home page at `/`, service and project directories at `/services.html` and `/projects.html`, and individual pages at `/services/:slug` and `/projects/:slug`. The pages read published content from PostgreSQL through the API. The repository-root Vercel build serves these same React pages.
 
 ## Repository layout
 
@@ -41,7 +41,8 @@ In another terminal, run `npm --prefix frontend run dev` from the repository roo
 | `GET /api/health` | Database readiness. Returns HTTP 503 if PostgreSQL is unavailable. |
 | `GET /api/services` | Published services ordered by position and slug. |
 | `GET /api/services/:slug` | One published service. Invalid slugs return HTTP 400 and missing services return HTTP 404. |
-| `GET /api/projects` | Published completed projects with library or uploaded cover photos, ordered by position and slug. |
+| `GET /api/projects` | Published completed projects ordered by position and slug. Projects without a cover can appear in the directory; Recent Work requires a cover. |
+| `GET /api/projects/:slug` | One published completed project, including its description and published related services. Invalid slugs return HTTP 400 and missing projects return HTTP 404. |
 | `PATCH /api/admin/projects/:id/unpublish` | Move a project to draft and remove it from public project lists. |
 | `DELETE /api/admin/projects/:id` | Delete a project and its service links while retaining its media library assets. |
 | `POST /api/services/:slug/enquiries` | Creates a receipt for a published service. Retrying the same submission UUID and details is safe. |
@@ -99,7 +100,7 @@ On Render Free, append `&& npm --prefix backend run db:migrate` to the build com
 
 ### Separate frontend and API hosts
 
-Build the React app and serve `frontend/dist`. Configure the host to internally rewrite `/services/:slug` to `/service-detail.html` while keeping the requested URL in the browser. Vite dev and preview and the repository-root Vercel configuration include this rewrite. Proxy `/api` to Express from the frontend origin. The Cloudflare Pages Function in this repository provides that proxy for Pages.
+Build the React app and serve `frontend/dist`. Configure the host to internally rewrite `/services/:slug` to `/service-detail.html` and `/projects/:slug` to `/project-detail.html` while keeping the requested URL in the browser. Vite dev and preview, Cloudflare Pages, and the repository-root Vercel configuration include these rewrites. Proxy `/api` to Express from the frontend origin. The Cloudflare Pages Function in this repository provides that proxy for Pages.
 
 Build the backend with dev dependencies available for Prisma generation and TypeScript compilation. Apply migrations as a separate release step, then start the compiled server with `npm --prefix backend start`. Seed an empty deployment database once if it should start with the existing catalogue. The compiled server accepts runtime environment variables, supports `HOST=0.0.0.0` for a container, and handles termination signals. Use `/api/health` for container readiness.
 

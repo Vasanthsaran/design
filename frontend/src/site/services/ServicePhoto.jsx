@@ -2,8 +2,10 @@ import { useState } from 'react'
 
 export default function ServicePhoto({ service: s, eager = false }) {
   const uploaded = s.imageUrl?.startsWith('/api/media/')
-  const src = uploaded ? `${s.imageUrl}?width=${eager ? 960 : 480}` : s.imageUrl
+  const original = uploaded ? s.imageUrl.split('?')[0] : s.imageUrl
+  const thumbnail = uploaded ? `${original}?width=${eager ? 960 : 480}` : original
   const [failed, setFailed] = useState(null)
+  const src = failed === thumbnail || failed === original ? original : thumbnail
   const showImage = src && src !== failed
   return (
     // uncropped photos get a blurred copy of themselves behind, in place of empty bands

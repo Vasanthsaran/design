@@ -7,6 +7,7 @@ import ServicePhoto from './ServicePhoto.jsx'
 import { ServiceBrand, ServiceIcon, serviceIcon, itemIcon } from './ServiceIcons.jsx'
 import { subServicePrice } from './subServicePrice.js'
 import { prefetchService, serviceUrl, useServiceCatalogue, useServiceDetail } from './useServiceCatalogue.js'
+import { prefetchProject, projectUrl } from '../projects/projectData.js'
 import '../shared/site-theme.css'
 import './service-catalogue.css'
 import './directory-reset.css'
@@ -61,7 +62,7 @@ function ProjectCard({ project, open }) {
   const [failedUrl, setFailedUrl] = useState(null)
   return <article>
     {project.photo && project.photo.imageUrl !== failedUrl && <PhotoButton photo={project.photo} open={open} unavailable={() => setFailedUrl(project.photo.imageUrl)} />}
-    <h3 className="project-title">{project.title}</h3>
+    <h3 className="project-title">{project.slug ? <a href={projectUrl(project.slug)} onFocus={prefetchProject} onPointerEnter={prefetchProject}>{project.title}</a> : project.title}</h3>
     <p className="project-loc">{project.category}</p>
     {project.description && <p className="detail-copy">{project.description}</p>}
   </article>

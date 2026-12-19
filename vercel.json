@@ -5,6 +5,8 @@
   "outputDirectory": "frontend/dist",
   "rewrites": [
     { "source": "/services/:path+", "destination": "/service-detail.html" },
+    { "source": "/projects/:path+", "destination": "/project-detail.html" },
+    { "source": "/projects", "destination": "/projects.html" },
     { "source": "/ghardone-architectural-studio-interior-design.html", "destination": "/index.html" },
     { "source": "/ghardone-react/public/:asset", "destination": "/:asset" }
   ]

@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { limitEnquiry, submitEnquiry } from '../controllers/enquiry-controller.ts'
 import { getPublicSettings } from '../controllers/workspace-controller.ts'
 import { getPublicImage } from '../controllers/media-controller.ts'
-import { getCompletedProjects, getService, getServices } from '../controllers/service-catalogue-controller.ts'
+import { getCompletedProjects, getProject, getService, getServices } from '../controllers/service-catalogue-controller.ts'
 import { getHealth } from '../controllers/health.ts'
 import { jsonBody } from '../middleware/http.ts'
 import { cacheVersion } from '../services/cache.ts'
@@ -12,6 +12,7 @@ api.get('/health', getHealth)
 api.get('/cache-version', cacheVersion('public'))
 api.get('/services', getServices)
 api.get('/projects', getCompletedProjects)
+api.get('/projects/:slug', getProject)
 api.get('/services/:slug', getService)
 api.post('/services/:slug/enquiries', limitEnquiry, jsonBody('16kb'), submitEnquiry)
 api.get('/settings', getPublicSettings)

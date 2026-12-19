@@ -13,6 +13,10 @@
 .home-project-section h2 {
   font: 600 36px/40px 'Cormorant Garamond', Georgia, serif;
 }
+.home-work-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.home-work-heading a { font-size: 14px; font-weight: 600; }
+.home-work-grid article a { display: block; }
+.home-work-grid article a:hover h3 { text-decoration: underline; text-underline-offset: 4px; }
 
 .home-work-grid {
   display: flex;

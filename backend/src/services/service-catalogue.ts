@@ -42,20 +42,42 @@ export async function listServices() {
   return services.map(publicService)
 }
 
-export async function listCompletedProjects() {
-  const cover = { position: 0, asset: { OR: [{ objectKey: { not: null } }, { publicPath: { not: null } }] } } satisfies Prisma.ProjectMediaWhereInput
-  const projects = await db.project.findMany({
-    where: { ...completedProject, media: { some: cover } },
-    orderBy: [{ position: 'asc' }, { slug: 'asc' }],
-    select: {
-      id: true, title: true, published: true, upcoming: true,
-      media: { where: cover, select: { assetId: true, alt: true, asset: { select: { publicPath: true } } } },
-    },
-  })
-  return projects.flatMap(({ media: [photo], ...project }) => photo ? [{
+const projectSelect = {
+  id: true, slug: true, title: true, category: true, published: true, upcoming: true,
+  media: { where: { position: 0 }, select: { assetId: true, alt: true, asset: { select: { publicPath: true } } } },
+} satisfies Prisma.ProjectSelect
+
+function publicProject({ media: [photo], ...project }: Prisma.ProjectGetPayload<{ select: typeof projectSelect }>) {
+  return {
     ...project,
-    photo: { imageUrl: photo.asset.publicPath ?? `${mediaUrl(photo.assetId)}?width=960`, alt: photo.alt },
-  }] : [])
+    photo: photo ? { imageUrl: photo.asset.publicPath ?? `${mediaUrl(photo.assetId)}?width=960`, alt: photo.alt } : null,
+  }
+}
+
+export async function listCompletedProjects() {
+  const projects = await db.project.findMany({
+    where: completedProject,
+    orderBy: [{ position: 'asc' }, { slug: 'asc' }],
+    select: projectSelect,
+  })
+  return projects.map(publicProject)
+}
+
+export async function findProject(slug: string) {
+  return db.$transaction(async (tx) => {
+    const project = await tx.project.findUnique({
+      where: { slug, ...completedProject },
+      select: { ...projectSelect, description: true },
+    })
+    if (!project) return null
+    const related = await tx.service.findMany({
+      where: { ...liveService, projects: { some: { projectId: project.id } } },
+      orderBy: [{ position: 'asc' }, { slug: 'asc' }],
+      select: serviceSelect,
+    })
+    const { description, ...summary } = project
+    return { ...publicProject(summary), description, relatedServices: related.map(publicService) }
+  }, { isolationLevel: 'RepeatableRead' })
 }
 
 export async function findService(slug: string) {
@@ -80,7 +102,7 @@ export async function findService(slug: string) {
       where: { ...completedProject, services: { some: { serviceId: service.id } } },
       orderBy: [{ position: 'asc' }, { slug: 'asc' }],
       select: {
-        id: true, title: true, category: true, description: true,
+        id: true, slug: true, title: true, category: true, description: true,
         media: {
           where: { position: 0 },
           select: { assetId: true, alt: true, asset: { select: { publicPath: true } } },

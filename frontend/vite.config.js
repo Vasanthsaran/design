@@ -2,10 +2,14 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv, searchForWorkspaceRoot } from 'vite'
 import react from '@vitejs/plugin-react'
 
-function serviceDetailRoute(server) {
+function detailRoutes(server) {
   server.middlewares.use((request, _response, next) => {
     if (/^\/services\/[^?]+/.test(request.url)) {
       request.url = '/service-detail.html'
+    } else if (/^\/projects\/[^?]+/.test(request.url)) {
+      request.url = '/project-detail.html'
+    } else if (/^\/projects\/?(?:\?|$)/.test(request.url)) {
+      request.url = '/projects.html'
     }
     next()
   })
@@ -17,9 +21,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), {
-      name: 'service-detail-route',
-      configureServer: serviceDetailRoute,
-      configurePreviewServer: serviceDetailRoute,
+      name: 'detail-routes',
+      configureServer: detailRoutes,
+      configurePreviewServer: detailRoutes,
     }],
     server: {
       proxy,
@@ -31,6 +35,6 @@ export default defineConfig(({ mode }) => {
       },
     },
     preview: { proxy },
-    build: { rollupOptions: { input: ['index.html', 'contact.html', 'services.html', 'service-detail.html', 'admin.html', 'privacy.html', 'terms.html'] } },
+    build: { rollupOptions: { input: ['index.html', 'contact.html', 'services.html', 'service-detail.html', 'projects.html', 'project-detail.html', 'admin.html', 'privacy.html', 'terms.html'] } },
   }
 })
