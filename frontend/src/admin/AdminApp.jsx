@@ -5,7 +5,7 @@ import { watchCacheChanges } from '../shared/resourceCache.js'
 import { Failed, Feedback, Field, Loading, Notice, useSave } from './workspace-ui.jsx'
 import './admin-workspace.css'
 import './overview.css'
-import { OverviewHeader, OverviewNav } from './overview-ui.jsx'
+import { adminDisplayName, OverviewHeader, OverviewNav } from './overview-ui.jsx'
 import { useWebsiteStatus } from './useWebsiteStatus.js'
 
 import { BusinessSettings } from './screens/BusinessSettings.jsx'
@@ -165,8 +165,9 @@ function Workspace({ admin, onExpired, onLogout }) {
             </header>
           </>}
           <Feedback state={status} />
-          <div className="page-heading">
-            <h1 ref={heading} tabIndex={-1}>{title}</h1>
+          <div className={page === 'dashboard' ? 'page-heading overview-hero' : 'page-heading'}>
+            {page === 'dashboard' && <span className="overview-hero-label">Admin dashboard</span>}
+            <h1 ref={heading} tabIndex={-1}>{page === 'dashboard' ? `Hai, ${adminDisplayName(admin)}` : title}</h1>
             <p>{description}</p>
           </div>
           <ScreenBoundary key={page}>
@@ -178,7 +179,7 @@ function Workspace({ admin, onExpired, onLogout }) {
             {page === 'settings' && <BusinessSettings onExpired={onExpired} />}
           </ScreenBoundary>
         </main>
-        <OverviewNav page={page} />
+        <OverviewNav page={page} route={route} />
       </div>
     </>
   )
