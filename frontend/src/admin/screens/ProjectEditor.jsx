@@ -31,9 +31,9 @@ export function ProjectEditor({ onExpired, createNew = false }) {
                 onExpired={onExpired} close={closeForm}
                 submit={(values) => adminApi(selected.id ? `${path}/${selected.id}` : path, {
                   method: selected.id ? 'PUT' : 'POST', data: values,
-                })} onSaved={() => {
+                })} onSaved={(message = 'Project saved.') => {
                   closeForm()
-                  setChanged('Project saved.')
+                  setChanged(message)
                   reload()
                 }} />
             )}</Resource>}
@@ -48,7 +48,7 @@ export function ProjectEditor({ onExpired, createNew = false }) {
               <ul className="record-list">{data.map((item) => (
                 <li key={item.id}>
                   <div><strong>{item.title}</strong><span>{item.slug}</span></div>
-                  <span className="record-status">{states[statusOf(item)]}</span>
+                  <span className="record-status">{states[statusOf(item)]}{item.published && !item.media?.length && <small> · Needs cover photo</small>}</span>
                   <button className="button" aria-label={`Edit ${item.title}`} onClick={() => {
                     setChanged('')
                     setSelected(item)
@@ -100,6 +100,16 @@ function ProjectForm({ item, library, services, onExpired, close, submit, onSave
     if (await save(() => submit(values), '')) onSaved()
   }
 
+  async function unpublish() {
+    if (busy || !window.confirm('Move this project to draft and remove it from the website? Unsaved edits will be discarded.')) return
+    if (await save(() => adminApi(`/projects/${item.id}/unpublish`, { method: 'PATCH' }), '')) onSaved('Project unpublished.')
+  }
+
+  async function remove() {
+    if (busy || !window.confirm('Permanently delete this project? Its photos will remain in the media library.')) return
+    if (await save(() => adminApi(`/projects/${item.id}`, { method: 'DELETE' }), '')) onSaved('Project deleted.')
+  }
+
   return (
     <form className="editor" onSubmit={handleSubmit}>
       <h2>{item.id ? 'Edit' : 'Add'} project</h2>
@@ -119,7 +129,7 @@ function ProjectForm({ item, library, services, onExpired, close, submit, onSave
       <Field label="Description"><textarea name="description" defaultValue={item.description ?? ''} maxLength={5000} rows={5} /></Field>
       <fieldset className="detail-editor">
         <legend>Related services</legend>
-        <p className="muted">Published projects with an uploaded cover photo can appear in Recent Work on the homepage. Select related services to show the project on those service pages too.</p>
+        <p className="muted">Published projects with a cover photo appear in Recent Work on the homepage, in display order. Select related services to show the project on those service pages too.</p>
         {services.filter((service) => !service.archivedAt || linked.has(service.id)).map((service) => (
           <label className="check" key={service.id}>
             <input type="checkbox" name="services" value={service.id} defaultChecked={linked.has(service.id)} />
@@ -128,6 +138,7 @@ function ProjectForm({ item, library, services, onExpired, close, submit, onSave
         ))}
       </fieldset>
       <ImageSelect label="Cover image from media library" assets={assets} value={assetId} disabled={busy} onChange={(event) => setAssetId(event.target.value)} />
+      {!assetId && <p className="muted">Projects need a cover photo before they can appear on the homepage.</p>}
       {library.uploadsEnabled ? <ImageUpload label="Choose cover photo from device" hint="JPEG, PNG or WebP, up to 8 MB. Images are saved as WebP." disabled={busy} onChange={uploadCover} />
         : <p className="muted">Image uploads are available after storage is configured.</p>}
       {upload.busy && <p role="status">Uploading image…</p>}
@@ -141,6 +152,10 @@ function ProjectForm({ item, library, services, onExpired, close, submit, onSave
         <button className="button primary" disabled={busy}>{state.busy ? 'Saving…' : 'Save changes'}</button>
         <button type="button" className="button" disabled={busy} onClick={close}>Cancel</button>
       </div>
+      {item.id && <div className="actions service-status-actions">
+        {statusOf(item) !== 'draft' && <button type="button" className="button" disabled={busy} onClick={unpublish}>{item.published ? 'Unpublish' : 'Move to draft'}</button>}
+        <button type="button" className="button danger" disabled={busy} onClick={remove}>Delete project</button>
+      </div>}
     </form>
   )
 }

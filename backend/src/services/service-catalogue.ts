@@ -43,18 +43,18 @@ export async function listServices() {
 }
 
 export async function listCompletedProjects() {
-  const cover = { position: 0, asset: { objectKey: { not: null } } } as const
+  const cover = { position: 0, asset: { OR: [{ objectKey: { not: null } }, { publicPath: { not: null } }] } } satisfies Prisma.ProjectMediaWhereInput
   const projects = await db.project.findMany({
     where: { ...completedProject, media: { some: cover } },
     orderBy: [{ position: 'asc' }, { slug: 'asc' }],
     select: {
       id: true, title: true, published: true, upcoming: true,
-      media: { where: cover, select: { assetId: true, alt: true } },
+      media: { where: cover, select: { assetId: true, alt: true, asset: { select: { publicPath: true } } } },
     },
   })
   return projects.flatMap(({ media: [photo], ...project }) => photo ? [{
     ...project,
-    photo: { imageUrl: `${mediaUrl(photo.assetId)}?width=960`, alt: photo.alt },
+    photo: { imageUrl: photo.asset.publicPath ?? `${mediaUrl(photo.assetId)}?width=960`, alt: photo.alt },
   }] : [])
 }
 

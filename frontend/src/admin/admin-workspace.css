@@ -67,6 +67,8 @@ button, a, input, textarea { caret-color: var(--accent); }
 .button:hover { background: var(--stone); }
 .button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .button.primary:hover { background: var(--accent-hover); box-shadow: 0 0 0 2px var(--accent-wash); }
+.button.danger { color: var(--error); border-color: var(--error); }
+.button.danger:hover { background: var(--error-wash); }
 .button:active { transform: scale(.98); }
 .button:disabled { opacity: .65; cursor: default; }
 

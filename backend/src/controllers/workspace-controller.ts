@@ -105,6 +105,21 @@ export const saveProject: RequestHandler = async (request, response) => {
   ok(response, saved)
 }
 
+export const unpublishProject: RequestHandler = async (request, response) => {
+  const id = validate(uuid, request.params.id)
+  ok(response, await recordChange('Unpublished project', (tx) => tx.project.update({
+    where: { id }, data: { published: false, upcoming: false }, select: { id: true, title: true },
+  }), (row) => row.title))
+}
+
+export const deleteProject: RequestHandler = async (request, response) => {
+  const id = validate(uuid, request.params.id)
+  await recordChange('Deleted project', (tx) => tx.project.delete({
+    where: { id }, select: { title: true },
+  }), (row) => row.title)
+  ok(response, null)
+}
+
 export const saveEnquiry: RequestHandler = async (request, response) => {
   const id = validate(uuid, request.params.id)
   const data = validate(enquiry, request.body)

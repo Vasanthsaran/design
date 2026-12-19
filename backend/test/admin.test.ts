@@ -306,7 +306,7 @@ test('admin endpoints require a live session and writes require the workspace or
       const bundledCover = { assetId: asset.id, alt: 'Bundled cover' }
       assert.equal((await write(projectPath, 'PUT', { ...project, cover: bundledCover, status: 'published' })).status, 200)
       assert.deepEqual((await detailAt(otherSlug)).projects[0].photo, { imageUrl: asset.publicPath, alt: bundledCover.alt })
-      assert.ok(!(await recentProjects()).some(({ id }: { id: string }) => id === saved.id))
+      assert.deepEqual((await recentProjects()).find(({ id }: { id: string }) => id === saved.id).photo, { imageUrl: asset.publicPath, alt: bundledCover.alt })
 
       const reordered = [...gallery].reverse()
       assert.equal((await saveService({ ...values, published: false, saveDraft: true, gallery: reordered }, first.id)).status, 200)
@@ -324,6 +324,14 @@ test('admin endpoints require a live session and writes require the workspace or
       assert.equal((await write(projectPath, 'PUT', { ...project, status: 'published', serviceIds: [] })).status, 200)
       assert.ok((await recentProjects()).some(({ id }: { id: string }) => id === saved.id))
       assert.deepEqual((await detailAt(otherSlug)).projects, [])
+      assert.equal((await write(projectPath + '/unpublish', 'PATCH', {})).status, 200)
+      assert.ok(!(await recentProjects()).some(({ id }: { id: string }) => id === saved.id))
+      assert.equal((await db.project.findUniqueOrThrow({ where: { id: saved.id } })).published, false)
+      assert.equal(await db.projectMedia.count({ where: { projectId: saved.id } }), 1)
+      assert.equal((await write(projectPath, 'DELETE', {})).status, 200)
+      assert.equal(await db.project.count({ where: { id: saved.id } }), 0)
+      assert.equal(await db.projectMedia.count({ where: { projectId: saved.id } }), 0)
+      assert.equal(await db.mediaAsset.count({ where: { objectKey: { in: keys } } }), 2)
     } finally {
       await db.project.deleteMany({ where: { slug: projectSlug } })
       await db.service.deleteMany({ where: { slug: { in: [serviceSlug, otherSlug] } } })

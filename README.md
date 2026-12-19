@@ -41,7 +41,9 @@ In another terminal, run `npm --prefix frontend run dev` from the repository roo
 | `GET /api/health` | Database readiness. Returns HTTP 503 if PostgreSQL is unavailable. |
 | `GET /api/services` | Published services ordered by position and slug. |
 | `GET /api/services/:slug` | One published service. Invalid slugs return HTTP 400 and missing services return HTTP 404. |
-| `GET /api/projects` | Published completed projects with uploaded cover photos, ordered by position and slug. |
+| `GET /api/projects` | Published completed projects with library or uploaded cover photos, ordered by position and slug. |
+| `PATCH /api/admin/projects/:id/unpublish` | Move a project to draft and remove it from public project lists. |
+| `DELETE /api/admin/projects/:id` | Delete a project and its service links while retaining its media library assets. |
 | `POST /api/services/:slug/enquiries` | Creates a receipt for a published service. Retrying the same submission UUID and details is safe. |
 | `GET /api/admin/services` | All services, cover references, pending drafts and archive status. |
 | `POST /api/admin/services` | Create a service. Set `published` to control visibility. |

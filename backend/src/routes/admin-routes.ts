@@ -1,7 +1,7 @@
 import express, { Router } from 'express'
 import { login, logout, session } from '../controllers/admin-auth-controller.ts'
 import { getAdminImage, getMedia, uploadMedia } from '../controllers/media-controller.ts'
-import { getDashboard, getEnquiries, getProjects, getSettings, saveEnquiry, saveProject, saveSettings } from '../controllers/workspace-controller.ts'
+import { deleteProject, getDashboard, getEnquiries, getProjects, getSettings, saveEnquiry, saveProject, saveSettings, unpublishProject } from '../controllers/workspace-controller.ts'
 import { changeServiceStatus, getServices, reorderServices, saveService } from '../controllers/admin-services-controller.ts'
 import { adminRequest, requireAdmin } from '../middleware/admin-session.ts'
 import { jsonBody } from '../middleware/http.ts'
@@ -20,6 +20,8 @@ admin.get('/dashboard', getDashboard)
 admin.get('/projects', getProjects)
 admin.post('/projects', json, saveProject)
 admin.put('/projects/:id', json, saveProject)
+admin.patch('/projects/:id/unpublish', unpublishProject)
+admin.delete('/projects/:id', deleteProject)
 admin.get('/services', getServices)
 admin.post('/services', serviceJson, saveService)
 admin.put('/services/order', serviceJson, reorderServices)
