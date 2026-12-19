@@ -4,12 +4,27 @@ import SiteFooter from '../shared/SiteFooter.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import ServicePhoto from './ServicePhoto.jsx'
+import { ServiceBrand, ServiceIcon, serviceIcon, itemIcon } from './ServiceIcons.jsx'
 import { subServicePrice } from './subServicePrice.js'
 import { prefetchService, serviceUrl, useServiceCatalogue, useServiceDetail } from './useServiceCatalogue.js'
 import '../shared/site-theme.css'
 import './service-catalogue.css'
 import './directory-reset.css'
 import './service-detail.css'
+
+const offeringHeading = (slug) => ({ 'construction-works': 'Our Construction Services', 'interior-designs': 'Our Interior Services', 'doors-and-windows': 'What We Install', electrical: 'What We Install', plumbing: 'What We Handle', 'fabrication-works': 'What We Fabricate', 'plans-and-design': 'Our Planning Services', 'services-and-material-supply': 'What We Supply' }[slug] ?? 'What’s Included')
+const benefits = {
+  'construction-works': ['Quality Work', 'Durable Materials', 'Timely Delivery'],
+  'interior-designs': ['Custom Design', 'Quality Materials', 'End-to-End Support'],
+  'doors-and-windows': ['Durable & Secure', 'Premium Finish', 'Careful Installation'],
+  'paint-works': ['Clean Work', 'Quality Paints', 'Lasting Finish'],
+  'fabrication-works': ['Strong & Durable', 'Safe & Reliable', 'Custom Fit'],
+  electrical: ['Safe & Compliant', 'Quality Materials', 'Reliable Work'],
+  plumbing: ['Expert Service', 'Quality Fittings', 'Durable & Reliable'],
+  'tiles-and-granites': ['Quality Materials', 'Premium Finish', 'Careful Selection'],
+  'plans-and-design': ['Right Planning', 'Clear Layouts', 'Smooth Execution'],
+  'services-and-material-supply': ['Quality Materials', 'Reliable Support', 'Timely Delivery'],
+}
 
 const slug = location.pathname.match(/^\/services\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/)?.[1]
 
@@ -64,7 +79,7 @@ function PhotoPreview({ photo, close }) {
   </dialog>
 }
 
-function ServiceDetail({ service, preview, loading }) {
+function ServiceDetail({ service, preview, loading, tabs }) {
   const { process = [], faqs = [], relatedServices = [], gallery = [], projects = [], subServices = [] } = service
   const [photo, setPhoto] = useState(null)
   const [missing, setMissing] = useState([])
@@ -79,15 +94,26 @@ function ServiceDetail({ service, preview, loading }) {
 
   return (
     <>
-      <header className="detail-hero">
+      <header className={`detail-hero${service.imageUrl ? '' : ' detail-hero--text'}`}>
         {service.imageUrl && <ServicePhoto service={service} eager />}
         <div className="detail-hero-copy">
-          <p className="detail-eyebrow">What is this service</p>
           <h1 className="section-heading">{service.title}</h1>
           {service.summary && <p className="detail-summary">{service.summary}</p>}
-          {service.intro && <p className="detail-intro">{service.intro}</p>}
         </div>
       </header>
+      {tabs}
+      {service.intro && <section className="detail-about">
+        <div><h2 className="detail-heading">About this Service</h2><p>{service.intro}</p></div>
+        <div className="detail-about-art" aria-hidden="true"><ServiceIcon name="home" /><ServiceIcon name={serviceIcon(service.slug)} /></div>
+      </section>}
+      {service.items?.length > 0 && (
+        <ServiceSection title={offeringHeading(service.slug)}>
+          <ul className="detail-includes">
+            {service.items.map((item, index) => <li key={index}><ServiceIcon name={itemIcon(item, service.slug)} />{item}</li>)}
+          </ul>
+        </ServiceSection>
+      )}
+      <div className="detail-benefits"><ServiceIcon name="shield" />{(benefits[service.slug] ?? ['Quality Work', 'Reliable Support', 'Careful Planning']).map((label) => <span key={label}>{label}</span>)}</div>
 
       {photos.length > 0 && (
         <div className="detail-media-grid detail-gallery" aria-label="Service gallery">
@@ -111,14 +137,6 @@ function ServiceDetail({ service, preview, loading }) {
               </div>
             </article>)}
           </div>
-        </ServiceSection>
-      )}
-
-      {service.items?.length > 0 && (
-        <ServiceSection title="What’s included" eyebrow="What we provide">
-          <ul className="detail-includes">
-            {service.items.map((item, index) => <li key={index}><span aria-hidden="true">✓</span>{item}</li>)}
-          </ul>
         </ServiceSection>
       )}
 
@@ -195,16 +213,14 @@ function DetailLayout({ service, status, preview = false, businessName = 'Ghar O
       <div className="frame">
         <header className="detail-topbar">
           <a className="detail-back" href="/services.html" aria-label="All services">‹</a>
-          <div><span>{businessName} Services</span><p>{title}</p></div>
+          <ServiceBrand businessName={businessName} />
           {service?.faqs?.length > 0 && <a className="detail-faq-link" href="#faq"><span aria-hidden="true">ⓘ</span> FAQ</a>}
         </header>
-        {service && <nav className="detail-tabs" aria-label="Browse services">
+        {service ? <ServiceDetail key={service.serviceId ?? service.slug} service={service} preview={preview} loading={status === 'loading'} tabs={<nav className="detail-tabs" aria-label="Browse services">
           {[service, ...services, ...(service.relatedServices ?? [])].filter((item, index, all) => all.findIndex(({ slug }) => slug === item.slug) === index).map((item) =>
-            <a key={item.slug} href={serviceUrl(item.slug)} aria-current={item.slug === service.slug ? 'page' : undefined} onPointerEnter={preview ? undefined : prefetchService} onFocus={preview ? undefined : prefetchService}>{item.title}</a>)}
-          <a href="/services.html">All services</a>
-        </nav>}
-
-        {service ? <ServiceDetail key={service.serviceId ?? service.slug} service={service} preview={preview} loading={status === 'loading'} /> : (
+            <a key={item.slug} href={serviceUrl(item.slug)} aria-current={item.slug === service.slug ? 'page' : undefined} onPointerEnter={preview ? undefined : prefetchService} onFocus={preview ? undefined : prefetchService}><ServiceIcon name={serviceIcon(item.slug)} />{item.title}</a>)}
+          <a href="/services.html">All services ›</a>
+        </nav>} /> : (
           <div className="detail-empty" role="status">
             <h1 className="section-heading">{title}</h1>
             {!preview && status !== 'loading' && <a className="chip-btn" href="/services.html">Browse services</a>}
@@ -222,7 +238,15 @@ function ServiceDetailPage() {
   return <>
     <DetailLayout service={service} status={status} businessName={business.businessName} services={services} />
     <SiteFooter business={business} />
-    {service && status !== 'loading' && <StickyEstimateBar business={business} />}
+    {service && status !== 'loading' && <StickyEstimateBar business={business} serviceSlug={service.slug} />}
+  </>
+}
+
+function ServicePagePreview({ service, services = [] }) {
+  const business = useBusinessSettings()
+  return <>
+    <DetailLayout service={service} services={services} businessName={business.businessName} preview />
+    <StickyEstimateBar business={business} serviceSlug={service.slug} preview />
   </>
 }
 
@@ -232,7 +256,7 @@ if (window.parent !== window && /^\/service-detail(?:\.html)?\/?$/.test(location
   window.addEventListener('message', (event) => {
     if (event.origin !== location.origin || event.source !== window.parent ||
       event.data?.type !== 'service-preview') return
-    root.render(<DetailLayout service={event.data.service} preview />)
+    root.render(<ServicePagePreview service={event.data.service} services={event.data.services} />)
   })
 } else {
   root.render(<ServiceDetailPage />)

@@ -1,0 +1,21 @@
+.services-directory .frame { width: min(100% - 28px, 1080px); margin-inline: auto; }
+.directory-heading { padding: 22px 0 12px; }
+.directory-heading h1 { font: 700 clamp(36px, 6vw, 64px)/1.05 'Tinos', serif; }
+.directory-heading p { color: var(--muted); margin: 8px 0; }
+.services-directory nav.detail-tabs { flex-wrap: nowrap; gap: 7px; margin: 0 0 18px; }
+.premium-directory-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.premium-directory-card { display: flex; flex-direction: column; background: #fffaf3; border: 1px solid var(--detail-rule); border-radius: 14px; overflow: hidden; text-decoration: none; scroll-margin-top: 16px; }
+.premium-directory-card .photo-box { height: auto; aspect-ratio: 1.65; }
+.directory-card-copy { padding: 14px; display: flex; flex-direction: column; flex: 1; align-items: flex-start; gap: 8px; }
+.directory-card-copy > svg { width: 25px; height: 25px; color: var(--chip-bg); }
+.directory-card-copy h2 { font: 700 24px/1.1 'Tinos', serif; margin: 0; overflow-wrap: anywhere; }
+.directory-card-copy p { margin: 0; font-size: 14px; color: var(--muted); }
+.directory-card-copy > span { margin-top: auto; color: var(--chip-bg); font-weight: 600; font-size: 13px; }
+.premium-directory-card:hover .directory-card-copy > span { text-decoration: underline; }
+@media (max-width: 760px) {
+  .premium-directory-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .directory-card-copy { padding: 10px; gap: 6px; }
+  .directory-card-copy h2 { font-size: 20px; }
+  .directory-card-copy p { font-size: 13px; }
+}
+@media (min-width: 768px) { .services-directory ~ .sticky-bar { display: flex; width: min(100%, 600px); margin-inline: auto; } }

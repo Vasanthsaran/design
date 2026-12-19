@@ -407,7 +407,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
         ))}
         {item.published && <a href={servicePath(item.slug)} target="_blank" rel="noreferrer">View live page</a>}
       </div>}
-      {preview && <Preview service={preview} close={() => setPreview(null)} />}
+      {preview && <Preview service={preview} services={services.filter((service) => service.published && !service.archivedAt)} close={() => setPreview(null)} />}
     </form>
   )
 }
@@ -456,7 +456,7 @@ function ContentRows({ title, label, detailLabel, entries, change }) {
   )
 }
 
-function Preview({ service, close }) {
+function Preview({ service, services, close }) {
   const modal = useRef(null)
   useLayoutEffect(() => {
     modal.current.showModal()
@@ -469,7 +469,7 @@ function Preview({ service, close }) {
         <button className="button" type="button" onClick={() => modal.current.close()}>Close preview</button>
       </div>
       <iframe title="Service page preview" src="/service-detail.html?preview"
-        onLoad={(event) => event.currentTarget.contentWindow.postMessage({ type: 'service-preview', service }, location.origin)} />
+        onLoad={(event) => event.currentTarget.contentWindow.postMessage({ type: 'service-preview', service, services: services.map(({ slug, title }) => ({ slug, title })) }, location.origin)} />
     </dialog>
   )
 }

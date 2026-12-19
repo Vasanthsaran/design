@@ -17,7 +17,7 @@ const categories: Record<string, string> = {
 try {
   for (const [position, service] of services.entries()) {
     const { id: slug, alt, uncropped, ...content } = service
-    const publicPath = `/service-photos/${slug}.webp`
+    const publicPath = `/service-photos/premium-${slug}.webp`
     await db.service.upsert({
       where: { slug },
       update: {},

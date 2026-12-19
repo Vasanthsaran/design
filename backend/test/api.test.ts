@@ -78,7 +78,7 @@ test('health and the ordered public catalogue are served from PostgreSQL', async
       position,
       createdAt: record.createdAt.toISOString(),
       updatedAt: record.updatedAt.toISOString(),
-      imageUrl: `/service-photos/${service.id}.webp`,
+      imageUrl: `/service-photos/premium-${service.id}.webp`,
       uncropped: service.uncropped ?? false,
     }
   })
