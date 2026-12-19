@@ -169,14 +169,16 @@ test('visible tabs check every minute and refresh when notified or focused', (t)
   browser(t)
   globalThis.document = Object.assign(new EventTarget(), { hidden: false })
   t.after(() => { delete globalThis.document })
-  let tick, refreshes = 0
+  let tick, refreshes = 0, secondRefreshes = 0
   t.mock.method(globalThis, 'setInterval', (callback, delay) => {
     assert.equal(delay, 60_000)
     tick = callback
     return 1
   })
   const clear = t.mock.method(globalThis, 'clearInterval', () => {})
-  const unwatch = createResourceCache('admin').watch(() => { refreshes++ })
+  const cache = createResourceCache('admin')
+  const unwatch = cache.watch(() => { refreshes++ })
+  const stopSecond = cache.watch(() => { secondRefreshes++ })
   tick()
   document.hidden = true
   tick()
@@ -190,6 +192,12 @@ test('visible tabs check every minute and refresh when notified or focused', (t)
   Object.assign(storage, { key: 'gharone:cache-change', newValue: JSON.stringify({ scopes: ['admin'] }) })
   window.dispatchEvent(storage)
   assert.equal(refreshes, 3)
+  assert.equal(secondRefreshes, 3)
   unwatch()
+  assert.equal(clear.mock.callCount(), 0)
+  tick()
+  assert.equal(refreshes, 3)
+  assert.equal(secondRefreshes, 4)
+  stopSecond()
   assert.equal(clear.mock.callCount(), 1)
 })

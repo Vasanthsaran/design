@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { adminApi } from '../adminApi.js'
+import { adminApi, uploadImage as uploadMediaImage } from '../adminApi.js'
 import { Feedback, Field, ImageSelect, ImageUpload, Resource, slugFromTitle, useSave } from '../workspace-ui.jsx'
 
 const states = { published: 'Published', draft: 'Draft', upcoming: 'Upcoming' }
@@ -80,8 +80,7 @@ function ProjectForm({ item, library, services, onExpired, close, submit, onSave
     input.value = ''
     if (!file) return
     await saveImage(async () => {
-      if (file.size > 8 * 1024 * 1024) throw new Error('Choose an image up to 8 MB.')
-      const asset = await adminApi('/media', { method: 'POST', file })
+      const asset = await uploadMediaImage(file)
       setUploadedAssets((current) => [asset, ...current])
       setAssetId(asset.id)
     }, 'Image uploaded and selected as the cover.')

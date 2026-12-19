@@ -36,3 +36,8 @@ export async function adminApi(path, { method = 'GET', data, file, signal } = {}
   }
   return result.data
 }
+
+export function uploadImage(file) {
+  if (file.size > 8 * 1024 * 1024) throw new Error('Choose an image up to 8 MB.')
+  return adminApi('/media', { method: 'POST', file })
+}

@@ -62,7 +62,7 @@ export function createResourceCache(scope) {
   const adminSnapshots = new Map()
   const pending = new Map()
   const listeners = new Set()
-  let version, checking, generation = 0
+  let version, checking, stopWatching, generation = 0
 
   function invalidate() {
     generation++
@@ -179,17 +179,25 @@ export function createResourceCache(scope) {
 
   function watch(refresh) {
     listeners.add(refresh)
-    const visible = () => { if (!document.hidden) refresh() }
-    const timer = setInterval(visible, interval)
-    window.addEventListener('focus', visible)
-    window.addEventListener('pageshow', visible)
-    document.addEventListener('visibilitychange', visible)
+    if (!stopWatching) {
+      const visible = () => {
+        if (!document.hidden) for (const listener of listeners) listener()
+      }
+      const timer = setInterval(visible, interval)
+      window.addEventListener('focus', visible)
+      window.addEventListener('pageshow', visible)
+      document.addEventListener('visibilitychange', visible)
+      stopWatching = () => {
+        clearInterval(timer)
+        window.removeEventListener('focus', visible)
+        window.removeEventListener('pageshow', visible)
+        document.removeEventListener('visibilitychange', visible)
+        stopWatching = undefined
+      }
+    }
     return () => {
       listeners.delete(refresh)
-      clearInterval(timer)
-      window.removeEventListener('focus', visible)
-      window.removeEventListener('pageshow', visible)
-      document.removeEventListener('visibilitychange', visible)
+      if (!listeners.size) stopWatching?.()
     }
   }
 

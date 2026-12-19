@@ -12,7 +12,8 @@ import './service-catalogue.css'
 import './directory-reset.css'
 import './service-detail.css'
 
-const offeringHeading = (slug) => ({ 'construction-works': 'Our Construction Services', 'interior-designs': 'Our Interior Services', 'doors-and-windows': 'What We Install', electrical: 'What We Install', plumbing: 'What We Handle', 'fabrication-works': 'What We Fabricate', 'plans-and-design': 'Our Planning Services', 'services-and-material-supply': 'What We Supply' }[slug] ?? 'What’s Included')
+const offeringHeadings = { 'construction-works': 'Our Construction Services', 'interior-designs': 'Our Interior Services', 'doors-and-windows': 'What We Install', electrical: 'What We Install', plumbing: 'What We Handle', 'fabrication-works': 'What We Fabricate', 'plans-and-design': 'Our Planning Services', 'services-and-material-supply': 'What We Supply' }
+const offeringHeading = (slug) => offeringHeadings[slug] ?? 'What’s Included'
 const benefits = {
   'construction-works': ['Quality Work', 'Durable Materials', 'Timely Delivery'],
   'interior-designs': ['Custom Design', 'Quality Materials', 'End-to-End Support'],
@@ -206,6 +207,12 @@ function ServiceDetail({ service, preview, loading, tabs }) {
 }
 
 function DetailLayout({ service, status, preview = false, businessName = 'Ghar One', services = [] }) {
+  const uniqueServices = service ? new Map() : null
+  if (uniqueServices) {
+    for (const item of [service, ...services, ...(service.relatedServices ?? [])]) {
+      if (!uniqueServices.has(item.slug)) uniqueServices.set(item.slug, item)
+    }
+  }
   const title = service?.title ?? {
     loading: 'Loading service…',
     missing: 'Service not found',
@@ -228,7 +235,7 @@ function DetailLayout({ service, status, preview = false, businessName = 'Ghar O
           {service?.faqs?.length > 0 && <a className="detail-faq-link" href="#faq"><span aria-hidden="true">ⓘ</span> FAQ</a>}
         </header>
         {service ? <ServiceDetail key={service.serviceId ?? service.slug} service={service} preview={preview} loading={status === 'loading'} tabs={<nav className="detail-tabs" aria-label="Browse services">
-          {[service, ...services, ...(service.relatedServices ?? [])].filter((item, index, all) => all.findIndex(({ slug }) => slug === item.slug) === index).map((item) =>
+          {[...uniqueServices.values()].map((item) =>
             <a key={item.slug} href={serviceUrl(item.slug)} aria-current={item.slug === service.slug ? 'page' : undefined} onPointerEnter={preview ? undefined : prefetchService} onFocus={preview ? undefined : prefetchService}><ServiceIcon name={serviceIcon(item.slug)} />{item.title}</a>)}
           <a href="/services.html">All services ›</a>
         </nav>} /> : (

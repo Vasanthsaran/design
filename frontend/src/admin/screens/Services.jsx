@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { OverviewIcon } from '../overview-ui.jsx'
-import { adminApi } from '../adminApi.js'
+import { adminApi, uploadImage as uploadMediaImage } from '../adminApi.js'
 import { Feedback, Field, ImageSelect, ImageUpload, imageName, Resource, slugFromTitle, useSave } from '../workspace-ui.jsx'
 
 const actions = {
@@ -190,6 +190,7 @@ function initialValues(item) {
 
 function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, close, onSaved }) {
   const [values, setValues] = useState(() => initialValues(item))
+  const [initialSnapshot] = useState(() => JSON.stringify(values))
   const [assets, setAssets] = useState(library.assets)
   const [preview, setPreview] = useState(null)
   const heading = useRef(null)
@@ -197,7 +198,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
   const [upload, saveImage] = useSave(onExpired)
   const archived = Boolean(item.archivedAt)
   const busy = state.busy || upload.busy
-  const dirty = JSON.stringify(values) !== JSON.stringify(initialValues(item))
+  const dirty = JSON.stringify(values) !== initialSnapshot
   const set = (key, value) => setValues((current) => ({ ...current, [key]: value }))
 
   useLayoutEffect(() => {
@@ -254,8 +255,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
     input.value = ''
     if (!file) return
     await saveImage(async () => {
-      if (file.size > 8 * 1024 * 1024) throw new Error('Choose an image up to 8 MB.')
-      const uploaded = await adminApi('/media', { method: 'POST', file })
+      const uploaded = await uploadMediaImage(file)
       setAssets((current) => [uploaded, ...current])
       if (target === 'cover') set('cover', { assetId: uploaded.id, alt: '', uncropped: false })
       else if (target === 'gallery') addGalleryImage(uploaded.id)

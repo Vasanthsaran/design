@@ -29,24 +29,26 @@ const shapes = {
   truck: 'M2 5h13v13H2zM15 10h4l3 4v4h-7M5 18a2 2 0 1 0 4 0m9 0a2 2 0 1 0 4 0',
 }
 
-export const serviceIcon = (slug) => ({
+const serviceIcons = {
   'construction-works': 'construction', 'interior-designs': 'interior', 'doors-and-windows': 'door',
   'paint-works': 'paint', 'fabrication-works': 'steel', electrical: 'electrical', plumbing: 'plumbing',
   'tiles-and-granites': 'tiles', 'plans-and-design': 'plans', 'services-and-material-supply': 'supply',
-}[slug] ?? 'home')
+}
+export const serviceIcon = (slug) => serviceIcons[slug] ?? 'home'
+
+const itemIconRules = [
+  [/supervision|new construction/i, 'helmet'], [/commercial/i, 'building'],
+  [/kitchen/i, 'kitchen'], [/wardrobe|storage/i, 'cabinet'], [/bedroom/i, 'bed'],
+  [/lighting|light|ceiling/i, 'light'], [/window|sliding/i, 'window'], [/door/i, 'door'],
+  [/switch|socket/i, 'switch'], [/gate|grill/i, 'gate'], [/railing|handrail/i, 'railing'],
+  [/water supply|bathroom fixture|borewell/i, 'faucet'], [/drainage/i, 'drain'],
+  [/colour/i, 'palette'], [/floor|tile|granite|plaster|surface|texture/i, 'layers'],
+  [/plan|layout|drawing|design/i, 'plans'], [/repair|hardware|fitting|installation/i, 'tools'],
+  [/delivery/i, 'truck'], [/material|cement|aggregate/i, 'supply'], [/home|residential|extension/i, 'home'],
+]
 
 export function itemIcon(item, slug) {
-  const rules = [
-    [/supervision|new construction/i, 'helmet'], [/commercial/i, 'building'],
-    [/kitchen/i, 'kitchen'], [/wardrobe|storage/i, 'cabinet'], [/bedroom/i, 'bed'],
-    [/lighting|light|ceiling/i, 'light'], [/window|sliding/i, 'window'], [/door/i, 'door'],
-    [/switch|socket/i, 'switch'], [/gate|grill/i, 'gate'], [/railing|handrail/i, 'railing'],
-    [/water supply|bathroom fixture|borewell/i, 'faucet'], [/drainage/i, 'drain'],
-    [/colour/i, 'palette'], [/floor|tile|granite|plaster|surface|texture/i, 'layers'],
-    [/plan|layout|drawing|design/i, 'plans'], [/repair|hardware|fitting|installation/i, 'tools'],
-    [/delivery/i, 'truck'], [/material|cement|aggregate/i, 'supply'], [/home|residential|extension/i, 'home'],
-  ]
-  return rules.find(([pattern]) => pattern.test(item))?.[1] ?? serviceIcon(slug)
+  return itemIconRules.find(([pattern]) => pattern.test(item))?.[1] ?? serviceIcon(slug)
 }
 
 export function ServiceIcon({ name, className }) {

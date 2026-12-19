@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useRef, useState } from 'react'
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { adminApi, adminCache, prefetchAdminWorkspace } from './adminApi.js'
 import { watchCacheChanges } from '../shared/resourceCache.js'
@@ -9,12 +9,12 @@ import './services-admin.css'
 import { adminDisplayName, OverviewHeader, OverviewNav } from './overview-ui.jsx'
 import { useWebsiteStatus } from './useWebsiteStatus.js'
 
-import { BusinessSettings } from './screens/BusinessSettings.jsx'
-import { Dashboard } from './screens/Dashboard.jsx'
-import { Enquiries } from './screens/Enquiries.jsx'
-import { MediaLibrary } from './screens/MediaLibrary.jsx'
-import { ProjectEditor } from './screens/ProjectEditor.jsx'
-import { Services } from './screens/Services.jsx'
+const BusinessSettings = lazy(() => import('./screens/BusinessSettings.jsx').then((module) => ({ default: module.BusinessSettings })))
+const Dashboard = lazy(() => import('./screens/Dashboard.jsx').then((module) => ({ default: module.Dashboard })))
+const Enquiries = lazy(() => import('./screens/Enquiries.jsx').then((module) => ({ default: module.Enquiries })))
+const MediaLibrary = lazy(() => import('./screens/MediaLibrary.jsx').then((module) => ({ default: module.MediaLibrary })))
+const ProjectEditor = lazy(() => import('./screens/ProjectEditor.jsx').then((module) => ({ default: module.ProjectEditor })))
+const Services = lazy(() => import('./screens/Services.jsx').then((module) => ({ default: module.Services })))
 
 const pages = {
   dashboard: ['Studio overview', 'Manage your projects, services and customer enquiries in one place.'],
@@ -174,12 +174,14 @@ function Workspace({ admin, onExpired, onLogout }) {
             <p>{description}</p>
           </div>
           <ScreenBoundary key={page}>
-            {page === 'dashboard' && <Dashboard onExpired={onExpired} />}
-            {page === 'projects' && <ProjectEditor onExpired={onExpired} createNew={detail === 'new'} />}
-            {page === 'services' && <Services onExpired={onExpired} guard={serviceGuard} confirmLeave={confirmLeave} />}
-            {page === 'media' && <MediaLibrary onExpired={onExpired} />}
-            {page === 'enquiries' && <Enquiries onExpired={onExpired} selectedId={detail} />}
-            {page === 'settings' && <BusinessSettings onExpired={onExpired} />}
+            <Suspense fallback={<Loading />}>
+              {page === 'dashboard' && <Dashboard onExpired={onExpired} />}
+              {page === 'projects' && <ProjectEditor onExpired={onExpired} createNew={detail === 'new'} />}
+              {page === 'services' && <Services onExpired={onExpired} guard={serviceGuard} confirmLeave={confirmLeave} />}
+              {page === 'media' && <MediaLibrary onExpired={onExpired} />}
+              {page === 'enquiries' && <Enquiries onExpired={onExpired} selectedId={detail} />}
+              {page === 'settings' && <BusinessSettings onExpired={onExpired} />}
+            </Suspense>
           </ScreenBoundary>
         </main>
         <OverviewNav page={page} route={route} />
