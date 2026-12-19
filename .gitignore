@@ -1,6 +1,12 @@
 node_modules
 dist
+.wrangler/
+.dev.vars
+.dev.vars.*
 .env
 .env.*
 !.env.example
 /backend/src/generated/
+/backend/workers/generated/
+/home/vasanth/Documents/new interiot/Screencast From 2026-12-16 20-38-57.mp4
+/examples/.*

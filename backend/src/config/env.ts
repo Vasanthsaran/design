@@ -13,13 +13,19 @@ const schema = z.object({
   ADMIN_ORIGIN: browserOrigin.optional(),
   FRONTEND_ORIGIN: httpUrl.transform((value) => new URL(value).origin).optional(),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
+  PAGES_PROXY_SECRET: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   S3_BUCKET: z.string().min(1).optional(),
   S3_REGION: z.string().min(1).optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
   S3_ENDPOINT: httpUrl.optional(),
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
 }).refine(({ S3_BUCKET, S3_REGION, S3_ENDPOINT, S3_FORCE_PATH_STYLE }) => {
   return Boolean(S3_BUCKET && S3_REGION) || (!S3_BUCKET && !S3_REGION && !S3_ENDPOINT && !S3_FORCE_PATH_STYLE)
-}, { path: ['S3_BUCKET'], message: 'Set S3_BUCKET and S3_REGION together' })
+}, { path: ['S3_BUCKET'], message: 'Set S3_BUCKET and S3_REGION together' }).refine(
+  ({ PAGES_PROXY_SECRET, TRUST_PROXY_HOPS }) => !PAGES_PROXY_SECRET || TRUST_PROXY_HOPS === 0,
+  { path: ['TRUST_PROXY_HOPS'], message: 'Use 0 with the authenticated Pages proxy' },
+)
 
 const result = schema.safeParse(process.env)
 if (!result.success) {

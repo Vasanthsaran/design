@@ -1,11 +1,19 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { adminApi } from '../adminApi.js'
-import { Feedback, Field, imageName, Resource, useSave } from '../workspace-ui.jsx'
+import { OverviewIcon } from '../overview-ui.jsx'
+import { adminApi, uploadImage as uploadMediaImage } from '../adminApi.js'
+import { Feedback, Field, ImageSelect, ImageUpload, imageName, Resource, slugFromTitle, useSave } from '../workspace-ui.jsx'
 
 const actions = {
   unpublish: ['Unpublish', 'Unpublish this service and remove its page from the website?', 'Service unpublished.'],
   archive: ['Archive', 'Archive this service and remove it from the website? You can restore it as a draft.', 'Service archived.'],
   restore: ['Restore as draft', '', 'Service restored as a draft.'],
+}
+const defaultCategories = ['Construction', 'Interiors', 'Maintenance', 'Design', 'Supply']
+const categoryOf = (service) => service.draft?.category ?? service.category ?? 'Uncategorized'
+function categoryNames(services) {
+  const names = [...new Set(services.map(categoryOf))]
+  return [...defaultCategories.filter((name) => names.includes(name)),
+    ...names.filter((name) => !defaultCategories.includes(name)).sort((a, b) => a.localeCompare(b))]
 }
 const servicePath = (slug) => '/services/' + slug
 const statusOf = (service) => {
@@ -25,6 +33,9 @@ function moved(items, index, offset) {
 export function Services({ onExpired, guard, confirmLeave }) {
   const [selected, setSelected] = useState(null)
   const [message, setMessage] = useState('')
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('')
+  const [reordering, setReordering] = useState(false)
   const [order, saveOrder] = useSave(onExpired)
   const focusAfterMove = useRef(null)
 
@@ -47,6 +58,16 @@ export function Services({ onExpired, guard, confirmLeave }) {
         )}</Resource>
         const current = services.filter((service) => !service.archivedAt)
         const archived = services.filter((service) => service.archivedAt)
+        const categories = categoryNames(current)
+        const effectiveCategory = categories.includes(category) ? category : ''
+        const query = search.trim().toLowerCase()
+        const matches = (service) => {
+          const content = service.draft ?? service
+          return (!effectiveCategory || categoryOf(service) === effectiveCategory) &&
+            (!query || [content.title, content.summary, categoryOf(service)].some((value) => value?.toLowerCase().includes(query)))
+        }
+        const visible = current.filter(matches)
+        const visibleArchived = archived.filter(matches)
         const previousIds = current.map(({ id }) => id)
         async function move(index, offset) {
           setMessage('')
@@ -58,29 +79,49 @@ export function Services({ onExpired, guard, confirmLeave }) {
             reload()
           }
         }
-        return <section>
-          <div className="section-heading">
-            <h2>Service catalogue</h2>
-            <button className="button primary" disabled={order.busy} onClick={() => select({})}>Add service</button>
+        return <section className="services-catalogue" aria-label="Service catalogue">
+          <div className="services-counts">
+            <div><OverviewIcon name="services" /><div><strong>{current.length} {current.length === 1 ? 'Service' : 'Services'}</strong><span>Total services listed</span></div></div>
+            <div><OverviewIcon name="dashboard" /><div><strong>{categories.length} {categories.length === 1 ? 'Category' : 'Categories'}</strong><span>Active service categories</span></div></div>
+          </div>
+          <div className="services-toolbar">
+            <button className="button primary services-add" disabled={order.busy} onClick={() => select({})}>
+              <OverviewIcon name="plus" />Add Service
+            </button>
+            <label className="services-search">
+              <OverviewIcon name="search" />
+              <input type="search" aria-label="Search services" placeholder="Search services..." value={search}
+                onChange={(event) => { setReordering(false); setSearch(event.target.value) }} />
+            </label>
+          </div>
+          <div className="services-filters">
+            <div className="services-category-list" role="group" aria-label="Filter by category">
+              {['', ...categories].map((name) => <button type="button" key={name}
+                aria-pressed={effectiveCategory === name}
+                onClick={() => { setReordering(false); setCategory(name) }}>{name || 'All'}</button>)}
+              {current.length > 1 && !query && !effectiveCategory &&
+                <button className="services-reorder" type="button" aria-pressed={reordering} disabled={order.busy}
+                  onClick={() => setReordering(!reordering)}>{reordering ? 'Done' : 'Reorder'}</button>}
+            </div>
           </div>
           <Feedback state={order} />
           {order.error && <button className="button" onClick={() => saveOrder(reload, '')}>Reload list</button>}
-          {current.length ? (
-            <ul className="record-list service-list">{current.map((item, index) => (
+          {visible.length ? (
+            <ul className="services-cards">{visible.map((item) => (
               <ServiceRow key={item.id} item={item} select={select} disabled={order.busy} editRef={(element) => {
                 if (element && focusAfterMove.current === item.id) {
                   focusAfterMove.current = null
                   element.focus()
                 }
               }}>
-                <MoveButtons label={item.draft?.title ?? item.title} index={index} count={current.length} move={move} disabled={order.busy} />
+                {reordering && <MoveButtons label={item.draft?.title ?? item.title} index={previousIds.indexOf(item.id)} count={current.length} move={move} disabled={order.busy} />}
               </ServiceRow>
             ))}</ul>
-          ) : <p className="empty">No services yet. Add a service to get started.</p>}
-          {archived.length > 0 && <section className="archived-services">
+          ) : <p className="empty">{current.length ? 'No services match your search.' : 'No services yet. Add a service to get started.'}</p>}
+          {visibleArchived.length > 0 && <section className="archived-services">
             <div className="section-heading"><h2>Archived services</h2></div>
-            <ul className="record-list service-list">
-              {archived.map((item) => <ServiceRow key={item.id} item={item} select={select} disabled={order.busy} />)}
+            <ul className="services-cards">
+              {visibleArchived.map((item) => <ServiceRow key={item.id} item={item} select={select} disabled={order.busy} />)}
             </ul>
           </section>}
         </section>
@@ -90,16 +131,30 @@ export function Services({ onExpired, guard, confirmLeave }) {
 }
 
 function ServiceRow({ item, select, disabled, editRef, children }) {
-  const title = item.draft?.title ?? item.title
+  const content = item.draft ?? item
+  const title = content.title
+  const [failedImage, setFailedImage] = useState(null)
+  const action = item.archivedAt ? 'View' : (content.subServices ?? item.subServices)?.length ? 'Manage' : 'Edit'
   return (
-    <li>
-      <div><strong>{title}</strong><span>{servicePath(item.slug)}</span></div>
-      <span className="record-status">{statusOf(item)}</span>
-      <span className="actions">
-        {children}
-        <button className="button" disabled={disabled} ref={editRef} aria-label={`${item.archivedAt ? 'View' : 'Edit'} ${title}`}
-          onClick={() => select(item)}>{item.archivedAt ? 'View' : 'Edit'}</button>
-      </span>
+    <li className="services-card">
+      <div className="services-card-photo">
+        {item.coverImageUrl && failedImage !== item.coverImageUrl
+          ? <img src={item.coverImageUrl} alt="" loading="lazy" decoding="async" onError={() => setFailedImage(item.coverImageUrl)} />
+          : <OverviewIcon name="services" />}
+      </div>
+      <div className="services-card-copy">
+        <h2>{title}</h2>
+        {content.summary && <p>{content.summary}</p>}
+        <div className="services-card-tags">
+          <span className="services-category-tag">{categoryOf(item)}</span>
+          {(!item.published || item.draft || item.archivedAt) && <span className="services-card-status">{statusOf(item)}</span>}
+        </div>
+      </div>
+      <div className="services-card-actions">
+        {children && <div className="services-move-buttons">{children}</div>}
+        <button className="button services-edit" disabled={disabled} ref={editRef} aria-label={`${action} ${title}`}
+          onClick={() => select(item)}><OverviewIcon name="edit" />{action}</button>
+      </div>
     </li>
   )
 }
@@ -119,6 +174,7 @@ function initialValues(item) {
   const content = item.draft ?? item
   return {
     title: content.title ?? '',
+    category: content.category ?? item.category ?? 'Uncategorized',
     slug: item.slug ?? '',
     summary: content.summary ?? '',
     intro: content.intro ?? '',
@@ -128,11 +184,13 @@ function initialValues(item) {
     relatedSlugs: (content.relatedSlugs ?? item.relatedSlugs ?? []).join('\n'),
     cover: item.draft ? item.draft.cover : item.media?.[0] ?? null,
     gallery: content.gallery ?? item.gallery ?? [],
+    subServices: content.subServices ?? item.subServices ?? [],
   }
 }
 
 function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, close, onSaved }) {
   const [values, setValues] = useState(() => initialValues(item))
+  const [initialSnapshot] = useState(() => JSON.stringify(values))
   const [assets, setAssets] = useState(library.assets)
   const [preview, setPreview] = useState(null)
   const heading = useRef(null)
@@ -140,7 +198,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
   const [upload, saveImage] = useSave(onExpired)
   const archived = Boolean(item.archivedAt)
   const busy = state.busy || upload.busy
-  const dirty = JSON.stringify(values) !== JSON.stringify(initialValues(item))
+  const dirty = JSON.stringify(values) !== initialSnapshot
   const set = (key, value) => setValues((current) => ({ ...current, [key]: value }))
 
   useLayoutEffect(() => {
@@ -164,6 +222,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
       ...values,
       title: values.title.trim() || 'Untitled service',
       ...values.cover, imageUrl: imageUrl(values.cover),
+      subServices: values.subServices.map((option) => ({ ...option, imageUrl: imageUrl(option) })),
       gallery: values.gallery.map((image) => ({ ...image, imageUrl: imageUrl(image) })),
       relatedServices: related.map((service) => ({
         ...service, ...service.media[0], imageUrl: imageUrl(service.media[0]), serviceId: service.id,
@@ -175,7 +234,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
     event.preventDefault()
     const published = event.nativeEvent.submitter?.value === 'publish'
     const path = item.id ? `/services/${item.id}` : '/services'
-    const data = { ...values, relatedSlugs: relatedSlugs(), revision: item.revision, published, saveDraft: published ? undefined : true }
+    const data = { ...values, subServices: values.subServices.map((option) => ({ ...option, priceUnit: option.priceUnit?.trim() || null })), relatedSlugs: relatedSlugs(), revision: item.revision, published, saveDraft: published ? undefined : true }
     const message = published ? 'Service published.' : item.published
       ? 'Draft saved. Your published page is still live.' : 'Service saved as a draft.'
     if (await save(() => adminApi(path, { method: item.id ? 'PUT' : 'POST', data }), '')) onSaved(message)
@@ -196,12 +255,15 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
     input.value = ''
     if (!file) return
     await saveImage(async () => {
-      if (file.size > 8 * 1024 * 1024) throw new Error('Choose an image up to 8 MB.')
-      const uploaded = await adminApi('/media', { method: 'POST', file })
+      const uploaded = await uploadMediaImage(file)
       setAssets((current) => [uploaded, ...current])
       if (target === 'cover') set('cover', { assetId: uploaded.id, alt: '', uncropped: false })
-      else addGalleryImage(uploaded.id)
-    }, target === 'cover' ? 'Image uploaded and selected as the cover.' : 'Image uploaded and added to the gallery.')
+      else if (target === 'gallery') addGalleryImage(uploaded.id)
+      else setValues((current) => ({
+        ...current, subServices: current.subServices.map((option) =>
+          option.id === target ? { ...option, assetId: uploaded.id } : option),
+      }))
+    }, target === 'cover' ? 'Image uploaded and selected as the cover.' : 'Image uploaded and selected.')
   }
 
   function addGalleryImage(assetId) {
@@ -221,27 +283,26 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
         <Field label="Title">
           <input value={values.title} onChange={update('title')} required maxLength={150} onBlur={() => {
             if (!item.id && !values.slug) {
-              set('slug', values.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120).replace(/-$/, ''))
+              set('slug', slugFromTitle(values.title))
             }
           }} />
+        </Field>
+        <Field label="Category" hint="Choose an existing category or enter a new one.">
+          <input list="service-category-options" value={values.category} onChange={update('category')} required maxLength={60} />
+          <datalist id="service-category-options">
+            {[...new Set([...defaultCategories, ...categoryNames(services)])].map((name) => <option key={name} value={name} />)}
+          </datalist>
         </Field>
         <Field label="Page address" hint={item.id ? 'The address stays fixed when the title changes.' : 'Use lowercase letters, numbers and hyphens.'}>
           <input value={values.slug} onChange={update('slug')} readOnly={Boolean(item.id)} required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={120} />
         </Field>
         <Field label="Short description"><textarea value={values.summary} onChange={update('summary')} maxLength={300} rows={2} /></Field>
         <Field label="Detailed description"><textarea value={values.intro} onChange={update('intro')} maxLength={5000} rows={5} /></Field>
-        <Field label="Cover image">
-          <select value={values.cover?.assetId ?? ''} onChange={(event) => set('cover', event.target.value
-            ? { assetId: event.target.value, alt: '', uncropped: false } : null)}>
-            <option value="">No cover image</option>
-            {assets.map((entry) => <option key={entry.id} value={entry.id}>{imageName(entry)}</option>)}
-          </select>
-        </Field>
+        <ImageSelect label="Cover image" assets={assets} value={values.cover?.assetId ?? ''} onChange={(event) => set('cover', event.target.value
+          ? { assetId: event.target.value, alt: '', uncropped: false } : null)} />
         {values.cover && <CoverPreview key={values.cover.assetId} url={imageUrl(values.cover)} alt={values.cover.alt} />}
         {!archived && (library.uploadsEnabled
-          ? <Field label="Upload a cover image" hint="JPEG, PNG or WebP, up to 8 MB.">
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadImage(event, 'cover')} />
-          </Field>
+          ? <ImageUpload label="Upload a cover image" onChange={(event) => uploadImage(event, 'cover')} />
           : <p className="muted">Image uploads are available after storage is configured.</p>)}
         {upload.busy && <p role="status">Uploading image…</p>}
         <Feedback state={upload} />
@@ -273,17 +334,56 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
             </div>
           })}
           {values.gallery.length < 30 && <>
-            <Field label="Add a photograph from the media library">
-              <select value="" onChange={(event) => addGalleryImage(event.target.value)}>
-                <option value="">Choose an uploaded photograph</option>
-                {assets.filter((asset) => !asset.publicPath && !values.gallery.some(({ assetId }) => assetId === asset.id))
-                  .map((asset) => <option key={asset.id} value={asset.id}>{imageName(asset)}</option>)}
-              </select>
-            </Field>
-            {library.uploadsEnabled && <Field label="Upload a gallery photograph" hint="JPEG, PNG or WebP, up to 8 MB.">
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadImage(event, 'gallery')} />
-            </Field>}
+            <ImageSelect label="Add a photograph from the media library" placeholder="Choose an uploaded photograph"
+              value="" onChange={(event) => addGalleryImage(event.target.value)}
+              assets={assets.filter((asset) => !asset.publicPath && !values.gallery.some(({ assetId }) => assetId === asset.id))} />
+            {library.uploadsEnabled && <ImageUpload label="Upload a gallery photograph" onChange={(event) => uploadImage(event, 'gallery')} />}
           </>}
+        </fieldset>
+        <fieldset className="detail-editor service-rows">
+          <legend>Sub-services</legend>
+          {values.subServices.map((option, index) => {
+            const edit = (changes) => set('subServices', values.subServices.map((entry) =>
+              entry.id === option.id ? { ...entry, ...changes } : entry))
+            return <div key={option.id}>
+              <Field label="Sub-service name"><input required maxLength={150} value={option.title}
+                onChange={(event) => edit({ title: event.target.value })} /></Field>
+              <Field label="Description (optional)"><textarea rows={3} maxLength={500} value={option.description}
+                onChange={(event) => edit({ description: event.target.value })} /></Field>
+              <ImageSelect label="Sub-service image" placeholder="Choose an image" assets={assets}
+                required value={option.assetId} onChange={(event) => edit({ assetId: event.target.value })} />
+              {option.assetId && <CoverPreview key={option.assetId} url={imageUrl(option)} alt={option.alt} />}
+              {library.uploadsEnabled && <ImageUpload label="Upload sub-service image" onChange={(event) => uploadImage(event, option.id)} />}
+              <Field label="Image description"><input required maxLength={250} value={option.alt}
+                onChange={(event) => edit({ alt: event.target.value })} /></Field>
+              <Field label="Pricing"><select value={option.priceType} onChange={(event) => edit({
+                priceType: event.target.value,
+                ...(event.target.value === 'REQUEST' && { pricePaise: null, priceUnit: null }),
+              })}>
+                <option value="REQUEST">Price on request</option>
+                <option value="FIXED">Fixed price</option>
+                <option value="FROM">Starting price</option>
+              </select></Field>
+              {option.priceType !== 'REQUEST' && <>
+                <Field label="Price (₹)"><input type="number" min="0" max="21474836.47" step="0.01" required
+                  defaultValue={option.pricePaise == null ? '' : option.pricePaise / 100}
+                  onChange={(event) => edit({ pricePaise: event.target.value === '' ? null : Math.round(event.target.valueAsNumber * 100) })} /></Field>
+                <Field label="Pricing unit (optional)" hint="For example, sq. ft., room or day.">
+                  <input maxLength={60} value={option.priceUnit ?? ''} onChange={(event) => edit({ priceUnit: event.target.value || null })} />
+                </Field>
+              </>}
+              <div className="actions">
+                <MoveButtons label={option.title || 'sub-service'} index={index} count={values.subServices.length}
+                  move={(row, offset) => set('subServices', moved(values.subServices, row, offset))} />
+                <button type="button" className="button" onClick={() => {
+                  if (window.confirm('Remove this sub-service?')) set('subServices', values.subServices.filter(({ id }) => id !== option.id))
+                }}>Remove sub-service</button>
+              </div>
+            </div>
+          })}
+          <button type="button" className="button" disabled={values.subServices.length >= 40} onClick={() => set('subServices', [
+            ...values.subServices, { id: crypto.randomUUID(), title: '', description: '', assetId: '', alt: '', priceType: 'REQUEST', pricePaise: null, priceUnit: null },
+          ])}>Add sub-service</button>
         </fieldset>
         <ContentRows title="Service offerings" label="Offering" entries={values.items} change={(entries) => set('items', entries)} />
         <ContentRows title="Execution process" label="Step" detailLabel="Step description" entries={values.process} change={(entries) => set('process', entries)} />
@@ -307,7 +407,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
         ))}
         {item.published && <a href={servicePath(item.slug)} target="_blank" rel="noreferrer">View live page</a>}
       </div>}
-      {preview && <Preview service={preview} close={() => setPreview(null)} />}
+      {preview && <Preview service={preview} services={services.filter((service) => service.published && !service.archivedAt)} close={() => setPreview(null)} />}
     </form>
   )
 }
@@ -356,7 +456,7 @@ function ContentRows({ title, label, detailLabel, entries, change }) {
   )
 }
 
-function Preview({ service, close }) {
+function Preview({ service, services, close }) {
   const modal = useRef(null)
   useLayoutEffect(() => {
     modal.current.showModal()
@@ -369,7 +469,7 @@ function Preview({ service, close }) {
         <button className="button" type="button" onClick={() => modal.current.close()}>Close preview</button>
       </div>
       <iframe title="Service page preview" src="/service-detail.html?preview"
-        onLoad={(event) => event.currentTarget.contentWindow.postMessage({ type: 'service-preview', service }, location.origin)} />
+        onLoad={(event) => event.currentTarget.contentWindow.postMessage({ type: 'service-preview', service, services: services.map(({ slug, title }) => ({ slug, title })) }, location.origin)} />
     </dialog>
   )
 }

@@ -1,27 +1,37 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { subServicePrice } from '../../site/services/subServicePrice.js'
 import { adminApi } from '../adminApi.js'
-import { DateTime, Feedback, Field, Resource, useSave } from '../workspace-ui.jsx'
-
-const enquiryLabels = { NEW: 'New', IN_PROGRESS: 'In progress', CLOSED: 'Closed' }
+import { DateTime, enquiryStatuses, Feedback, Field, Resource, useSave } from '../workspace-ui.jsx'
 
 function Enquiry({ entry, onExpired, hidden }) {
   const [state, save] = useSave(onExpired)
-  const [shownStatus, setShownStatus] = useState(entry.status)
+  const [draftStatus, setDraftStatus] = useState(null)
+  useEffect(() => {
+    if (draftStatus === entry.status) setDraftStatus(null)
+  }, [draftStatus, entry.status])
   return <li className="enquiry" hidden={hidden}>
-    <div className="section-heading"><h2>{entry.name}</h2><DateTime value={entry.createdAt} /></div>
+    <div className="section-heading"><h2>{entry.name ?? 'Service enquiry'}</h2><DateTime value={entry.createdAt} /></div>
     <div className="enquiry-contact">{entry.email && <span>{entry.email}</span>}{entry.phone && <span>{entry.phone}</span>}</div>
     <dl className="enquiry-details">
       <div><dt>Service</dt><dd>{entry.service?.title ?? 'Unspecified'}</dd></div>
+      {entry.subService && <>
+        <div><dt>Sub-service</dt><dd>{entry.subService.title}</dd></div>
+        <div><dt>Listed price at enquiry</dt><dd>{subServicePrice(entry.subService)}</dd></div>
+      </>}
+      {entry.budget != null && entry.budget !== '' && <div><dt>Budget</dt><dd>{entry.budget}</dd></div>}
       {entry.location && <div><dt>Project location</dt><dd>{entry.location}</dd></div>}
+      {entry.consentPurpose === 'enquiry_reply' && entry.consentAt && <div>
+        <dt>Permission to reply</dt><dd><DateTime value={entry.consentAt} /> (notice {entry.consentNoticeVersion})</dd>
+      </div>}
     </dl>
     <p>{entry.message}</p>
     <form className="actions" onSubmit={async (event) => {
       event.preventDefault()
       const status = new FormData(event.currentTarget).get('status')
-      if (await save(() => adminApi(`/enquiries/${entry.id}`, { method: 'PUT', data: { status } }), 'Enquiry updated.')) setShownStatus(status)
+      await save(() => adminApi(`/enquiries/${entry.id}`, { method: 'PUT', data: { status } }), 'Enquiry updated.')
     }}>
-      <Field label="Status"><select name="status" defaultValue={shownStatus}>
-        {Object.entries(enquiryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      <Field label="Status"><select name="status" value={draftStatus ?? entry.status} onChange={(event) => setDraftStatus(event.target.value)}>
+        {Object.entries(enquiryStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></Field>
       <button className="button" disabled={state.busy}>{state.busy ? 'Saving…' : 'Update status'}</button>
     </form>
@@ -29,10 +39,18 @@ function Enquiry({ entry, onExpired, hidden }) {
   </li>
 }
 
-export function Enquiries({ onExpired }) {
+export function Enquiries({ onExpired, selectedId }) {
   const [filter, setFilter] = useState('')
   const matches = (entry) => !filter || filter === (entry.service?.id ?? 'unspecified')
   return <Resource path="/enquiries" onExpired={onExpired}>{(data) => {
+    if (selectedId) {
+      const entry = data.find((item) => item.id === selectedId)
+      return <>
+        <a href="#enquiries">View all enquiries</a>
+        {entry ? <ul className="enquiry-list"><Enquiry entry={entry} onExpired={onExpired} /></ul>
+          : <p className="empty">This enquiry could not be found.</p>}
+      </>
+    }
     if (!data.length) return <p className="empty">No enquiries yet.</p>
     const services = new Map(data.flatMap(({ service }) => service ? [[service.id, service.title]] : []))
     return <>

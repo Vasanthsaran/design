@@ -1,15 +1,24 @@
-import { useState } from 'react'
-import { adminApi } from '../adminApi.js'
-import { Feedback, Field, imageName, Resource, useSave } from '../workspace-ui.jsx'
+import { useEffect, useState } from 'react'
+import { adminApi, uploadImage as uploadMediaImage } from '../adminApi.js'
+import { Feedback, Field, ImageSelect, ImageUpload, Resource, slugFromTitle, useSave } from '../workspace-ui.jsx'
 
 const states = { published: 'Published', draft: 'Draft', upcoming: 'Upcoming' }
-const blank = { title: '', slug: '', position: 0, category: '', description: '' }
+const blank = { title: '', slug: '', position: 0, category: '', description: '', published: true }
 const statusOf = (item) => item.upcoming ? 'upcoming' : item.published ? 'published' : 'draft'
 
-export function ProjectEditor({ onExpired }) {
+export function ProjectEditor({ onExpired, createNew = false }) {
   const path = '/projects'
-  const [selected, setSelected] = useState(null)
+  const [selected, setSelected] = useState(createNew ? blank : null)
   const [changed, setChanged] = useState('')
+  useEffect(() => {
+    setSelected(createNew ? blank : null)
+    if (createNew) setChanged('')
+  }, [createNew])
+
+  function closeForm() {
+    setSelected(null)
+    if (createNew) location.hash = '#projects'
+  }
 
   return (
     <>
@@ -18,12 +27,12 @@ export function ProjectEditor({ onExpired }) {
         {(data, reload) => selected ? (
           <Resource path="/media" onExpired={onExpired}>
             {(library) => <Resource path="/services" onExpired={onExpired}>{(services) => (
-              <ProjectForm key={selected.id ?? 'new'} item={selected} assets={library.assets} services={services}
-                onExpired={onExpired} close={() => setSelected(null)}
+              <ProjectForm key={selected.id ?? 'new'} item={selected} library={library} services={services}
+                onExpired={onExpired} close={closeForm}
                 submit={(values) => adminApi(selected.id ? `${path}/${selected.id}` : path, {
                   method: selected.id ? 'PUT' : 'POST', data: values,
                 })} onSaved={() => {
-                  setSelected(null)
+                  closeForm()
                   setChanged('Project saved.')
                   reload()
                 }} />
@@ -54,14 +63,32 @@ export function ProjectEditor({ onExpired }) {
   )
 }
 
-function ProjectForm({ item, assets, services, onExpired, close, submit, onSaved }) {
+function ProjectForm({ item, library, services, onExpired, close, submit, onSaved }) {
   const [state, save] = useSave(onExpired)
+  const [upload, saveImage] = useSave(onExpired)
+  const [uploadedAssets, setUploadedAssets] = useState([])
   const [assetId, setAssetId] = useState(item.media?.[0]?.assetId ?? '')
   const [slug, setSlug] = useState(item.slug)
+  const assets = [...uploadedAssets, ...library.assets.filter((asset) => !uploadedAssets.some(({ id }) => id === asset.id))]
+  const selectedAsset = assets.find(({ id }) => id === assetId)
+  const busy = state.busy || upload.busy
   const linked = new Set(item.services?.map(({ serviceId }) => serviceId))
+
+  async function uploadCover(event) {
+    const input = event.currentTarget
+    const file = input.files[0]
+    input.value = ''
+    if (!file) return
+    await saveImage(async () => {
+      const asset = await uploadMediaImage(file)
+      setUploadedAssets((current) => [asset, ...current])
+      setAssetId(asset.id)
+    }, 'Image uploaded and selected as the cover.')
+  }
 
   async function handleSubmit(event) {
     event.preventDefault()
+    if (busy) return
     const fields = new FormData(event.currentTarget)
     const read = (key) => String(fields.get(key) ?? '').trim()
     const cover = assetId ? { assetId, alt: read('alt') } : null
@@ -77,7 +104,7 @@ function ProjectForm({ item, assets, services, onExpired, close, submit, onSaved
     <form className="editor" onSubmit={handleSubmit}>
       <h2>{item.id ? 'Edit' : 'Add'} project</h2>
       <Field label="Title"><input name="title" defaultValue={item.title} required maxLength={150} onBlur={(event) => {
-        if (!slug) setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120).replace(/-$/, ''))
+        if (!slug) setSlug(slugFromTitle(event.target.value))
       }} /></Field>
       <Field label="Page address" hint="Use lowercase letters, numbers and hyphens.">
         <input name="slug" value={slug} onChange={(event) => setSlug(event.target.value)} required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={120} />
@@ -92,7 +119,7 @@ function ProjectForm({ item, assets, services, onExpired, close, submit, onSaved
       <Field label="Description"><textarea name="description" defaultValue={item.description ?? ''} maxLength={5000} rows={5} /></Field>
       <fieldset className="detail-editor">
         <legend>Related services</legend>
-        <p className="muted">Published projects appear on the service pages you select.</p>
+        <p className="muted">Published projects with an uploaded cover photo can appear in Recent Work on the homepage. Select related services to show the project on those service pages too.</p>
         {services.filter((service) => !service.archivedAt || linked.has(service.id)).map((service) => (
           <label className="check" key={service.id}>
             <input type="checkbox" name="services" value={service.id} defaultChecked={linked.has(service.id)} />
@@ -100,17 +127,19 @@ function ProjectForm({ item, assets, services, onExpired, close, submit, onSaved
           </label>
         ))}
       </fieldset>
-      <Field label="Cover image"><select value={assetId} onChange={(event) => setAssetId(event.target.value)}>
-        <option value="">No cover image</option>
-        {assets.map((asset) => <option key={asset.id} value={asset.id}>{imageName(asset)}</option>)}
-      </select></Field>
+      <ImageSelect label="Cover image from media library" assets={assets} value={assetId} disabled={busy} onChange={(event) => setAssetId(event.target.value)} />
+      {library.uploadsEnabled ? <ImageUpload label="Choose cover photo from device" hint="JPEG, PNG or WebP, up to 8 MB. Images are saved as WebP." disabled={busy} onChange={uploadCover} />
+        : <p className="muted">Image uploads are available after storage is configured.</p>}
+      {upload.busy && <p role="status">Uploading image…</p>}
+      <Feedback state={upload} />
+      {selectedAsset && <img className="service-cover" src={selectedAsset.publicPath || `/api/admin/media/${selectedAsset.id}`} alt="Selected cover preview" />}
       {assetId && <>
-        <Field label="Image description" hint="Describe the image for people using screen readers."><input name="alt" defaultValue={item.media?.[0]?.alt ?? ''} maxLength={250} required /></Field>
+        <Field label="Image description" hint="Describe the image for people using screen readers."><input key={assetId} name="alt" defaultValue={assetId === item.media?.[0]?.assetId ? item.media[0].alt : ''} maxLength={250} required /></Field>
       </>}
       <Feedback state={state} />
       <div className="actions">
-        <button className="button primary" disabled={state.busy}>{state.busy ? 'Saving…' : 'Save changes'}</button>
-        <button type="button" className="button" disabled={state.busy} onClick={close}>Cancel</button>
+        <button className="button primary" disabled={busy}>{state.busy ? 'Saving…' : 'Save changes'}</button>
+        <button type="button" className="button" disabled={busy} onClick={close}>Cancel</button>
       </div>
     </form>
   )

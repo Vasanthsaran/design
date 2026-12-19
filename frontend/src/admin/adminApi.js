@@ -1,6 +1,18 @@
+import { createResourceCache, notifyCacheChange, requestData } from '../shared/resourceCache.js'
+
+export const adminCache = createResourceCache('admin')
+
+const workspaceResources = ['/enquiries', '/services', '/projects', '/media', '/settings']
+
+export async function prefetchAdminWorkspace() {
+  const results = await Promise.allSettled(workspaceResources.map((path) => adminCache.read(path)))
+  const expired = results.find((result) => result.status === 'rejected' && result.reason.status === 401)
+  if (expired) throw expired.reason
+}
+
 export async function adminApi(path, { method = 'GET', data, file, signal } = {}) {
   const timeout = AbortSignal.timeout?.(file ? 45_000 : 15_000)
-  const response = await fetch(`/api/admin${path}`, {
+  const result = await requestData(`/api/admin${path}`, {
     method,
     signal: signal && timeout && AbortSignal.any ? AbortSignal.any([signal, timeout]) : signal ?? timeout,
     cache: 'no-store',
@@ -11,15 +23,21 @@ export async function adminApi(path, { method = 'GET', data, file, signal } = {}
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     } : {}),
-  }).catch((error) => {
-    if (error.name === 'AbortError') throw error
-    throw new Error('The workspace could not connect. Try again.')
+  }, 'The workspace could not connect. Try again.').catch((error) => {
+    if (error.status === 401) adminCache.clear()
+    throw error
   })
-  const payload = await response.json().catch(() => null)
-  if (!response.ok || payload?.success !== true) {
-    throw Object.assign(new Error(payload?.error?.message ?? 'The request could not be completed. Try again.'), {
-      status: response.status,
-    })
+  if (path === '/login' || path === '/logout') {
+    adminCache.clear()
+    notifyCacheChange(['admin', 'admin-session'], { otherTabsOnly: true })
+  } else if (method !== 'GET') {
+    const publicChange = /^\/(services|projects|media|settings)(?:\/|$)/.test(path)
+    notifyCacheChange(publicChange ? ['admin', 'public'] : ['admin'])
   }
-  return payload.data
+  return result.data
+}
+
+export function uploadImage(file) {
+  if (file.size > 8 * 1024 * 1024) throw new Error('Choose an image up to 8 MB.')
+  return adminApi('/media', { method: 'POST', file })
 }

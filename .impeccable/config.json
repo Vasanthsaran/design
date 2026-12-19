@@ -31,6 +31,40 @@
         ],
         "createdAt": "2026-12-11T14:46:47.140Z",
         "reason": "Agent: the service detail pages follow the requested existing typography. The shared catalogue styles already use Roboto for body text."
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "frontend/src/site/home/home-editorial.css"
+        ],
+        "createdAt": "2026-12-16T09:46:11.817Z",
+        "reason": "Agent: the supplied editorial patch intentionally bundles Inter for navigation, body text, form controls, and footer copy, with Cormorant Garamond for display type."
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "frontend/src/site/home/home-project-sections.css"
+        ],
+        "createdAt": "2026-12-16T14:24:15.212Z",
+        "reason": "Agent: the two new homepage sections match the existing editorial homepage typography by using its bundled Inter for body text and Cormorant Garamond for display text."
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "files": [
+          "frontend/src/site/shared/editorial-fonts.css",
+          "frontend/src/site/shared/site-footer.css"
+        ],
+        "createdAt": "2026-12-16T15:02:59.371Z",
+        "reason": "User requested the existing Ghar One fonts. Inter is the established homepage and footer sans serif, and the shared font-face reuses the same bundled font."
+      },
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-17T18:24:38.574Z",
+        "reason": "Existing Ghar One editorial typography shared by the homepage and contact bar; the WhatsApp feedback requests preserving the current website design."
       }
     ]
   }

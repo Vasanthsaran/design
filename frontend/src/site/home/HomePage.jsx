@@ -1,152 +1,129 @@
-import { useEffect, useState } from 'react'
-import { createRoot } from 'react-dom/client'
+import { useLayoutEffect, useRef, useState } from 'react'
 import ServicePhoto from '../services/ServicePhoto.jsx'
-import { apiOrigin, catalogueStatus, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
+import { catalogueStatus, prefetchService, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
+import SiteFooter from '../shared/SiteFooter.jsx'
+import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
+import { useBusinessSettings } from '../shared/useBusinessSettings.js'
+import { usePublicData } from '../shared/publicCache.js'
 import { useScrollReveal } from '../shared/useScrollReveal.js'
-import businessDefaults from '../../../../backend/prisma/business-defaults.json'
+import { ProjectProcess, RecentWork, useRecentProjects } from './HomeProjectSections.jsx'
 import '../shared/site-theme.css'
 import '../services/service-catalogue.css'
 import './home-page.css'
+import './home-editorial.css'
+import './home-project-sections.css'
 
 const navLinks = ['Services', 'About', 'Contact']
-const heroBenefits = [
-  ['quality', 'Quality Craftsmanship'],
-  ['solutions', 'End-to-End Solutions'],
-  ['materials', 'Premium Materials'],
-]
-
-function HomePage() {
+const empty = []
+export default function HomePage() {
   const { services, status } = useServiceCatalogue()
   const message = catalogueStatus(services, status)
-  const [business, setBusiness] = useState(businessDefaults)
-  const businessName = business.businessName === businessDefaults.businessName ? 'Ghar One' : business.businessName
+  const business = useBusinessSettings()
+  const previousContactTop = useRef()
+  const { data: publishedProjects = empty } = usePublicData('/projects', Array.isArray)
+  const recentProjects = useRecentProjects(publishedProjects)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [heroImageLoaded, setHeroImageLoaded] = useState(false)
 
-  useEffect(() => {
-    const controller = new AbortController()
-    async function loadSettings() {
-      const response = await fetch(`${apiOrigin}/api/settings`, { signal: controller.signal })
-      if (!response.ok) return
-      const body = await response.json()
-      if (!controller.signal.aborted && body.success === true && body.data?.businessName) setBusiness(body.data)
+  useLayoutEffect(() => {
+    // Keep the jump in view when content above the target changes height.
+    const anchor = document.getElementById('contact')
+    const top = anchor.getBoundingClientRect().top
+    const previousTop = previousContactTop.current
+    previousContactTop.current = top + window.scrollY
+    if (location.hash === '#contact' && previousTop >= window.scrollY && previousTop - window.scrollY < window.innerHeight &&
+      (top < 0 || top >= window.innerHeight)) anchor.scrollIntoView()
+  }, [status, business, recentProjects])
+
+  useLayoutEffect(() => {
+    // Direct section links may need to wait until React renders their target.
+    if (location.hash) {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' })
     }
-    loadSettings().catch(() => { })
-    return () => controller.abort()
-  }, [])
-
-  useEffect(() => {
-    // double frame so the start state is painted before the hero transition
-    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector('.hero').classList.add('is-loaded')))
-
-    // the target did not exist when the browser first looked for the #hash
-    document.getElementById(location.hash.slice(1))?.scrollIntoView()
   }, [])
 
   useScrollReveal(services)
 
   return (
     <>
-      <header className="band hero" id="top">
-        <nav className="site-nav" aria-label="Primary">
-          <a href="#top" className="brand">{businessName}</a>
-          <ul className="nav-links">
+      <header className="editorial-hero" id="top">
+        <picture className="editorial-hero-photo">
+          <source media="(max-width: 650px)" srcSet="/editorial-hero-home-mobile.webp" />
+          <img src="/editorial-hero.webp" alt="" width="1600" height="1066" fetchPriority="high"
+            data-loaded={heroImageLoaded} onLoad={() => setHeroImageLoaded(true)} />
+        </picture>
+        <nav className="editorial-nav editorial-frame" aria-label="Primary">
+          <a href="#top" className="editorial-wordmark"><span className="editorial-wordmark-g">{business.businessName.slice(0, 1)}</span>{business.businessName.slice(1)}</a>
+          <button type="button" className="editorial-menu-button" aria-expanded={menuOpen} aria-controls="editorial-nav-links"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'} onClick={() => setMenuOpen(!menuOpen)}>
+            <span aria-hidden="true" />
+          </button>
+          <ul className="editorial-nav-links" id="editorial-nav-links" data-open={menuOpen}>
             {navLinks.map((label) => (
-              <li key={label}><a href={`#${label.toLowerCase()}`} className="nav-link">{label}</a></li>
+              <li key={label}><a href={`#${label.toLowerCase()}`} onClick={() => setMenuOpen(false)}>{label}</a></li>
             ))}
           </ul>
-          <div className="site-nav-rule" aria-hidden="true" />
         </nav>
-
-        <div className="hero-content">
-          <div className="hero-stage">
-            <div className="hero-media">
-              <img src="/home-hero.webp" alt="" width="1536" height="1024" fetchPriority="high" />
-            </div>
-            <div className="hero-copy">
-              <h1 className="hero-headline">Beautiful Spaces.<br /> Exceptional Craftsmanship.</h1>
-              <p>
-                All your <span className="hero-tagline-home">home&nbsp;</span>
-                <svg className="hero-tagline-icon" aria-hidden="true" viewBox="0 0 24 24">
-                  <use href="/home-hero-icons.svg#home" />
-                </svg>{' '}
-                works in one place.
-              </p>
-              <div className="hero-actions">
-                <a className="hero-button hero-button--primary" href="#contact">Discuss Your Project</a>
-
-              </div>
+        <div className="editorial-hero-inner editorial-frame">
+          <div className="editorial-hero-copy">
+            <p className="editorial-kicker">All your 🏠 works at one place.</p>
+            <h1>Beautiful Spaces. Exceptional Craftsmanship.</h1>
+            <p className="editorial-hero-description">Construction &amp; interiors</p>
+            <div className="editorial-actions">
+              <a className="editorial-button editorial-button--primary" href="#services">
+                Explore services <span aria-hidden="true">→</span>
+              </a>
             </div>
           </div>
-          <ul className="hero-benefits">
-            {heroBenefits.map(([icon, label]) => (
-              <li key={icon}>
-                <svg aria-hidden="true" viewBox="0 0 32 32"><use href={`/home-hero-icons.svg#${icon}`} /></svg>
-                <span>{label}</span>
-              </li>
-            ))}
-          </ul>
         </div>
       </header>
 
       <main>
-        <section className="band recent" id="services" aria-labelledby="services-heading">
+        <RecentWork projects={recentProjects} />
+        <section className="band recent home-services" id="services" aria-labelledby="services-heading">
           <div className="frame">
-            <div className="section-row">
-              <h2 className="section-heading reveal-up" id="services-heading" data-reveal>Our <em>Services</em></h2>
-              <a href="services.html" className="chip-btn">Explore all</a>
-            </div>
-            <div className="section-rule reveal-rule" aria-hidden="true" data-reveal />
-
+            <h2 className="section-heading" id="services-heading">Our <em>Services</em></h2>
             {message && <p role="status">{message}</p>}
-            <div className="recent-grid">
-              {services.map((s, i) => (
-                <a key={s.serviceId} href={serviceUrl(s.slug)} className="project-card reveal-card" data-reveal
-                  style={{ '--card-delay': `${(i % 4) * 80}ms` }}>
-                  <ServicePhoto service={s} />
-                  <div className="project-title">{s.title}</div>
-                  <div className="project-loc">{s.summary}</div>
+            <div className="recent-grid" aria-busy={status === 'loading'}>
+              {services.map((service) => (
+                <a key={service.serviceId} href={serviceUrl(service.slug)} onPointerEnter={prefetchService} onFocus={prefetchService} className="project-card reveal-card" data-reveal>
+                  <ServicePhoto service={service} />
+                  <div className="home-service-caption">
+                    <h3 className="home-service-title">
+                      <span>{service.title}</span>
+                      <span className="home-service-arrow" aria-hidden="true">↗</span>
+                    </h3>
+                    <p>{service.summary}</p>
+                  </div>
                 </a>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="band studio-band" id="about" aria-labelledby="about-heading" data-reveal>
-          <h2 className="section-label-row" id="about-heading">About</h2>
-          <p className="studio-statement">
-            Ghar One is an online company that brings all your home services together at affordable prices. We provide end-to-end solutions for residential and commercial projects, from planning and design through construction, interiors, renovation, and maintenance.
-          </p>
+        <ProjectProcess />
+        <section className="editorial-about" id="about" aria-labelledby="about-heading">
+          <div className="editorial-frame editorial-about-inner">
+            <div>
+              <p className="editorial-kicker">About {business.businessName}</p>
+              <h2 id="about-heading">Your partner for construction, interiors and renovation.</h2>
+              <p>{business.businessName} brings all your construction, renovation and home improvement services under one roof. From planning and design to construction, interiors and maintenance, we deliver reliable, quality solutions at affordable prices for residential and commercial spaces.</p>
+            </div>
+            <img src="/service-photos/interior-designs.webp" alt="" width="768" height="512" loading="lazy" decoding="async" />
+          </div>
+        </section>
+
+        <section className="home-planning" aria-labelledby="home-planning-heading">
+          <h2 id="home-planning-heading">Planning to build or renovate?</h2>
+          <p>Tell us about your plot, floor plan, or the space you want to change.</p>
+          <a className="editorial-button editorial-button--primary" href="/contact.html">Get an estimate</a>
         </section>
       </main>
 
-      <footer className="band site-footer" id="contact" data-reveal>
-        <div className="footer-grid">
-          <div>
-            <h2 className="footer-heading">Contact Us</h2>
-            <div className="footer-rule" aria-hidden="true" />
-            <div className="footer-lines">
-              {business.contactPhone && <a href={`tel:${business.contactPhone.replace(/[^+0-9]/g, '')}`} className="footer-link">Call {business.contactPhone}</a>}
-              {business.contactEmail && <a href={`mailto:${business.contactEmail}`} className="footer-link">Email {businessName}</a>}
-            </div>
-          </div>
-
-          {business.address && <div>
-            <h2 className="footer-heading">Location</h2>
-            <div className="footer-rule" aria-hidden="true" />
-            <address className="footer-lines">
-              {business.address?.split('\n').map((line, index) => <span key={index}>{line}</span>)}
-            </address>
-          </div>}
-        </div>
-
-        <div className="footer-silence" aria-hidden="true" />
-
-        <div className="footer-copyright">
-          <span>&copy; 2025 {businessName}. All Rights Reserved.</span>
-          <span>Website by <a href="#top" className="footer-credit-link">Designn_code</a></span>
-        </div>
-      </footer>
+      <SiteFooter business={business} responsive hasRecentWork={recentProjects.length > 0} />
+      <StickyEstimateBar business={business} />
     </>
   )
 }
-
-createRoot(document.getElementById('root')).render(<HomePage />)

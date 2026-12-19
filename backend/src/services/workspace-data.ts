@@ -9,10 +9,16 @@ export const settingsFields = {
   address: true,
   instagramUrl: true,
   linkedinUrl: true,
+  legalName: true,
+  privacyEmail: true,
+  grievanceName: true,
+  grievanceEmail: true,
 } satisfies Prisma.BusinessSettingsSelect
 
 export async function readSettings() {
-  return await db.businessSettings.findUnique({ where: { id: 1 }, select: settingsFields }) ?? defaults
+  return await db.businessSettings.findUnique({ where: { id: 1 }, select: settingsFields }) ?? {
+    ...defaults, legalName: null, privacyEmail: null, grievanceName: null, grievanceEmail: null,
+  }
 }
 
 export async function dashboard() {

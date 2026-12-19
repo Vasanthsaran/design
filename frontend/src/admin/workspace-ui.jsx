@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { adminApi } from './adminApi.js'
+import { adminCache } from './adminApi.js'
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+export const enquiryStatuses = { NEW: 'New', IN_PROGRESS: 'In progress', CLOSED: 'Closed' }
+export const slugFromTitle = (title) => title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120).replace(/-$/, '')
 export const imageName = (asset) => asset.name || asset.publicPath?.split('/').at(-1) || `Image ${asset.id.slice(0, 8)}`
 
 export function DateTime({ value }) {
@@ -20,34 +22,46 @@ export function Failed({ error, retry }) {
   return <div className="load-error"><Notice error>{error}</Notice><button className="button" onClick={retry}>Try again</button></div>
 }
 
-export function useResource(path, onExpired) {
-  const [result, setResult] = useState({ loading: true })
+export function Resource({ path, onExpired, children }) {
+  const [result, setResult] = useState(() => {
+    const data = adminCache.peek(path)
+    return data === undefined ? { loading: true } : { data }
+  })
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
-    const controller = new AbortController()
-    adminApi(path, { signal: controller.signal }).then((data) => {
-      setResult({ data })
-    }).catch((error) => {
-      if (error.name === 'AbortError') return
-      if (error.status === 401) onExpired()
-      else setResult({ error: error.message })
-    })
-    return () => controller.abort()
+    let active = true
+    let sequence = 0
+    function refresh(force = false) {
+      const current = ++sequence
+      adminCache.read(path, { force }).then((data) => {
+        if (active && current === sequence) setResult({ data })
+      }).catch((error) => {
+        if (!active || current !== sequence || error.name === 'AbortError') return
+        if (error.status === 401) onExpired()
+        else setResult((previous) => previous.data !== undefined
+          ? { data: previous.data, refreshError: error.message }
+          : { error: error.message })
+      })
+    }
+    refresh()
+    const unwatch = adminCache.watch(refresh)
+    return () => { active = false; unwatch() }
   }, [path, version, onExpired])
 
   function reload() {
     setResult({ loading: true })
     setVersion((previous) => previous + 1)
   }
-  return { ...result, reload }
-}
-
-export function Resource({ path, onExpired, children }) {
-  const result = useResource(path, onExpired)
   if (result.loading) return <Loading />
-  if (result.error) return <Failed error={result.error} retry={result.reload} />
-  return children(result.data, result.reload)
+  if (result.error) return <Failed error={result.error} retry={reload} />
+  return <>
+    {result.refreshError && <div className="load-error">
+      <Notice error>Could not refresh the cached data. {result.refreshError}</Notice>
+      <button className="button" onClick={reload}>Try again</button>
+    </div>}
+    {children(result.data, reload)}
+  </>
 }
 
 export function useSave(onExpired) {
@@ -75,4 +89,15 @@ export function Feedback({ state }) {
 
 export function Field({ label, hint, children }) {
   return <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>
+}
+
+export function ImageSelect({ label, assets, placeholder = 'No cover image', ...props }) {
+  return <Field label={label}><select {...props}>
+    <option value="">{placeholder}</option>
+    {assets.map((asset) => <option key={asset.id} value={asset.id}>{imageName(asset)}</option>)}
+  </select></Field>
+}
+
+export function ImageUpload({ label, hint = 'JPEG, PNG or WebP, up to 8 MB.', ...props }) {
+  return <Field label={label} hint={hint}><input type="file" accept="image/jpeg,image/png,image/webp" {...props} /></Field>
 }

@@ -4,6 +4,7 @@ import express from 'express'
 import helmet from 'helmet'
 import { env } from './config/env.ts'
 import { handleError, HttpError, logRequest } from './middleware/http.ts'
+import { pagesProxy } from './middleware/pages-proxy.ts'
 import { admin } from './routes/admin-routes.ts'
 import { api } from './routes/public-routes.ts'
 
@@ -13,11 +14,12 @@ const frontend = fileURLToPath(new URL('../../frontend/dist/', import.meta.url))
 app.disable('x-powered-by')
 app.set('trust proxy', env.TRUST_PROXY_HOPS)
 app.use(logRequest, helmet())
+app.use('/api', pagesProxy)
 app.use('/api/admin', admin, () => { throw new HttpError(404, 'NOT_FOUND', 'Route not found') })
 if (env.FRONTEND_ORIGIN) {
   const origin = [env.FRONTEND_ORIGIN]
   app.use(/^\/api\/services\/[^/]+\/enquiries\/?$/, cors({ origin, methods: ['POST'] }))
-  app.use(cors({ origin, methods: ['GET', 'HEAD'] }))
+  app.use(cors({ origin, methods: ['GET', 'HEAD'], exposedHeaders: ['X-Cache-Version'] }))
 }
 app.use('/api', api, () => { throw new HttpError(404, 'NOT_FOUND', 'Route not found') })
 if (env.APP_ORIGIN) {

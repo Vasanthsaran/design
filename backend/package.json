@@ -7,12 +7,14 @@
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env --watch src/server.ts",
-    "build": "prisma generate && tsc",
+    "build": "prisma generate --generator client && tsc",
+    "build:media-worker": "prisma generate --generator workerClient",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "media:convert-webp": "node --env-file-if-exists=.env src/database/convert-media-to-webp.ts",
+    "media:prepare-variants": "node --env-file-if-exists=.env src/database/prepare-media-variants.ts",
     "admin:create": "node --env-file-if-exists=.env src/database/create-super-admin.ts",
     "test": "node --env-file-if-exists=.env --test test/api.test.ts test/media-image.test.ts",
     "test:admin": "node --env-file-if-exists=.env --test test/admin.test.ts"

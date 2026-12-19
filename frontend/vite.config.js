@@ -26,11 +26,11 @@ export default defineConfig(({ mode }) => {
       fs: {
         allow: [
           searchForWorkspaceRoot(process.cwd()),
-          fileURLToPath(new URL('../backend/prisma/business-defaults.json', import.meta.url)),
+          fileURLToPath(new URL('../backend/prisma/enquiry-notice.json', import.meta.url)),
         ],
       },
     },
     preview: { proxy },
-    build: { rollupOptions: { input: ['index.html', 'services.html', 'service-detail.html', 'admin.html'] } },
+    build: { rollupOptions: { input: ['index.html', 'contact.html', 'services.html', 'service-detail.html', 'admin.html', 'privacy.html', 'terms.html'] } },
   }
 })

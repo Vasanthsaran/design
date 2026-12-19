@@ -1,13 +1,20 @@
 import { useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
-import { catalogueStatus, serviceUrl, useServiceCatalogue } from './useServiceCatalogue.js'
+import { catalogueStatus, prefetchService, serviceUrl, useServiceCatalogue } from './useServiceCatalogue.js'
 import ServicePhoto from './ServicePhoto.jsx'
+import { ServiceBrand, ServiceIcon, serviceIcon } from './ServiceIcons.jsx'
+import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
+import SiteFooter from '../shared/SiteFooter.jsx'
+import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import '../shared/site-theme.css'
 import './service-catalogue.css'
 import './directory-reset.css'
+import './service-detail.css'
+import './premium-directory.css'
 
 function ServiceDirectory() {
   const { services, status } = useServiceCatalogue()
+  const business = useBusinessSettings()
   const message = catalogueStatus(services, status)
   const initialHash = useRef(location.hash.slice(1))
 
@@ -20,33 +27,29 @@ function ServiceDirectory() {
     target.scrollIntoView()
   }, [services])
 
-  return (
-    <main className="recent services-directory">
+  return (<>
+    <main className="recent services-directory" id="top">
       <div className="frame">
-        <div className="section-row">
-          <h1 className="section-heading">Our <em>Services</em></h1>
-          <a href="/#services" className="chip-btn">Back to Nice Home Place</a>
-        </div>
-        <div className="section-rule" aria-hidden="true" />
-
+        <header className="detail-topbar">
+          <a className="detail-back" href="/" aria-label="Back to home">‹</a>
+          <ServiceBrand businessName={business.businessName} />
+        </header>
+        <div className="directory-heading"><h1>Our Services</h1><p>Construction, design and interiors for your space.</p></div>
         {message && <p role="status">{message}</p>}
-        <nav aria-label="Services">
-          {services.map((s) => <a key={s.serviceId} className="project-title" href={serviceUrl(s.slug)}>{s.title}</a>)}
+        <nav className="detail-tabs" aria-label="Services">
+          {services.map((s) => <a key={s.serviceId} href={`#${s.slug}`}><ServiceIcon name={serviceIcon(s.slug)} />{s.title}</a>)}
         </nav>
-
-        {services.map((s) => (
-          <section key={s.serviceId} className="service-details" id={s.slug}>
+        <div className="premium-directory-grid">
+          {services.map((s) => <a key={s.serviceId} id={s.slug} className="premium-directory-card" href={serviceUrl(s.slug)} onPointerEnter={prefetchService} onFocus={prefetchService}>
             <ServicePhoto service={s} />
-            <div>
-              <h2><a href={serviceUrl(s.slug)}>{s.title}</a></h2>
-              <p>{s.intro}</p>
-              <ul>{s.items.map((item) => <li key={item}>{item}</li>)}</ul>
-            </div>
-          </section>
-        ))}
+            <div className="directory-card-copy"><ServiceIcon name={serviceIcon(s.slug)} /><h2>{s.title}</h2><p>{s.summary}</p><span>Explore service <span aria-hidden="true">→</span></span></div>
+          </a>)}
+        </div>
       </div>
     </main>
-  )
+    <SiteFooter business={business} responsive />
+    <StickyEstimateBar business={business} />
+  </>)
 }
 
 createRoot(document.getElementById('root')).render(<ServiceDirectory />)

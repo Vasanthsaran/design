@@ -1,0 +1,5 @@
+{
+  "skillOverrides": {
+    "design-taste-frontend": "user-invocable-only"
+  }
+}

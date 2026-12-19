@@ -1,9 +1,8 @@
 import { db } from '../database/prisma-client.ts'
 import type { Prisma } from '../generated/prisma/client.ts'
+import { completedProject, liveService } from './public-media.ts'
 
 const mediaUrl = (id: string) => `/api/media/${id}`
-const liveService = { published: true, archivedAt: null } as const
-const completedProject = { published: true, upcoming: false } as const
 
 const serviceSelect = {
   id: true,
@@ -43,12 +42,29 @@ export async function listServices() {
   return services.map(publicService)
 }
 
+export async function listCompletedProjects() {
+  const cover = { position: 0, asset: { objectKey: { not: null } } } as const
+  const projects = await db.project.findMany({
+    where: { ...completedProject, media: { some: cover } },
+    orderBy: [{ position: 'asc' }, { slug: 'asc' }],
+    select: {
+      id: true, title: true, published: true, upcoming: true,
+      media: { where: cover, select: { assetId: true, alt: true } },
+    },
+  })
+  return projects.flatMap(({ media: [photo], ...project }) => photo ? [{
+    ...project,
+    photo: { imageUrl: `${mediaUrl(photo.assetId)}?width=960`, alt: photo.alt },
+  }] : [])
+}
+
 export async function findService(slug: string) {
   return db.$transaction(async (tx) => {
     const service = await tx.service.findUnique({
       where: { slug, ...liveService },
       select: {
         ...serviceSelect, process: true, faqs: true, relatedSlugs: true,
+        subServices: { orderBy: { position: 'asc' }, include: { asset: { select: { id: true, publicPath: true } } } },
         media: {
           where: { OR: [{ position: 0 }, { position: { gt: 0 }, asset: { objectKey: { not: null } } }] },
           orderBy: { position: 'asc' },
@@ -58,7 +74,7 @@ export async function findService(slug: string) {
     })
     if (!service) return null
 
-    const { process, faqs, relatedSlugs, media, ...content } = service
+    const { process, faqs, relatedSlugs, media, subServices, ...content } = service
     const gallery = media.filter(({ position }) => position > 0)
     const projects = await tx.project.findMany({
       where: { ...completedProject, services: { some: { serviceId: service.id } } },
@@ -66,8 +82,8 @@ export async function findService(slug: string) {
       select: {
         id: true, title: true, category: true, description: true,
         media: {
-          where: { position: 0, asset: { objectKey: { not: null } } },
-          select: { assetId: true, alt: true },
+          where: { position: 0 },
+          select: { assetId: true, alt: true, asset: { select: { publicPath: true } } },
         },
       },
     })
@@ -81,10 +97,13 @@ export async function findService(slug: string) {
       ...publicService({ ...content, media: media.slice(0, 1).filter(({ position }) => position === 0) }),
       process,
       faqs,
+      subServices: subServices.map(({ serviceId, assetId, position, asset, ...option }) => ({
+        ...option, imageUrl: asset.publicPath ?? mediaUrl(asset.id),
+      })),
       gallery: gallery.map(({ asset, alt, caption }) => ({ alt, caption, imageUrl: mediaUrl(asset.id) })),
       projects: projects.map(({ media: [cover], ...project }) => ({
         ...project,
-        photo: cover ? { imageUrl: mediaUrl(cover.assetId), alt: cover.alt } : null,
+        photo: cover ? { imageUrl: cover.asset.publicPath ?? mediaUrl(cover.assetId), alt: cover.alt } : null,
       })),
       relatedServices: slugs.map((relatedSlug) => relatedBySlug.get(relatedSlug)).filter(Boolean),
     }
@@ -92,13 +111,3 @@ export async function findService(slug: string) {
     isolationLevel: 'RepeatableRead',
   })
 }
-
-export const publicMediaReferences = {
-  OR: [
-    { serviceMedia: { some: { service: liveService } } },
-    { projectMedia: { some: { position: 0, project: {
-      ...completedProject,
-      services: { some: { service: liveService } },
-    } } } },
-  ],
-} satisfies Prisma.MediaAssetWhereInput

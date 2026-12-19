@@ -1,0 +1,14 @@
+{
+  "name": "ghardone-public-media",
+  "main": "media.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "hyperdrive": [
+    { "binding": "HYPERDRIVE", "id": "REPLACE_WITH_HYPERDRIVE_ID" }
+  ],
+  "r2_buckets": [
+    { "binding": "MEDIA_BUCKET", "bucket_name": "REPLACE_WITH_PRIVATE_R2_BUCKET" }
+  ]
+}

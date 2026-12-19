@@ -5,6 +5,7 @@ import { getDashboard, getEnquiries, getProjects, getSettings, saveEnquiry, save
 import { changeServiceStatus, getServices, reorderServices, saveService } from '../controllers/admin-services-controller.ts'
 import { adminRequest, requireAdmin } from '../middleware/admin-session.ts'
 import { jsonBody } from '../middleware/http.ts'
+import { cacheVersion } from '../services/cache.ts'
 
 const json = jsonBody('32kb')
 const serviceJson = jsonBody('512kb')
@@ -14,6 +15,7 @@ admin.post('/login', json, login)
 admin.use(requireAdmin)
 admin.post('/logout', logout)
 admin.get('/session', session)
+admin.get('/cache-version', cacheVersion('admin'))
 admin.get('/dashboard', getDashboard)
 admin.get('/projects', getProjects)
 admin.post('/projects', json, saveProject)

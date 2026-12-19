@@ -41,6 +41,7 @@ In another terminal, run `npm --prefix frontend run dev` from the repository roo
 | `GET /api/health` | Database readiness. Returns HTTP 503 if PostgreSQL is unavailable. |
 | `GET /api/services` | Published services ordered by position and slug. |
 | `GET /api/services/:slug` | One published service. Invalid slugs return HTTP 400 and missing services return HTTP 404. |
+| `GET /api/projects` | Published completed projects with uploaded cover photos, ordered by position and slug. |
 | `POST /api/services/:slug/enquiries` | Creates a receipt for a published service. Retrying the same submission UUID and details is safe. |
 | `GET /api/admin/services` | All services, cover references, pending drafts and archive status. |
 | `POST /api/admin/services` | Create a service. Set `published` to control visibility. |
@@ -52,7 +53,9 @@ Successful JSON responses use `{ "success": true, "data": ... }`. Errors use `{ 
 
 The public responses include `slug` and the database UUID as `serviceId`. The legacy `id` field still contains the slug. Details include ordered `process` and `faqs` arrays of two-string pairs and published related services. Admin writes accept `process`, `faqs`, and `relatedSlugs`. Omitted fields keep their current values on updates. Send an empty array to clear a field.
 
-Service JSON and uploaded public images use browser revalidation. The API checks current publication and media visibility before returning a conditional `304`. Preserve this cache policy at the proxy. Authenticated responses, enquiry submissions and API errors use `no-store`. Express caches only fingerprinted build assets as immutable. The service HTML shell renders a missing state when its detail API returns `404`, including after a direct navigation or refresh.
+Service JSON and uploaded public images use browser revalidation. Public settings and service data are cached in the browser by PostgreSQL cache version. Service pages can display previously published content from the local cache immediately while the server version is checked in the background. The admin workspace caches read-only API data in memory for the signed-in session. Both check for changes on navigation, focus and every minute while visible. Database triggers advance the relevant versions transactionally, so API query caches and browser entries become obsolete after a committed edit or enquiry. Successful browser writes also notify other tabs immediately. The API checks current publication and media visibility before returning a conditional `304`. Preserve this cache policy at the proxy. Authenticated responses, enquiry submissions and API errors use `no-store`. Express caches only fingerprinted build assets as immutable. The service HTML shell renders a missing state when its detail API returns `404`, including after a direct navigation or refresh.
+
+Deploy the cache-version migration and backend before the updated frontend. The public and authenticated `/api/cache-version` and `/api/admin/cache-version` endpoints are always fresh. Run the browser cache tests with `node --test frontend/test/resource-cache.test.mjs`.
 
 The backend separates routing, controllers, services, middleware, configuration, and database access under `backend/src`. The Prisma schema and SQL migrations in `backend/prisma` cover admins, projects, services, their ordered media, enquiries, business settings, and media assets. Run `db:seed` on a fresh database to add the ten catalogue services and their image references. For an existing database, deploy the migrations. The service page migration backfills detail content for the original slugs, updates copy only where it still matches the original seed, and adds the two previously bundled services to existing published catalogues. Conflicting slugs keep their existing records and publication status.
 
@@ -68,6 +71,10 @@ Run `npm --prefix backend run media:convert-webp` with the deployment's database
 
 ## Deployment
 
+### Cloudflare Pages frontend
+
+See [Cloudflare Pages setup and cutover checks](docs/cloudflare-pages.md) for the static build, same-origin API proxy to Render, preview configuration, and backend migration blockers.
+
 ### Render
 
 Create a Node Web Service with the following settings. Express serves the built React pages and the API on the same HTTPS origin.
@@ -82,7 +89,7 @@ Create a Node Web Service with the following settings. Express serves the built 
 
 If you already have a Render service, update its settings to match the table. Keep your existing database URL and credentials.
 
-Set `DATABASE_URL` to the existing database connection URL. For Render Postgres in the same region, use its internal URL. Set `HOST=0.0.0.0`, `NODE_ENV=production`, `NODE_VERSION=24.x`, and `APP_ORIGIN` to the intended public HTTPS origin, such as `https://www.example.com`. Render supplies `PORT`. Leave `FRONTEND_ORIGIN` and `VITE_API_ORIGIN` unset for this setup. Store the database URI and storage credentials in the backend service's secret environment. Frontend `VITE_*` values are public build inputs.
+Set `DATABASE_URL` to the existing database connection URL. For Render Postgres in the same region, use its internal URL. Set `HOST=0.0.0.0`, `NODE_ENV=production`, `NODE_VERSION=24.x`, and `APP_ORIGIN` to the intended public HTTPS origin, such as `https://www.example.com`. Render supplies `PORT`. For a combined Render deployment, leave `FRONTEND_ORIGIN` and `PAGES_PROXY_SECRET` unset. Store the database URI and storage credentials in the backend service's secret environment. Frontend `VITE_*` values are public build inputs.
 
 Add and verify the domain in Render before pointing `APP_ORIGIN` at it. Use the exact hostname registered as the custom domain, since Render can redirect between the apex and `www` hostnames. Express redirects page requests from alternate hosts to `APP_ORIGIN` and preserves the path and query. API routes and the health check remain available at their requested endpoint. If you run your own reverse proxy, preserve the browser's `Host` header. [Render custom domains](https://render.com/docs/custom-domains).
 
@@ -90,7 +97,7 @@ On Render Free, append `&& npm --prefix backend run db:migrate` to the build com
 
 ### Separate frontend and API hosts
 
-Build the React app and serve `frontend/dist`. Configure the host to internally rewrite `/services/:slug` to `/service-detail.html` while keeping the requested URL in the browser. Vite dev and preview and the repository-root Vercel configuration include this rewrite. Route `/api` to Express when both apps share an origin. For separate origins, including a Vercel frontend with an independently hosted backend, set `VITE_API_ORIGIN` before building React and set `FRONTEND_ORIGIN` on Express to the public frontend origin.
+Build the React app and serve `frontend/dist`. Configure the host to internally rewrite `/services/:slug` to `/service-detail.html` while keeping the requested URL in the browser. Vite dev and preview and the repository-root Vercel configuration include this rewrite. Proxy `/api` to Express from the frontend origin. The Cloudflare Pages Function in this repository provides that proxy for Pages.
 
 Build the backend with dev dependencies available for Prisma generation and TypeScript compilation. Apply migrations as a separate release step, then start the compiled server with `npm --prefix backend start`. Seed an empty deployment database once if it should start with the existing catalogue. The compiled server accepts runtime environment variables, supports `HOST=0.0.0.0` for a container, and handles termination signals. Use `/api/health` for container readiness.
 
@@ -114,15 +121,17 @@ unset ghardone_admin_password ghardone_admin_email
 
 Open `http://localhost:5173/admin.html` with Vite running. Sign in, then use the sidebar to edit projects and services, upload and select cover images, review enquiries, or change the business details shown on the home page. Dashboard counters come from PostgreSQL. Published, draft, and upcoming project totals are mutually exclusive. Recent activity records successful sign-ins, sign-outs, and workspace changes.
 
-Serve `admin.html` and proxy `/api/admin` on the same origin. In production, set `NODE_ENV=production` and use the exact HTTPS origin in `APP_ORIGIN`. Express uses `ADMIN_ORIGIN` as the admin-only fallback when `APP_ORIGIN` is unset. Admin calls use the workspace origin even when the public API uses `VITE_API_ORIGIN`. For a custom local port, set `ADMIN_ORIGIN` to the exact loopback URL. Publish the React build through a server configured to reach the Express API.
+Serve `admin.html` and proxy `/api/admin` on the same origin. In production, set `NODE_ENV=production` and use the exact HTTPS origin in `APP_ORIGIN`. Express uses `ADMIN_ORIGIN` as the admin-only fallback when `APP_ORIGIN` is unset. For a custom local port, set `ADMIN_ORIGIN` to the exact loopback URL. Publish the React build through a server configured to reach the Express API.
 
 In **Services**, use the arrows to reorder the catalogue. Open a service to replace its cover, edit its content, or preview the page with your current edits. **Save draft** keeps the current public version live. **Publish** updates the home page, directory and service page. Renaming a service keeps its address. Unpublishing takes the page offline, and archiving also moves the service out of the main catalogue. Archived services can be restored as drafts.
 
 Sessions expire after eight hours and signing out revokes the session in PostgreSQL. The database stores a token hash while the browser receives an HTTP-only, SameSite cookie. Production cookies require HTTPS. The API also checks the origin of writes and limits the shared sign-in budget to eight attempts per five minutes. Keep the bootstrap command and database access restricted to deployment operators.
 
-Use Related services in the project editor to place a published completed project on one or more service pages. In the service editor, add uploaded photographs from the media library or upload them directly, then set their order, captions and alternative text. Gallery edits on a live service stay in its draft until published. Media uploads accept JPEG, PNG and WebP up to 8 MB. Uploaded images stay private until used on a published service or as a cover for a published project linked to a live service.
+Use Related services in the project editor to place a published completed project on one or more service pages. The homepage shows up to four published completed projects with available uploaded cover photos. Choose a cover from the media library or upload one directly in the project editor. In the service editor, add uploaded photographs from the media library or upload them directly, then set their order, captions and alternative text. Gallery edits on a live service stay in its draft until published. Media uploads accept JPEG, PNG and WebP up to 8 MB and save them as WebP. Uploaded images stay private until used on a published service or as a cover for a published completed project.
 
-Enquiries submitted from a service page appear in **Enquiries** with the selected service and project location. Use **Filter by service** to narrow the queue. Older enquiries appear under **Unspecified service**. The public API returns a receipt without customer details. The PostgreSQL rate limit allows eight attempts per client bucket and 120 across all clients per 10 minutes. It applies across app replicas, as does the sign-in limit. If the API runs behind a trusted reverse proxy, verify how it sanitizes forwarded addresses and set `TRUST_PROXY_HOPS` to the actual fixed hop count. The default uses the direct peer address, so visitors behind the same ingress can share a limit. Use the deployment ingress to limit aggregate public traffic when load requires it. [Express proxy guidance](https://expressjs.com/en/guide/behind-proxies.html).
+Enquiries submitted from a service page appear in **Enquiries** with the selected service, one reply method, the project description and a record of permission to reply. Use **Filter by service** to narrow the queue. Legacy enquiries retain the fields they originally contained. The public API returns a receipt without customer details. The PostgreSQL rate limit allows eight attempts per client bucket and 120 across all clients per 10 minutes. It applies across app replicas, as does the sign-in limit. If the API runs behind a trusted reverse proxy, verify how it sanitizes forwarded addresses and set `TRUST_PROXY_HOPS` to the actual fixed hop count. The default uses the direct peer address, so visitors behind the same ingress can share a limit. Use the deployment ingress to limit aggregate public traffic when load requires it. [Express proxy guidance](https://expressjs.com/en/guide/behind-proxies.html).
+
+In the owner workspace, open **Settings** to enter the approved legal name, address, public contact details, and a monitored privacy requests email. Add the approved grievance contact and email where applicable. The footer shows the reviewed business details after they are saved. See the [pre-launch privacy audit](PRIVACY-AUDIT.md) for open launch items.
 
 ### Admin integration check
 

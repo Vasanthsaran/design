@@ -1,0 +1,117 @@
+.home-project-section {
+  padding-block: 56px;
+  font-family: 'Inter', 'Arimo', sans-serif;
+  color: #292019;
+}
+
+.home-project-frame {
+  max-width: 1152px;
+  margin-inline: auto;
+  padding-inline: 20px;
+}
+
+.home-project-section h2 {
+  font: 600 36px/40px 'Cormorant Garamond', Georgia, serif;
+}
+
+.home-work-grid {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 24px;
+  padding-bottom: 8px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 20px;
+}
+
+.home-work-grid article {
+  flex: 0 0 82%;
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.home-work-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.home-work-grid h3 {
+  margin-top: 12px;
+  font: 600 24px/30px 'Cormorant Garamond', Georgia, serif;
+  overflow-wrap: anywhere;
+}
+
+.home-work-grid p,
+.home-process-steps p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.625;
+}
+
+.home-work-grid p { line-height: 20px; }
+
+.home-process-steps {
+  display: grid;
+  margin-top: 32px;
+  list-style: none;
+}
+
+.home-process-steps li {
+  display: flex;
+  gap: 20px;
+  padding-bottom: 32px;
+}
+
+.home-process-steps li > div:last-child { padding-top: 4px; }
+.home-process-steps h3 { font: 500 16px/24px 'Inter', 'Arimo', sans-serif; }
+
+.home-process-marker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.home-process-marker span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid;
+  border-radius: 50%;
+  color: #77553c;
+  font: 600 18px/1 'Cormorant Garamond', Georgia, serif;
+}
+
+.home-process-steps li:not(:last-child) .home-process-marker::after {
+  position: absolute;
+  top: 44px;
+  bottom: 0;
+  width: 1px;
+  background: #d9d0c2;
+  content: '';
+}
+
+@media (min-width: 768px) {
+  .home-project-section h2 { font-size: 48px; line-height: 48px; }
+  .home-work-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+  .home-work-grid article:first-child { grid-column: 1 / -1; }
+  .home-work-grid img { aspect-ratio: 4 / 3; }
+  .home-work-grid article:first-child img { aspect-ratio: 16 / 7; }
+
+  .home-process-steps { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 32px; }
+  .home-process-steps li { display: block; padding-bottom: 0; }
+  .home-process-steps li > div:last-child { padding-top: 0; }
+  .home-process-marker { flex-direction: row; margin-bottom: 16px; }
+  .home-process-steps li:not(:last-child) .home-process-marker::after {
+    position: static;
+    flex: 1;
+    height: 1px;
+    margin-left: 12px;
+  }
+}

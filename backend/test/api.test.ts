@@ -7,6 +7,7 @@ import { app } from '../src/app.ts'
 import { env } from '../src/config/env.ts'
 import { db } from '../src/database/prisma-client.ts'
 import fixture from '../prisma/services.json' with { type: 'json' }
+import notice from '../prisma/enquiry-notice.json' with { type: 'json' }
 
 const server = app.listen(0, '127.0.0.1')
 let base: string
@@ -46,6 +47,11 @@ test('APP_ORIGIN selects the browser host and authorizes admin writes', { skip: 
     method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: '{}', redirect: 'manual',
   })
   assert.equal((await login(canonical)).status, 400)
+  const unsupported = await fetch(`${base}/api/admin/login`, {
+    method: 'POST', headers: { Origin: canonical, 'Content-Type': 'application/json; charset=iso-8859-1' }, body: '{}',
+  })
+  assert.equal(unsupported.status, 415)
+  assert.equal((await unsupported.json()).error.code, 'INVALID_REQUEST')
   assert.equal((await login(env.ADMIN_ORIGIN && env.ADMIN_ORIGIN !== canonical ? env.ADMIN_ORIGIN : 'https://alternate.example')).status, 403)
 })
 
@@ -58,6 +64,9 @@ test('health and the ordered public catalogue are served from PostgreSQL', async
   const catalogue = await fetch(`${base}/api/services`)
   assert.equal(catalogue.status, 200)
   assert.equal(catalogue.headers.get('cache-control'), 'private, no-cache')
+  const version = await fetch(`${base}/api/cache-version`)
+  assert.equal(version.headers.get('cache-control'), 'no-store')
+  assert.equal((await version.json()).data, catalogue.headers.get('x-cache-version'))
   const records = await db.service.findMany({ orderBy: { position: 'asc' } })
   const expected = fixture.map(({ process, faqs, relatedSlugs, ...service }, position) => {
     const record = records[position]
@@ -69,7 +78,7 @@ test('health and the ordered public catalogue are served from PostgreSQL', async
       position,
       createdAt: record.createdAt.toISOString(),
       updatedAt: record.updatedAt.toISOString(),
-      imageUrl: `/service-photos/${service.id}.webp`,
+      imageUrl: `/service-photos/premium-${service.id}.webp`,
       uncropped: service.uncropped ?? false,
     }
   })
@@ -79,6 +88,7 @@ test('health and the ordered public catalogue are served from PostgreSQL', async
   const detail = await fetch(`${base}/api/services/${id}`)
   assert.equal(detail.status, 200)
   assert.equal(detail.headers.get('cache-control'), 'private, no-cache')
+  assert.equal(detail.headers.get('x-cache-version'), catalogue.headers.get('x-cache-version'))
   const tag = detail.headers.get('etag')
   assert.ok(tag)
   assert.equal((await fetch(`${base}/api/services/${id}`, { headers: { 'If-None-Match': tag, 'Cache-Control': 'max-age=0' } })).status, 304)
@@ -86,7 +96,7 @@ test('health and the ordered public catalogue are served from PostgreSQL', async
     success: true,
     data: {
       ...expected[0], process, faqs,
-      gallery: [], projects: [],
+      gallery: [], projects: [], subServices: [],
       relatedServices: relatedSlugs.map((slug) => expected.find((entry) => entry.slug === slug)),
     },
   })
@@ -118,6 +128,7 @@ test('a deployed frontend origin is allowed without credentialed CORS', async ()
     const response = await fetch(`${base}/api/services`, { headers: { Origin: origin } })
     assert.equal(response.headers.get('access-control-allow-origin'), origin === allowed ? allowed : null)
     assert.equal(response.headers.get('access-control-allow-credentials'), null)
+    if (origin === allowed) assert.match(response.headers.get('access-control-expose-headers') ?? '', /x-cache-version/i)
     await response.body?.cancel()
     const preflight = await fetch(`${base}/api/services/${fixture[0].id}/enquiries`, {
       method: 'OPTIONS',
@@ -135,17 +146,28 @@ test('service enquiries validate input, store one receipt across retries and lim
     data: { slug: `enquiry-test-${randomUUID()}`, title: 'Archived service', summary: '', intro: '', items: [], archivedAt: new Date() },
   })
   const submissionId = randomUUID()
+  const emailSubmissionId = randomUUID()
   t.after(async () => {
-    await db.enquiry.deleteMany({ where: { submissionId } })
+    await db.enquiry.deleteMany({ where: { submissionId: { in: [submissionId, emailSubmissionId] } } })
     await db.service.delete({ where: { id: archived.id } })
     await db.enquiryRateLimit.deleteMany()
   })
-  const data = { submissionId, name: 'Test customer', phone: '+91 90000 00000', location: 'Kochi', message: 'Interior design for one room.' }
+  await db.enquiryRateLimit.deleteMany()
+  const data = { submissionId, name: '  Sample Customer  ', phone: '+91 90000 00000', message: 'Interior design for one room.', replyConsent: notice.version }
   const path = (slug = service.slug) => `${base}/api/services/${slug}/enquiries`
   const post = (body: object, slug?: string) => fetch(path(slug), {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   })
   assert.equal((await fetch(path(), { method: 'POST', body: 'name=Test' })).status, 415)
+  for (const invalid of [
+    { replyConsent: undefined }, { replyConsent: 'older-notice' }, { phone: undefined },
+    { email: 'test@example.test' }, { phone: '000' }, { message: 'a'.repeat(1001) },
+    { location: 'Unneeded address' }, { website: 'https://spam.invalid' },
+  ]) {
+    assert.equal((await post({ ...data, ...invalid })).status, 400)
+  }
+  assert.equal(await db.enquiry.count({ where: { submissionId } }), 0)
+  await db.enquiryRateLimit.deleteMany()
   const receipts = await Promise.all([post(data), post(data)])
   assert.deepEqual(receipts.map(({ status }) => status).sort(), [200, 201])
   for (const receipt of receipts) {
@@ -154,18 +176,31 @@ test('service enquiries validate input, store one receipt across retries and lim
   }
   const saved = await db.enquiry.findUniqueOrThrow({ where: { submissionId } })
   assert.equal(saved.serviceId, service.id)
-  assert.equal(saved.location, data.location)
+  assert.equal(saved.name, 'Sample Customer')
+  assert.equal(saved.location, null)
   assert.equal(saved.email, null)
+  assert.equal(saved.phone, data.phone)
   assert.equal(saved.status, 'NEW')
+  assert.equal(saved.consentPurpose, notice.purpose)
+  assert.equal(saved.consentNoticeVersion, notice.version)
+  assert.ok(saved.consentAt)
+  assert.equal((await post(data)).status, 200)
+  assert.deepEqual((await db.enquiry.findUniqueOrThrow({ where: { submissionId } })).consentAt, saved.consentAt)
+  assert.equal((await post({ ...data, submissionId: emailSubmissionId, name: undefined, phone: undefined, email: 'fixture@example.test' })).status, 201)
+  const emailOnly = await db.enquiry.findUniqueOrThrow({ where: { submissionId: emailSubmissionId } })
+  assert.equal(emailOnly.phone, null)
+  assert.equal(emailOnly.email, 'fixture@example.test')
+  assert.equal(emailOnly.name, null)
   assert.equal((await post({ ...data, message: 'Different enquiry' })).status, 409)
-  assert.equal((await post({ ...data, phone: '000' })).status, 400)
-  assert.equal((await post({ ...data, website: 'https://spam.invalid' })).status, 400)
   assert.equal((await post({ ...data, submissionId: randomUUID() }, 'missing-service')).status, 404)
   assert.equal((await post({ ...data, submissionId: randomUUID() }, archived.slug)).status, 404)
   assert.equal((await post({ ...data, message: 'a'.repeat(17000) })).status, 413)
   const limited = await post(data)
   assert.equal(limited.status, 429)
   assert.ok(Number(limited.headers.get('retry-after')) > 0)
-  assert.equal(await db.enquiry.count({ where: { name: data.name, phone: data.phone } }), 1)
+  assert.equal(await db.enquiry.count({ where: { submissionId } }), 1)
   assert.equal((await fetch(path())).status, 404)
+  await db.enquiryRateLimit.deleteMany()
+  assert.equal((await post({ ...data, name: ' ' })).status, 400)
+  assert.equal((await post({ ...data, name: 'Different Customer' })).status, 409)
 })
