@@ -21,7 +21,10 @@ export function Failed({ error, retry }) {
 }
 
 export function useResource(path, onExpired) {
-  const [result, setResult] = useState({ loading: true })
+  const [result, setResult] = useState(() => {
+    const data = adminCache.peek(path)
+    return data === undefined ? { loading: true } : { data }
+  })
   const [version, setVersion] = useState(0)
 
   useEffect(() => {
@@ -34,10 +37,12 @@ export function useResource(path, onExpired) {
       }).catch((error) => {
         if (!active || current !== sequence || error.name === 'AbortError') return
         if (error.status === 401) onExpired()
-        else setResult((previous) => previous.data !== undefined ? previous : { error: error.message })
+        else setResult((previous) => previous.data !== undefined
+          ? { data: previous.data, refreshError: error.message }
+          : { error: error.message })
       })
     }
-    refresh(version > 0)
+    refresh()
     const unwatch = adminCache.watch(refresh)
     return () => { active = false; unwatch() }
   }, [path, version, onExpired])
@@ -50,10 +55,19 @@ export function useResource(path, onExpired) {
 }
 
 export function Resource({ path, onExpired, children }) {
-  const result = useResource(path, onExpired)
+  return <ResourceResult result={useResource(path, onExpired)}>{children}</ResourceResult>
+}
+
+export function ResourceResult({ result, children }) {
   if (result.loading) return <Loading />
   if (result.error) return <Failed error={result.error} retry={result.reload} />
-  return children(result.data, result.reload)
+  return <>
+    {result.refreshError && <div className="load-error">
+      <Notice error>Could not refresh the cached data. {result.refreshError}</Notice>
+      <button className="button" onClick={result.reload}>Try again</button>
+    </div>}
+    {children(result.data, result.reload)}
+  </>
 }
 
 export function useSave(onExpired) {

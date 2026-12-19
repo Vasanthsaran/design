@@ -78,14 +78,60 @@ test('admin cache is memory-only and checks server versions on reuse', async (t)
   })
   const cache = createResourceCache('admin')
   assert.deepEqual(await cache.read('/enquiries'), { private: 'one' })
+  assert.deepEqual(cache.peek('/enquiries'), { private: 'one' })
+  assert.equal(createResourceCache('admin').peek('/enquiries'), undefined)
   assert.deepEqual(await cache.read('/enquiries'), { private: 'one' })
   assert.equal(reads, 1)
   assert.deepEqual(Object.keys(storage), [])
   version = 'two'
   assert.deepEqual(await cache.read('/enquiries'), { private: 'two' })
   cache.clear()
+  assert.equal(cache.peek('/enquiries'), undefined)
   assert.deepEqual(await cache.read('/enquiries'), { private: 'two' })
   assert.equal(reads, 3)
+})
+
+test('admin snapshots survive data invalidation until revalidated, but never survive session changes', async (t) => {
+  const storage = browser(t)
+  let version = 'first'
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) return payload(version)
+    return payload({ version, url }, version)
+  })
+  const cache = createResourceCache('admin')
+  await Promise.all(['/dashboard', '/enquiries', '/projects', '/services', '/media', '/settings'].map((path) => cache.read(path)))
+  version = 'second'
+  await cache.read('/enquiries')
+  assert.equal(cache.peek('/dashboard').version, 'first')
+  assert.equal(cache.peek('/enquiries').version, 'second')
+  notifyCacheChange(['admin'])
+  assert.equal(cache.peek('/dashboard').version, 'first')
+  assert.equal(cache.peek('/enquiries').version, 'second')
+  await cache.read('/dashboard')
+  assert.equal(cache.peek('/dashboard').version, 'second')
+  notifyCacheChange(['admin', 'admin-session'])
+  assert.equal(cache.peek('/dashboard'), undefined)
+  assert.equal(cache.peek('/enquiries'), undefined)
+  assert.ok(Object.keys(storage).every((key) => key === 'gharone:cache-change'))
+})
+
+test('expired admin sessions discard every cached workspace resource', async (t) => {
+  const storage = browser(t)
+  let authenticated = true
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (!authenticated) return Response.json({ success: false }, { status: 401 })
+    if (url.endsWith('/cache-version')) return payload('session')
+    return payload({ private: url }, 'session')
+  })
+  const cache = createResourceCache('admin')
+  await Promise.all(['/dashboard', '/enquiries', '/projects', '/services', '/media', '/settings'].map((path) => cache.read(path)))
+  assert.ok(cache.peek('/dashboard'))
+  assert.ok(cache.peek('/enquiries'))
+  authenticated = false
+  await assert.rejects(cache.read('/dashboard'), { status: 401 })
+  assert.equal(cache.peek('/dashboard'), undefined)
+  assert.equal(cache.peek('/enquiries'), undefined)
+  assert.deepEqual(Object.keys(storage), [])
 })
 
 test('a response from before invalidation cannot repopulate the public cache', async (t) => {

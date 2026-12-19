@@ -1,17 +1,19 @@
-import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { Component, useCallback, useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adminApi, adminCache } from './adminApi.js'
+import { adminApi, adminCache, prefetchAdminWorkspace } from './adminApi.js'
+import { watchCacheChanges } from '../shared/resourceCache.js'
 import { Failed, Feedback, Field, Loading, Notice, useSave } from './workspace-ui.jsx'
 import './admin-workspace.css'
 import './overview.css'
 import { OverviewHeader, OverviewNav } from './overview-ui.jsx'
+import { useWebsiteStatus } from './useWebsiteStatus.js'
 
-const BusinessSettings = lazy(() => import('./screens/BusinessSettings.jsx').then(({ BusinessSettings }) => ({ default: BusinessSettings })))
-const Dashboard = lazy(() => import('./screens/Dashboard.jsx').then(({ Dashboard }) => ({ default: Dashboard })))
-const Enquiries = lazy(() => import('./screens/Enquiries.jsx').then(({ Enquiries }) => ({ default: Enquiries })))
-const MediaLibrary = lazy(() => import('./screens/MediaLibrary.jsx').then(({ MediaLibrary }) => ({ default: MediaLibrary })))
-const ProjectEditor = lazy(() => import('./screens/ProjectEditor.jsx').then(({ ProjectEditor }) => ({ default: ProjectEditor })))
-const Services = lazy(() => import('./screens/Services.jsx').then(({ Services }) => ({ default: Services })))
+import { BusinessSettings } from './screens/BusinessSettings.jsx'
+import { Dashboard } from './screens/Dashboard.jsx'
+import { Enquiries } from './screens/Enquiries.jsx'
+import { MediaLibrary } from './screens/MediaLibrary.jsx'
+import { ProjectEditor } from './screens/ProjectEditor.jsx'
+import { Services } from './screens/Services.jsx'
 
 const pages = {
   dashboard: ['Studio overview', 'Manage your projects, services and customer enquiries in one place.'],
@@ -72,11 +74,26 @@ function Login({ flash, onLogin }) {
 
 function Workspace({ admin, onExpired, onLogout }) {
   const [route, setRoute] = useState(currentPage)
+  const websiteStatus = useWebsiteStatus()
   const [page, detail] = route.split('/')
   const [status, save] = useSave(onExpired)
   const heading = useRef()
   const focusOnNavigation = useRef(false)
   const serviceGuard = useRef(null)
+
+  useEffect(() => {
+    let active = true
+    const prefetch = () => {
+      prefetchAdminWorkspace().catch((error) => {
+        if (active && error.status === 401) onExpired()
+      })
+    }
+    const timer = window.setTimeout(prefetch, 300)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+  }, [onExpired])
 
   const confirmLeave = useCallback(() => {
     const guard = serviceGuard.current
@@ -126,7 +143,7 @@ function Workspace({ admin, onExpired, onLogout }) {
         heading.current?.focus()
       }}>Skip to content</a>
       <div className={'workspace' + (page === 'dashboard' ? ' overview-workspace' : '')}>
-        {page === 'dashboard' && <OverviewHeader admin={admin} busy={status.busy} logout={logout} />}
+        {page === 'dashboard' && <OverviewHeader websiteStatus={websiteStatus} admin={admin} busy={status.busy} logout={logout} />}
         <aside className="sidebar">
           <div className="sidebar-brand">
             <a href="#dashboard" className="wordmark">Ghar One</a>
@@ -141,7 +158,7 @@ function Workspace({ admin, onExpired, onLogout }) {
         </aside>
         <main id="admin-content" className="workspace-main">
           {page !== 'dashboard' && <>
-            <div className="mobile-bar"><OverviewHeader admin={admin} busy={status.busy} logout={logout} utilities /></div>
+            <div className="mobile-bar"><OverviewHeader websiteStatus={websiteStatus} admin={admin} busy={status.busy} logout={logout} utilities /></div>
             <header className="account">
               <span>{admin.email}</span>
               <button className="button" disabled={status.busy} onClick={logout}>{status.busy ? 'Signing out…' : 'Sign out'}</button>
@@ -152,14 +169,14 @@ function Workspace({ admin, onExpired, onLogout }) {
             <h1 ref={heading} tabIndex={-1}>{title}</h1>
             <p>{description}</p>
           </div>
-          <ScreenBoundary key={page}><Suspense fallback={<Loading />}>
+          <ScreenBoundary key={page}>
             {page === 'dashboard' && <Dashboard onExpired={onExpired} />}
             {page === 'projects' && <ProjectEditor onExpired={onExpired} createNew={detail === 'new'} />}
             {page === 'services' && <Services onExpired={onExpired} guard={serviceGuard} confirmLeave={confirmLeave} />}
             {page === 'media' && <MediaLibrary onExpired={onExpired} />}
             {page === 'enquiries' && <Enquiries onExpired={onExpired} selectedId={detail} />}
             {page === 'settings' && <BusinessSettings onExpired={onExpired} />}
-          </Suspense></ScreenBoundary>
+          </ScreenBoundary>
         </main>
         <OverviewNav page={page} />
       </div>
@@ -176,20 +193,30 @@ function App() {
   }, [])
 
   useEffect(() => {
-    function restore(event) {
-      if (!event.persisted) return
+    function recheckSession() {
       adminCache.clear()
       setState({ loading: true })
       setAttempt((current) => current + 1)
     }
+    function restore(event) {
+      if (event.persisted) recheckSession()
+    }
+    const unwatch = watchCacheChanges((scopes) => {
+      if (scopes?.includes('admin-session')) recheckSession()
+    })
     window.addEventListener('pageshow', restore)
-    return () => window.removeEventListener('pageshow', restore)
+    return () => {
+      window.removeEventListener('pageshow', restore)
+      unwatch()
+    }
   }, [])
 
   useEffect(() => {
     const controller = new AbortController()
-    adminApi('/session', { signal: controller.signal }).then((admin) => setState({ admin })).catch((error) => {
-      if (error.name !== 'AbortError') setState(error.status === 401 ? {} : { error: error.message })
+    adminApi('/session', { signal: controller.signal }).then((admin) => {
+      if (!controller.signal.aborted) setState({ admin })
+    }).catch((error) => {
+      if (!controller.signal.aborted && error.name !== 'AbortError') setState(error.status === 401 ? {} : { error: error.message })
     })
     return () => controller.abort()
   }, [attempt])

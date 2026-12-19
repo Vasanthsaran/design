@@ -1,4 +1,4 @@
-import { Resource } from '../workspace-ui.jsx'
+import { ResourceResult, useResource } from '../workspace-ui.jsx'
 import { OverviewIcon } from '../overview-ui.jsx'
 
 const statusLabels = { NEW: 'New', IN_PROGRESS: 'In progress', CLOSED: 'Closed' }
@@ -66,17 +66,19 @@ function ServiceDemand({ enquiries }) {
 }
 
 export function Dashboard({ onExpired }) {
+  const dashboard = useResource('/dashboard', onExpired)
+  const enquiriesResult = useResource('/enquiries', onExpired)
   return <div className="overview">
     <div className="overview-actions">
       <a href="#projects/new">Upload Project</a>
       <a href="#services">Manage Services</a>
     </div>
-    <Resource path="/dashboard" onExpired={onExpired}>{(data) =>
-      <Resource path="/enquiries" onExpired={onExpired}>{(enquiries) => <>
+    <ResourceResult result={dashboard}>{(data) =>
+      <ResourceResult result={enquiriesResult}>{(enquiries) => <>
         <Metrics data={data} enquiries={enquiries} />
         <RecentEnquiries enquiries={enquiries} />
         <ServiceDemand enquiries={enquiries} />
-      </>}</Resource>
-    }</Resource>
+      </>}</ResourceResult>
+    }</ResourceResult>
   </div>
 }

@@ -2,6 +2,14 @@ import { createResourceCache, notifyCacheChange } from '../shared/resourceCache.
 
 export const adminCache = createResourceCache('admin')
 
+const workspaceResources = ['/dashboard', '/enquiries', '/services', '/projects', '/media', '/settings']
+
+export async function prefetchAdminWorkspace() {
+  const results = await Promise.allSettled(workspaceResources.map((path) => adminCache.read(path)))
+  const expired = results.find((result) => result.status === 'rejected' && result.reason.status === 401)
+  if (expired) throw expired.reason
+}
+
 export async function adminApi(path, { method = 'GET', data, file, signal } = {}) {
   const timeout = AbortSignal.timeout?.(file ? 45_000 : 15_000)
   const response = await fetch(`/api/admin${path}`, {
@@ -26,9 +34,12 @@ export async function adminApi(path, { method = 'GET', data, file, signal } = {}
       status: response.status,
     })
   }
-  if (method !== 'GET') {
+  if (path === '/login' || path === '/logout') {
+    adminCache.clear()
+    notifyCacheChange(['admin', 'admin-session'], { otherTabsOnly: true })
+  } else if (method !== 'GET') {
     const publicChange = /^\/(services|projects|media|settings)(?:\/|$)/.test(path)
-    notifyCacheChange(publicChange ? ['admin', 'public'] : ['admin'], { otherTabsOnly: path === '/logout' })
+    notifyCacheChange(publicChange ? ['admin', 'public'] : ['admin'])
   }
   return payload.data
 }

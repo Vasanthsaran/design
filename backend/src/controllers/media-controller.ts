@@ -12,10 +12,13 @@ import { mediaStorage } from '../services/media-storage.ts'
 import { thumbnailWebp, uploadWebp, webpContentType } from '../services/media-image.ts'
 import { mediaQuery, publicMediaReferences } from '../services/public-media.ts'
 import { validate } from './workspace-controller.ts'
-import { cachedEndpoint } from '../services/cache.ts'
+import { cachedData, cachedEndpoint } from '../services/cache.ts'
 
 const mediaFields = { id: true, name: true, contentType: true, publicPath: true, createdAt: true } as const
 const supported = ['image/jpeg', 'image/png', webpContentType] as const
+// The version cache holds at most 128 entries. Limit each cached original
+// to 256 KiB so private image bytes cannot dominate server memory.
+const maxCachedImageBytes = 256 * 1024
 let activeImageJobs = 0
 const waitingThumbnails: Array<() => void> = []
 
@@ -79,17 +82,43 @@ export const uploadMedia: RequestHandler = async (request, response) => {
   }
 }
 
-async function sendObject(request: Request, response: Response, asset: { objectKey: string | null; contentType: string } | null, publicImage = false, width?: number) {
+async function sendObject(request: Request, response: Response, asset: { objectKey: string | null; contentType: string; sizeBytes?: bigint | null } | null, publicImage = false, width?: number) {
   if (!asset?.objectKey) throw new HttpError(404, 'MEDIA_NOT_FOUND', 'Image not found.')
   if (!mediaStorage) throw new HttpError(503, 'STORAGE_UNAVAILABLE', 'Image storage is unavailable.')
   const contentType = z.enum(supported).safeParse(asset.contentType)
   if (!contentType.success) throw new HttpError(404, 'MEDIA_NOT_FOUND', 'Image not found.')
   const signal = AbortSignal.timeout(15_000)
-  const object = await mediaStorage.get(asset.objectKey, signal).catch((error: unknown) => {
-    if (error instanceof NoSuchKey) throw new HttpError(404, 'MEDIA_NOT_FOUND', 'Image not found.')
-    throw new HttpError(502, 'MEDIA_UNAVAILABLE', 'The image could not be loaded.')
-  })
-  if (!(object.Body instanceof Readable)) throw new HttpError(502, 'MEDIA_UNAVAILABLE', 'The image could not be loaded.')
+  const key = asset.objectKey
+  const storage = mediaStorage
+  async function getObject() {
+    const object = await storage.get(key, signal).catch((error: unknown) => {
+      if (error instanceof NoSuchKey) throw new HttpError(404, 'MEDIA_NOT_FOUND', 'Image not found.')
+      throw new HttpError(502, 'MEDIA_UNAVAILABLE', 'The image could not be loaded.')
+    })
+    if (!(object.Body instanceof Readable)) throw new HttpError(502, 'MEDIA_UNAVAILABLE', 'The image could not be loaded.')
+    return { ...object, Body: object.Body }
+  }
+
+  // Keep private image responses no-store. Repeated authenticated requests for
+  // small originals can reuse the bytes in the server's versioned memory cache.
+  if (!publicImage && asset.sizeBytes != null && asset.sizeBytes <= BigInt(maxCachedImageBytes)) {
+    const bytes = await cachedData(response, 'admin', `image:${key}`, async () => {
+      const { Body, ContentLength } = await getObject()
+      try {
+        if (ContentLength == null || ContentLength > maxCachedImageBytes) return null
+        return Buffer.from(await Body.transformToByteArray())
+      } finally {
+        Body.destroy()
+      }
+    })
+    if (bytes) {
+      response.set('Content-Type', contentType.data)
+      response.set('Content-Length', String(bytes.length))
+      response.end(request.method === 'HEAD' ? undefined : bytes)
+      return
+    }
+  }
+  const object = await getObject()
   const body = object.Body
   try {
     if (publicImage) {
@@ -132,9 +161,10 @@ async function sendObject(request: Request, response: Response, asset: { objectK
 
 export const getAdminImage: RequestHandler = async (request, response) => {
   const id = validate(z.uuid(), request.params.id)
-  await sendObject(request, response, await db.mediaAsset.findUnique({
-    where: { id }, select: { objectKey: true, contentType: true },
+  const asset = await cachedData(response, 'admin', `media-asset:${id}`, () => db.mediaAsset.findUnique({
+    where: { id }, select: { objectKey: true, contentType: true, sizeBytes: true },
   }))
+  await sendObject(request, response, asset)
 }
 
 export const getPublicImage: RequestHandler = async (request, response) => {

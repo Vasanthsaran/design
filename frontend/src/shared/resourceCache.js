@@ -20,6 +20,20 @@ export function notifyCacheChange(scopes, { otherTabsOnly = false } = {}) {
   if (!otherTabsOnly) window.dispatchEvent(new CustomEvent(changeEvent, { detail: scopes }))
 }
 
+export function watchCacheChanges(changed) {
+  const local = (event) => changed(event.detail)
+  const storage = (event) => {
+    if (event.key !== changeKey || !event.newValue) return
+    try { changed(JSON.parse(event.newValue).scopes) } catch { /* Ignore malformed notifications. */ }
+  }
+  window.addEventListener(changeEvent, local)
+  window.addEventListener('storage', storage)
+  return () => {
+    window.removeEventListener(changeEvent, local)
+    window.removeEventListener('storage', storage)
+  }
+}
+
 async function request(url, scope) {
   const response = await fetch(url, {
     cache: url.endsWith('/cache-version') || scope === 'admin' ? 'no-store' : 'no-cache',
@@ -39,11 +53,12 @@ async function request(url, scope) {
 export function createResourceCache(scope) {
   const base = scope === 'public' ? '/api' : '/api/admin'
   const entries = new Map()
+  const adminSnapshots = new Map()
   const pending = new Map()
   const listeners = new Set()
   let version, checking, generation = 0
 
-  function clear() {
+  function invalidate() {
     generation++
     entries.clear()
     pending.clear()
@@ -51,22 +66,28 @@ export function createResourceCache(scope) {
     checking = undefined
   }
 
+  function clear() {
+    invalidate()
+    adminSnapshots.clear()
+  }
+
   function changed(scopes) {
     if (!scopes?.includes(scope)) return
-    clear()
+    if (scope === 'admin' && !scopes.includes('admin-session')) invalidate()
+    else clear()
     for (const refresh of listeners) refresh(scope === 'public')
   }
 
-  window.addEventListener(changeEvent, (event) => changed(event.detail))
-  window.addEventListener('storage', (event) => {
-    if (event.key !== changeKey || !event.newValue) return
-    try { changed(JSON.parse(event.newValue).scopes) } catch { /* Ignore malformed notifications. */ }
-  })
+  watchCacheChanges(changed)
 
-  function peek(path, valid) {
-    if (scope !== 'public') return
+  function peek(path, valid = () => true) {
     const data = entries.get(path)
     if (data !== undefined && valid(data)) return data
+    if (scope === 'admin') {
+      const snapshot = adminSnapshots.get(path)
+      return snapshot !== undefined && valid(snapshot) ? snapshot : undefined
+    }
+    if (scope !== 'public') return
     try {
       const keys = version ? [publicPrefix + version + ':' + path] : Object.keys(localStorage).filter(
         (key) => key.startsWith(publicPrefix) && key.endsWith(':' + path),
@@ -90,6 +111,9 @@ export function createResourceCache(scope) {
         if (scope === 'public') removePublicEntries(version)
       }
       return data
+    }).catch((error) => {
+      if (scope === 'admin' && error.status === 401 && started === generation) clear()
+      throw error
     }).finally(() => { if (checking === task) checking = undefined })
     checking = task
     return task
@@ -124,7 +148,10 @@ export function createResourceCache(scope) {
         if (!valid(result.data)) throw new Error('Invalid cached response')
         entries.set(path, result.data)
         if (entries.size > 64) entries.delete(entries.keys().next().value)
-        if (scope === 'public') {
+        if (scope === 'admin') {
+          adminSnapshots.set(path, result.data)
+          if (adminSnapshots.size > 64) adminSnapshots.delete(adminSnapshots.keys().next().value)
+        } else if (scope === 'public') {
           try {
             localStorage.setItem(key, JSON.stringify(result.data))
             const keys = Object.keys(localStorage).filter((name) => name.startsWith(publicPrefix))

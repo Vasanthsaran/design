@@ -75,6 +75,10 @@
   background: #9FF6AF;
   color: #00210B;
 }
+.overview-live { white-space: nowrap; }
+.overview-live.status-checking { background: #EDE0D8; color: #4D453F; }
+.overview-live.status-degraded { background: #FFDBCA; color: #793900; }
+.overview-live.status-offline { background: #FFDAD6; color: #93000A; }
 .overview-live svg { width: 12px; height: 12px; }
 .overview-profile { position: relative; }
 .overview-avatar {
