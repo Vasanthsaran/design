@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { addAbortSignal, Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { NoSuchKey } from '@aws-sdk/client-s3'
+import { NoSuchKey, S3ServiceException } from '@aws-sdk/client-s3'
 import type { Request, RequestHandler, Response } from 'express'
 import { z } from 'zod'
 import { log } from '../config/logger.ts'
@@ -65,7 +65,16 @@ export const uploadMedia: RequestHandler = async (request, response) => {
     throw new HttpError(415, 'INVALID_IMAGE', 'Choose a valid JPEG, PNG or WebP image up to 32 megapixels.')
   }))
   const objectKey = `media/${randomUUID()}.webp`
-  await mediaStorage.put(objectKey, webp, webpContentType)
+  try {
+    await mediaStorage.put(objectKey, webp, webpContentType)
+  } catch (error) {
+    log('error', 'media_upload_storage_failed', {
+      requestId: response.getHeader('X-Request-Id'),
+      errorName: error instanceof Error ? error.name : undefined,
+      storageStatus: error instanceof S3ServiceException ? error.$metadata.httpStatusCode : undefined,
+    })
+    throw new HttpError(502, 'STORAGE_WRITE_FAILED', 'Image storage could not save the photo. Please try again shortly.')
+  }
   try {
     const saved = await recordChange('Uploaded image', (tx) => tx.mediaAsset.create({
       data: { name: webpName, objectKey, contentType: webpContentType, sizeBytes: webp.length },

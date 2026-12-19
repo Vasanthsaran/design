@@ -395,8 +395,17 @@ test('admin endpoints require a live session and writes require the workspace or
       assert.equal(saved.status, 200)
       const { data: published } = await saved.json()
       assert.equal((await fetch(url)).status, 200)
+      const projectsUrl = base.replace(/\/admin$/, '') + '/projects'
+      const { data: projects } = await (await fetch(projectsUrl)).json()
+      const listed = projects.find((entry: { id: string }) => entry.id === published.id)
+      assert.equal(listed?.title, project.title)
+      const homepageCover = await fetch(new URL(listed.photo.imageUrl, projectsUrl))
+      assert.equal(homepageCover.status, 200)
+      assert.equal((await sharp(Buffer.from(await homepageCover.arrayBuffer())).metadata()).format, 'webp')
       assert.equal((await write(`/projects/${published.id}`, 'PUT', { ...project, status: 'draft' })).status, 200)
       assert.equal((await fetch(url)).status, 404)
+      const { data: drafts } = await (await fetch(projectsUrl)).json()
+      assert.ok(!drafts.some((entry: { id: string }) => entry.id === published.id))
     } finally {
       await db.project.deleteMany({ where: { slug } })
       await db.service.deleteMany({ where: { slug } })

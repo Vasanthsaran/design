@@ -20,12 +20,20 @@ export function useRecentProjects(projects) {
         if (project.published !== true || project.upcoming || !project.title?.trim() || !project.photo?.imageUrl) continue
 
         const image = new Image()
-        image.src = project.photo.imageUrl
+        const { imageUrl } = project.photo
+        image.src = imageUrl
         try {
           await image.decode()
           ready.push(project)
         } catch {
-          // An unavailable cover makes the project ineligible.
+          // A newly uploaded cover may be available before its thumbnail is ready.
+          const original = imageUrl.replace(/^(\/api\/media\/[^?]+)\?width=(480|960)$/, '$1')
+          if (original === imageUrl || !active) continue
+          image.src = original
+          try {
+            await image.decode()
+            ready.push({ ...project, photo: { ...project.photo, imageUrl: original } })
+          } catch { /* An unavailable original makes the project ineligible. */ }
         }
       }
       if (active) setResult({ projects, ready })
