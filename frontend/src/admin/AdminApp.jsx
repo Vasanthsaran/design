@@ -5,6 +5,7 @@ import { watchCacheChanges } from '../shared/resourceCache.js'
 import { Failed, Feedback, Field, Loading, Notice, useSave } from './workspace-ui.jsx'
 import './admin-workspace.css'
 import './overview.css'
+import './services-admin.css'
 import { adminDisplayName, OverviewHeader, OverviewNav } from './overview-ui.jsx'
 import { useWebsiteStatus } from './useWebsiteStatus.js'
 
@@ -18,7 +19,7 @@ import { Services } from './screens/Services.jsx'
 const pages = {
   dashboard: ['Studio overview', 'Manage your projects, services and customer enquiries in one place.'],
   projects: ['Projects', 'Manage project details, cover images and publication status.'],
-  services: ['Services', 'Manage the services visitors see on the Ghar One website.'],
+  services: ['Manage Services', 'Manage your construction, interiors, and home service offerings in one place.'],
   media: ['Media Library', 'Store images for your projects and services.'],
   enquiries: ['Enquiries', 'Review messages and track their status.'],
   settings: ['Settings', 'Update the business details shown on your website.'],
@@ -132,6 +133,7 @@ function Workspace({ admin, onExpired, onLogout }) {
   }, [route])
 
   const [title, description] = pages[page]
+  const overviewLayout = page === 'dashboard' || page === 'services'
   const logout = () => confirmLeave() && save(async () => {
     await adminApi('/logout', { method: 'POST' })
     onLogout()
@@ -142,8 +144,8 @@ function Workspace({ admin, onExpired, onLogout }) {
         event.preventDefault()
         heading.current?.focus()
       }}>Skip to content</a>
-      <div className={'workspace' + (page === 'dashboard' ? ' overview-workspace' : '')}>
-        {page === 'dashboard' && <OverviewHeader websiteStatus={websiteStatus} admin={admin} busy={status.busy} logout={logout} />}
+      <div className={'workspace' + (overviewLayout ? ' overview-workspace' : '') + (page === 'services' ? ' services-workspace' : '')}>
+        {overviewLayout && <OverviewHeader websiteStatus={websiteStatus} admin={admin} busy={status.busy} logout={logout} utilities={page === 'services'} showAdminLabel={false} />}
         <aside className="sidebar">
           <div className="sidebar-brand">
             <a href="#dashboard" className="wordmark">Ghar One</a>
@@ -151,13 +153,13 @@ function Workspace({ admin, onExpired, onLogout }) {
           </div>
           <nav aria-label="Admin navigation">
             {Object.entries(pages).map(([key, [label]]) => (
-              <a key={key} href={`#${key}`} aria-current={page === key ? 'page' : undefined}>{key === 'dashboard' ? 'Overview' : label}</a>
+              <a key={key} href={`#${key}`} aria-current={page === key ? 'page' : undefined}>{key === 'dashboard' ? 'Overview' : key === 'services' ? 'Services' : label}</a>
             ))}
           </nav>
           <a href="/" className="website-link">View website</a>
         </aside>
         <main id="admin-content" className="workspace-main">
-          {page !== 'dashboard' && <>
+          {!overviewLayout && <>
             <div className="mobile-bar"><OverviewHeader websiteStatus={websiteStatus} admin={admin} busy={status.busy} logout={logout} utilities /></div>
             <header className="account">
               <span>{admin.email}</span>
@@ -165,8 +167,9 @@ function Workspace({ admin, onExpired, onLogout }) {
             </header>
           </>}
           <Feedback state={status} />
-          <div className={page === 'dashboard' ? 'page-heading overview-hero' : 'page-heading'}>
+          <div className={page === 'dashboard' ? 'page-heading overview-hero' : page === 'services' ? 'page-heading services-hero overview-hero' : 'page-heading'}>
             {page === 'dashboard' && <span className="overview-hero-label">Admin dashboard</span>}
+            {page === 'services' && <span className="overview-hero-label">Admin · Services</span>}
             <h1 ref={heading} tabIndex={-1}>{page === 'dashboard' ? `Hai, ${adminDisplayName(admin)}` : title}</h1>
             <p>{description}</p>
           </div>

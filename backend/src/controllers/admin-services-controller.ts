@@ -33,6 +33,7 @@ const subServices = z.array(z.strictObject({
 const revision = z.number().int().min(0).max(2147483647)
 const service = z.strictObject({
   title: text(150),
+  category: text(60).optional(),
   slug,
   position: z.number().int().min(0).max(2147483647).optional(),
   revision: revision.optional(),
@@ -60,14 +61,37 @@ const conflict = () => new HttpError(409, 'SERVICE_CHANGED', 'The service catalo
 export const getServices = cachedEndpoint('admin', 'services', async () => {
   const services = await db.service.findMany({
     orderBy: [...orderBy],
-    include: { subServices: { orderBy: { position: 'asc' } }, media: { orderBy: { position: 'asc' }, select: { ...serviceCoverFields, position: true, caption: true } } },
+    include: {
+      subServices: { orderBy: { position: 'asc' } },
+      media: { orderBy: { position: 'asc' }, select: {
+        ...serviceCoverFields, position: true, caption: true, asset: { select: { publicPath: true } },
+      } },
+    },
   })
-  return services.map(({ media, subServices, ...row }) => ({
-    ...row,
-    subServices: subServices.map(({ serviceId, position, ...entry }) => entry),
-    media: media.filter(({ position }) => position === 0).map(({ assetId, alt, uncropped }) => ({ assetId, alt, uncropped })),
-    gallery: media.filter(({ position }) => position > 0).map(({ assetId, alt, caption }) => ({ assetId, alt, caption: caption ?? '' })),
-  }))
+  const draftCoverIds = services.flatMap(({ draft }) => {
+    const cover = (draft as { cover?: { assetId: string } } | null)?.cover
+    return cover ? [cover.assetId] : []
+  })
+  const draftAssets = draftCoverIds.length ? await db.mediaAsset.findMany({
+    where: { id: { in: draftCoverIds } }, select: { id: true, publicPath: true },
+  }) : []
+  const draftPaths = new Map(draftAssets.map(({ id, publicPath }) => [id, publicPath]))
+
+  return services.map(({ media, subServices, ...row }) => {
+    const liveCover = media.find(({ position }) => position === 0)
+    const draft = row.draft as { cover?: { assetId: string; alt: string } | null } | null
+    const cover = draft && draft.cover !== undefined ? draft.cover : liveCover
+    const publicPath = cover && (cover.assetId === liveCover?.assetId ? liveCover.asset.publicPath : draftPaths.get(cover.assetId))
+    const imageUrl = cover ? publicPath ?? (row.published && cover.assetId === liveCover?.assetId
+      ? `/api/media/${cover.assetId}?width=480` : `/api/admin/media/${cover.assetId}`) : null
+    return {
+      ...row,
+      coverImageUrl: imageUrl,
+      subServices: subServices.map(({ serviceId, position, ...entry }) => entry),
+      media: media.filter(({ position }) => position === 0).map(({ assetId, alt, uncropped }) => ({ assetId, alt, uncropped })),
+      gallery: media.filter(({ position }) => position > 0).map(({ assetId, alt, caption }) => ({ assetId, alt, caption: caption ?? '' })),
+    }
+  })
 })
 
 export const saveService: RequestHandler = async (request, response) => {
@@ -121,12 +145,13 @@ export const saveService: RequestHandler = async (request, response) => {
       if (cover && !await tx.mediaAsset.count({ where: { id: cover.assetId } })) {
         throw new HttpError(400, 'INVALID_REFERENCE', 'The selected image no longer exists.')
       }
+      const draftCategory = content.category ?? (current.draft as { category?: string } | null)?.category
       const draftOptions = options ?? (current.draft as { subServices?: Prisma.JsonArray } | null)?.subServices
       const draftGallery = images ?? (current.draft as { gallery?: Prisma.JsonArray } | null)?.gallery
       return tx.service.update({
         ...changes,
         data: {
-          draft: { ...content, cover, ...(draftOptions && { subServices: draftOptions }), ...(draftGallery && { gallery: draftGallery }) },
+          draft: { ...content, ...(draftCategory && { category: draftCategory }), cover, ...(draftOptions && { subServices: draftOptions }), ...(draftGallery && { gallery: draftGallery }) },
           revision: { increment: 1 }, updatedAt: current.updatedAt,
         },
       })

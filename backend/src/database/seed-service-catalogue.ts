@@ -1,6 +1,19 @@
 import { db } from './prisma-client.ts'
 import services from '../../prisma/services.json' with { type: 'json' }
 
+const categories: Record<string, string> = {
+  'construction-works': 'Construction',
+  'interior-designs': 'Interiors',
+  'doors-and-windows': 'Construction',
+  'paint-works': 'Maintenance',
+  'fabrication-works': 'Construction',
+  electrical: 'Maintenance',
+  plumbing: 'Maintenance',
+  'tiles-and-granites': 'Construction',
+  'plans-and-design': 'Design',
+  'services-and-material-supply': 'Supply',
+}
+
 try {
   for (const [position, service] of services.entries()) {
     const { id: slug, alt, uncropped, ...content } = service
@@ -11,6 +24,7 @@ try {
       create: {
         ...content,
         slug,
+        category: categories[slug] ?? 'Uncategorized',
         published: true,
         position,
         media: {

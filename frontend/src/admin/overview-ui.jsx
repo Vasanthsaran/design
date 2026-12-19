@@ -5,6 +5,9 @@ const paths = {
   enquiries: 'M4 4h16l2 11v5H2v-5zM2 15h6l2 3h4l2-3h6',
   services: 'm12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5',
   projects: 'M3 20h18M5 17V9l7-6 7 6v8M9 17v-5h6v5',
+  plus: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 7v10M7 12h10',
+  search: 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15 15l6 6',
+  edit: 'm4 16-1 5 5-1L21 7l-4-4zM14 6l4 4',
   upload: 'M7 19H5a4 4 0 0 1-1-7.9 6 6 0 0 1 11.6-3A5.5 5.5 0 0 1 19 19h-2M12 21V11m-4 4 4-4 4 4',
   demand: 'M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z',
   check: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM7 12l3 3 7-7',
@@ -32,7 +35,7 @@ export function adminDisplayName(admin) {
   return name || 'Admin'
 }
 
-export function OverviewHeader({ admin, busy, logout, websiteStatus, utilities = false }) {
+export function OverviewHeader({ admin, busy, logout, websiteStatus, utilities = false, showAdminLabel = utilities }) {
   const [open, setOpen] = useState(false)
   const profile = useRef(null)
   const trigger = useRef(null)
@@ -57,7 +60,7 @@ export function OverviewHeader({ admin, busy, logout, websiteStatus, utilities =
   const status = websiteStatuses[websiteStatus] ?? websiteStatuses.checking
   const initials = adminDisplayName(admin).split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
   return <header className="overview-header">
-    <div className="overview-brand"><a href="#dashboard">Ghar One</a>{utilities && <span>Admin</span>}</div>
+    <div className="overview-brand"><a href="#dashboard">Ghar One</a>{showAdminLabel && <span>Admin</span>}</div>
     <div className="overview-header-actions">
       <span className={`overview-live status-${websiteStatus}`} role="status" title={status.description} aria-label={status.description}><OverviewIcon name={status.icon} />{status.label}</span>
       <div className="overview-profile" ref={profile}>

@@ -72,7 +72,7 @@ test('admin endpoints require a live session and writes require the workspace or
   const hiddenSlug = `${slug}-hidden`
   const related = await db.service.findFirstOrThrow({ where: { published: true } })
   const payload = {
-    slug, title: 'Test service', summary: 'Short description', intro: 'Detailed description',
+    slug, title: 'Test service', category: 'Construction', summary: 'Short description', intro: 'Detailed description',
     items: ['Offering'], position: 3, published: false,
     process: [['Review', 'Review the brief']], faqs: [['When?', 'After review']],
     relatedSlugs: [hiddenSlug, related.slug, slug],
@@ -86,7 +86,7 @@ test('admin endpoints require a live session and writes require the workspace or
     method, headers: { Cookie: cookie, Origin: clientOrigin, 'Content-Type': 'application/json' }, body: JSON.stringify(values),
   })
   const list = async () => (await (await fetch(`${base}/services`, { headers: { Cookie: cookie } })).json()).data as
-    Awaited<ReturnType<typeof db.service.findMany>>
+    (Awaited<ReturnType<typeof db.service.findMany>>[number] & { coverImageUrl: string | null })[]
   const original = await list()
   const publicCatalogue = base.replace(/\/admin$/, '') + '/services'
   const bySlug = `${publicCatalogue}/${slug}`
@@ -99,6 +99,7 @@ test('admin endpoints require a live session and writes require the workspace or
     assert.equal((await saveService({ ...payload, process: [['Missing description']] })).status, 400)
     assert.equal((await saveService({ ...payload, faqs: [['Question', '   ']] })).status, 400)
     assert.equal((await saveService({ ...payload, position: -1 })).status, 400)
+    assert.equal((await saveService({ ...payload, category: '  ' })).status, 400)
     const badCover = await saveService({ ...payload, cover: { ...cover, assetId: randomUUID() } })
     assert.equal(badCover.status, 400)
     assert.equal((await badCover.json()).error.code, 'INVALID_REFERENCE')
@@ -110,9 +111,12 @@ test('admin endpoints require a live session and writes require the workspace or
     assert.equal((await saveService({ ...payload, slug: hiddenSlug })).status, 200)
     assert.equal((await saveService(payload)).status, 409)
     assert.equal((await fetch(bySlug)).status, 404)
-    assert.equal((await list()).find(({ id }) => id === service.id)?.published, false)
+    const draftRecord = (await list()).find(({ id }) => id === service.id)
+    assert.equal(draftRecord?.published, false)
+    assert.equal(draftRecord?.coverImageUrl, asset.publicPath)
+    assert.equal(draftRecord?.category, 'Construction')
 
-    const { process, faqs, ...legacyPayload } = payload
+    const { process, faqs, category: _category, ...legacyPayload } = payload
     const beforePublish = [await publicVersion(), await adminVersion()]
     assert.equal((await fetch(bySlug)).status, 404)
     assert.equal((await saveService({ ...legacyPayload, published: true, cover }, service.id)).status, 200)
@@ -128,15 +132,20 @@ test('admin endpoints require a live session and writes require the workspace or
     assert.deepEqual(published.relatedServices.map((entry: { slug: string }) => entry.slug), [related.slug])
 
     const publishedRecord = (await list()).find(({ id }) => id === service.id)!
+    assert.equal(publishedRecord.category, 'Construction')
+    assert.equal(publishedRecord.coverImageUrl, asset.publicPath)
     const revision = publishedRecord.revision
     assert.equal((await saveService({ ...payload, slug: slug + '-new' }, service.id)).status, 400)
     assert.equal((await saveService({ ...payload, published: true, intro: '' }, service.id)).status, 400)
 
-    const edits = { ...payload, title: 'Renamed service', items: ['Second offering', 'Offering'], cover: null }
+    const edits = { ...payload, title: 'Renamed service', category: 'Custom design', items: ['Second offering', 'Offering'], cover: null }
     assert.equal((await saveService({ ...edits, saveDraft: true, revision }, service.id)).status, 200)
     const pending = (await list()).find(({ id }) => id === service.id)!
     assert.equal(pending.published, true)
     assert.equal((pending.draft as { title: string }).title, edits.title)
+    assert.equal(pending.category, 'Construction')
+    assert.equal((pending.draft as { category: string }).category, 'Custom design')
+    assert.equal(pending.coverImageUrl, null)
     assert.deepEqual((await (await fetch(bySlug)).json()).data, published)
     const conditional = await fetch(bySlug, {
       headers: { 'If-None-Match': detail.headers.get('etag')!, 'Cache-Control': 'max-age=0' },
@@ -149,6 +158,7 @@ test('admin endpoints require a live session and writes require the workspace or
     assert.equal(renamed.title, edits.title)
     assert.equal(renamed.slug, slug)
     assert.equal(renamed.imageUrl, null)
+    assert.equal((await list()).find(({ id }) => id === service.id)?.category, 'Custom design')
     assert.deepEqual(renamed.items, edits.items)
 
     const previousIds = (await list()).filter((entry) => !entry.archivedAt).map(({ id }) => id)
