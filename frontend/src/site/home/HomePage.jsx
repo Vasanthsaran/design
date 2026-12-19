@@ -118,7 +118,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <SiteFooter business={business} reveal homepage hasRecentWork={recentProjects.length > 0} />
+      <SiteFooter business={business} responsive hasRecentWork={recentProjects.length > 0} />
       <StickyEstimateBar business={business} />
     </>
   )

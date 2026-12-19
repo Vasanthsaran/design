@@ -45,7 +45,7 @@ export async function listServices() {
 export async function listCompletedProjects() {
   const cover = { position: 0, asset: { objectKey: { not: null } } } as const
   const projects = await db.project.findMany({
-    where: { ...completedProject, services: { some: { service: liveService } }, media: { some: cover } },
+    where: { ...completedProject, media: { some: cover } },
     orderBy: [{ position: 'asc' }, { slug: 'asc' }],
     select: {
       id: true, title: true, published: true, upcoming: true,

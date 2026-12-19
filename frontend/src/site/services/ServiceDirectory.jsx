@@ -28,7 +28,7 @@ function ServiceDirectory() {
   }, [services])
 
   return (<>
-    <main className="recent services-directory">
+    <main className="recent services-directory" id="top">
       <div className="frame">
         <header className="detail-topbar">
           <a className="detail-back" href="/#services" aria-label="Back to home">‹</a>
@@ -47,7 +47,7 @@ function ServiceDirectory() {
         </div>
       </div>
     </main>
-    <SiteFooter business={business} />
+    <SiteFooter business={business} responsive />
     <StickyEstimateBar business={business} />
   </>)
 }

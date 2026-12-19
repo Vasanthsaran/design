@@ -60,6 +60,7 @@ export const uploadMedia: RequestHandler = async (request, response) => {
     throw new HttpError(415, 'INVALID_IMAGE', 'Choose a JPEG, PNG or WebP image.')
   }
   const name = validate(z.string().trim().min(1).max(150).regex(/^[^\x00-\x1f\x7f]+$/), decodeURIComponent(request.get('x-file-name') ?? ''))
+  const webpName = `${name.replace(/\.(?:jpe?g|png|webp)$/i, '').slice(0, 145)}.webp`
   const webp = await processImage(() => uploadWebp(data).catch(() => {
     throw new HttpError(415, 'INVALID_IMAGE', 'Choose a valid JPEG, PNG or WebP image up to 32 megapixels.')
   }))
@@ -67,7 +68,7 @@ export const uploadMedia: RequestHandler = async (request, response) => {
   await mediaStorage.put(objectKey, webp, webpContentType)
   try {
     const saved = await recordChange('Uploaded image', (tx) => tx.mediaAsset.create({
-      data: { name, objectKey, contentType: webpContentType, sizeBytes: webp.length },
+      data: { name: webpName, objectKey, contentType: webpContentType, sizeBytes: webp.length },
       select: mediaFields,
     }), (row) => row.name ?? 'Image')
     ok(response, saved)

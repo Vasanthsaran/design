@@ -8,10 +8,7 @@ export const publicMediaReferences = {
   OR: [
     { subServices: { some: { service: liveService } } },
     { serviceMedia: { some: { service: liveService } } },
-    { projectMedia: { some: { position: 0, project: {
-      ...completedProject,
-      services: { some: { service: liveService } },
-    } } } },
+    { projectMedia: { some: { position: 0, project: completedProject } } },
   ],
 } satisfies Prisma.MediaAssetWhereInput
 

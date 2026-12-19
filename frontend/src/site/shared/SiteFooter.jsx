@@ -11,8 +11,20 @@ function FooterCopyright({ businessName, credit }) {
   </div>
 }
 
+function ContactLinks({ business, emailLabel = business.contactEmail }) {
+  const { contactEmail, contactPhone, privacyEmail, grievanceName, grievanceEmail } = business
+  return <>
+    {contactPhone && <a className="footer-link" href={`tel:${contactPhone.replace(/[^+0-9]/g, '')}`}>Call {contactPhone}</a>}
+    {contactPhone && <a className="footer-link" href={`https://wa.me/${contactPhone.replace(/[^0-9]/g, '')}`}>WhatsApp</a>}
+    {contactEmail && <a className="footer-link" href={`mailto:${contactEmail}`}>{emailLabel}</a>}
+    {!contactEmail && !contactPhone && <a className="footer-link" href="/services.html">Choose a service to send an enquiry</a>}
+    {privacyEmail && <a className="footer-link" href={`mailto:${privacyEmail}?subject=Privacy%20request`}>Privacy requests</a>}
+    {grievanceEmail && <a className="footer-link" href={`mailto:${grievanceEmail}`}>Grievances: {grievanceName}</a>}
+  </>
+}
+
 function DarkFooter({ business, hasRecentWork }) {
-  const { businessName, contactEmail, contactPhone, address, openingHours } = business
+  const { businessName, legalName, address } = business
 
   return <div className="dark-footer">
     <div className="dark-footer-groups">
@@ -21,10 +33,10 @@ function DarkFooter({ business, hasRecentWork }) {
         <p>Construction and interiors under one roof.</p>
       </div>
 
-      {(address || openingHours) && <div>
+      {address && <div>
         <h2>Visit us</h2>
-        {address && <address>{address}</address>}
-        {openingHours && <p className="dark-footer-hours">{openingHours}</p>}
+        {legalName && <p>{legalName}</p>}
+        <address>{address}</address>
       </div>}
 
       <nav aria-label="Explore">
@@ -34,53 +46,42 @@ function DarkFooter({ business, hasRecentWork }) {
         <a className="footer-link" href="/contact.html">Request an estimate</a>
       </nav>
 
-      {(contactPhone || contactEmail) && <nav aria-label="Contact us">
+      <nav aria-label="Contact us">
         <h2>Contact us</h2>
-        {contactPhone && <a className="footer-link" href={`tel:${contactPhone.replace(/[^+0-9]/g, '')}`}>Call {contactPhone}</a>}
-        {contactPhone && <a className="footer-link" href={`https://wa.me/${contactPhone.replace(/[^0-9]/g, '')}`}>WhatsApp</a>}
-        {contactEmail && <a className="footer-link" href={`mailto:${contactEmail}`}>{contactEmail}</a>}
-      </nav>}
+        <ContactLinks business={business} />
+      </nav>
     </div>
     <FooterCopyright businessName={businessName} credit />
   </div>
 }
 
-export default function SiteFooter({ business, reveal = false, homepage = false, estimate = false, hasRecentWork = false }) {
-  const { businessName, legalName, contactEmail, contactPhone, address, privacyEmail, grievanceName, grievanceEmail } = business
+export default function SiteFooter({ business, responsive = false, estimate = false, hasRecentWork = false }) {
+  const { businessName, legalName, address } = business
 
   if (estimate) return <footer className="site-footer site-footer--estimate">
     <DarkFooter business={business} />
   </footer>
 
-  return <footer className={homepage ? 'site-footer site-footer--homepage' : 'site-footer'} id="contact" tabIndex={-1} data-reveal={reveal ? '' : undefined}>
-    {homepage && <DarkFooter business={business} hasRecentWork={hasRecentWork} />}
+  return <footer className={responsive ? 'site-footer site-footer--responsive' : 'site-footer'} id="contact" tabIndex={-1}>
+    {responsive && <DarkFooter business={business} hasRecentWork={hasRecentWork} />}
 
     <div className="footer-grid">
       <div>
         <h2 className="footer-heading">Contact Us</h2>
-        <div className="footer-rule" aria-hidden="true" />
         <div className="footer-lines">
-          {contactPhone && <a href={`tel:${contactPhone.replace(/[^+0-9]/g, '')}`} className="footer-link">Call {contactPhone}</a>}
-          {contactPhone && <a href={`https://wa.me/${contactPhone.replace(/[^0-9]/g, '')}`} className="footer-link">WhatsApp</a>}
-          {contactEmail && <a href={`mailto:${contactEmail}`} className="footer-link">Email {businessName}</a>}
-          {!contactEmail && !contactPhone && <a className="footer-link" href="/services.html">Choose a service to send an enquiry</a>}
-          {privacyEmail && <a href={`mailto:${privacyEmail}?subject=Privacy%20request`} className="footer-link">Privacy requests</a>}
-          {grievanceEmail && <a href={`mailto:${grievanceEmail}`} className="footer-link">Grievances: {grievanceName}</a>}
+          <ContactLinks business={business} emailLabel={`Email ${businessName}`} />
         </div>
       </div>
 
       {address && <div>
         <h2 className="footer-heading">Location</h2>
-        <div className="footer-rule" aria-hidden="true" />
         <address className="footer-lines">
-          <strong>{legalName}</strong>
-          {address.split('\n').map((line, index) => <span key={index}>{line}</span>)}
+          {legalName && <strong>{legalName}</strong>}
+          <span>{address}</span>
         </address>
       </div>}
     </div>
 
-    <div className="footer-silence" aria-hidden="true" />
-
-    <FooterCopyright businessName={businessName} credit={reveal} />
+    <FooterCopyright businessName={businessName} credit={responsive} />
   </footer>
 }

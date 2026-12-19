@@ -98,12 +98,11 @@ function ServiceDetail({ service, preview, loading, tabs }) {
         {service.imageUrl && <ServicePhoto service={service} eager />}
         <div className="detail-hero-copy">
           <h1 className="section-heading">{service.title}</h1>
-          {service.summary && <p className="detail-summary">{service.summary}</p>}
         </div>
       </header>
       {tabs}
-      {service.intro && <section className="detail-about">
-        <div><h2 className="detail-heading">About this Service</h2><p>{service.intro}</p></div>
+      {(service.intro || service.summary) && <section className="detail-about">
+        <div><h2 className="detail-heading">About this Service</h2><p>{service.intro || service.summary}</p></div>
         <div className="detail-about-art" aria-hidden="true"><ServiceIcon name="home" /><ServiceIcon name={serviceIcon(service.slug)} /></div>
       </section>}
       {service.items?.length > 0 && (
@@ -206,7 +205,7 @@ function DetailLayout({ service, status, preview = false, businessName = 'Ghar O
   }, [title, businessName])
 
   return (
-    <main className="recent service-page" onClick={preview ? (event) => {
+    <main className="recent service-page" id="top" onClick={preview ? (event) => {
       const link = event.target.closest('a')
       if (link && !link.getAttribute('href').startsWith('#')) event.preventDefault()
     } : undefined}>
@@ -232,13 +231,14 @@ function DetailLayout({ service, status, preview = false, businessName = 'Ghar O
 }
 
 function ServiceDetailPage() {
-  const { service, status } = useServiceDetail(slug?.length <= 120 ? slug : null)
+  const requestedSlug = slug?.length <= 120 ? slug : null
+  const { service, status } = useServiceDetail(requestedSlug)
   const business = useBusinessSettings()
   const { services } = useServiceCatalogue()
   return <>
     <DetailLayout service={service} status={status} businessName={business.businessName} services={services} />
-    <SiteFooter business={business} />
-    {service && status !== 'loading' && <StickyEstimateBar business={business} serviceSlug={service.slug} />}
+    <SiteFooter business={business} responsive />
+    <StickyEstimateBar business={business} serviceSlug={service?.slug ?? (status === 'loading' ? requestedSlug : undefined)} />
   </>
 }
 

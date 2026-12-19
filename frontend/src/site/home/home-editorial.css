@@ -174,11 +174,6 @@
   .editorial-about-inner { grid-template-columns: 1fr; }
 }
 
-.editorial-hero ~ .site-footer { font-family: 'Inter', 'Arimo', sans-serif; }
-.editorial-hero ~ .site-footer .footer-heading {
-  font: 600 29px/1 'Cormorant Garamond', Georgia, serif;
-}
-
 .home-planning {
   padding: clamp(64px, 9vw, 110px) max(20px, calc((100% - 1120px) / 2));
   background: linear-gradient(#29221bb3, #29221bb3) center / cover,

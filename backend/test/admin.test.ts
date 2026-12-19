@@ -322,7 +322,8 @@ test('admin endpoints require a live session and writes require the workspace or
       assert.equal((await fetch(`${media}/${photos[0].id}?width=12000`)).status, 400)
       assert.equal(await db.mediaAsset.count({ where: { objectKey: { in: keys } } }), 2)
       assert.equal((await write(projectPath, 'PUT', { ...project, status: 'published', serviceIds: [] })).status, 200)
-      assert.ok(!(await recentProjects()).some(({ id }: { id: string }) => id === saved.id))
+      assert.ok((await recentProjects()).some(({ id }: { id: string }) => id === saved.id))
+      assert.deepEqual((await detailAt(otherSlug)).projects, [])
     } finally {
       await db.project.deleteMany({ where: { slug: projectSlug } })
       await db.service.deleteMany({ where: { slug: { in: [serviceSlug, otherSlug] } } })
@@ -347,6 +348,9 @@ test('admin endpoints require a live session and writes require the workspace or
     const { data: { id } } = await response.json()
     const row = await db.mediaAsset.findUniqueOrThrow({ where: { id } })
     assert.ok(row.objectKey)
+    assert.equal(row.name, 'Fixture.webp')
+    assert.equal(row.contentType, 'image/webp')
+    assert.ok(row.objectKey.endsWith('.webp'))
     const url = `${base.replace(/\/admin$/, '')}/media/${id}?width=480`
     const detailUrl = `${publicCatalogue}/${slug}`
     const conditional = (url: string, tag: string) => fetch(url, { headers: { 'If-None-Match': tag, 'Cache-Control': 'max-age=0' } })
@@ -386,7 +390,15 @@ test('admin endpoints require a live session and writes require the workspace or
       assert.equal((await write(`/services/${service.id}/status`, 'PATCH', { action: 'archive', revision: service.revision + 1 })).status, 200)
       assert.equal((await conditional(detailUrl, detailTag)).status, 404)
       assert.equal((await conditional(url, tag)).status, 404)
+      const project = { slug, title: 'Standalone project', category: 'Interiors', description: '', position: 0, status: 'published', cover: { assetId: id, alt: 'Room' }, serviceIds: [] }
+      const saved = await write('/projects', 'POST', project)
+      assert.equal(saved.status, 200)
+      const { data: published } = await saved.json()
+      assert.equal((await fetch(url)).status, 200)
+      assert.equal((await write(`/projects/${published.id}`, 'PUT', { ...project, status: 'draft' })).status, 200)
+      assert.equal((await fetch(url)).status, 404)
     } finally {
+      await db.project.deleteMany({ where: { slug } })
       await db.service.deleteMany({ where: { slug } })
       await db.mediaAsset.delete({ where: { id } })
       await mediaStorage.remove(row.objectKey)
