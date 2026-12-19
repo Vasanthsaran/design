@@ -73,6 +73,9 @@ export const uploadMedia: RequestHandler = async (request, response) => {
       errorName: error instanceof Error ? error.name : undefined,
       storageStatus: error instanceof S3ServiceException ? error.$metadata.httpStatusCode : undefined,
     })
+    if (error instanceof Error && error.name === 'CredentialsProviderError') {
+      throw new HttpError(503, 'STORAGE_CREDENTIALS_MISSING', 'Image storage credentials are missing. Configure S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY, or the AWS SDK credentials, on the backend.')
+    }
     throw new HttpError(502, 'STORAGE_WRITE_FAILED', 'Image storage could not save the photo. Please try again shortly.')
   }
   try {
