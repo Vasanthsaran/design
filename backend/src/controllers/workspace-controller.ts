@@ -24,10 +24,11 @@ const project = z.strictObject({
   cover: cover.nullable(),
   serviceIds: z.array(uuid).max(100).refine((ids) => new Set(ids).size === ids.length).optional(),
 })
+export const phoneNumber = z.string().trim().max(35).regex(/^\+?[0-9(). -]+$/).refine((phone) => /^\d{7,15}$/.test(phone.replace(/\D/g, '')))
 const settings = z.strictObject({
   businessName: text(100),
   contactEmail: z.email().max(254).nullable(),
-  contactPhone: z.string().trim().regex(/^\+?[0-9(). -]{5,35}$/).nullable(),
+  contactPhone: phoneNumber.nullable(),
   address: nullable,
   instagramUrl: url,
   linkedinUrl: url,

@@ -28,7 +28,7 @@ function ServiceDirectory() {
       <div className="frame">
         <div className="section-row">
           <h1 className="section-heading">Our <em>Services</em></h1>
-          <a href="/#services" className="chip-btn">Back to Nice Home Place</a>
+          <a href="/#services" className="chip-btn">Back to {business.businessName}</a>
         </div>
         <div className="section-rule" aria-hidden="true" />
 
@@ -43,7 +43,7 @@ function ServiceDirectory() {
             <div>
               <h2><a href={serviceUrl(s.slug)} onPointerEnter={prefetchService} onFocus={prefetchService}>{s.title}</a></h2>
               <p>{s.intro}</p>
-              <ul>{s.items.map((item) => <li key={item}>{item}</li>)}</ul>
+              <ul>{s.items.map((item, index) => <li key={index}>{item}</li>)}</ul>
             </div>
           </section>
         ))}

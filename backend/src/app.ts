@@ -19,7 +19,7 @@ app.use('/api/admin', admin, () => { throw new HttpError(404, 'NOT_FOUND', 'Rout
 if (env.FRONTEND_ORIGIN) {
   const origin = [env.FRONTEND_ORIGIN]
   app.use(/^\/api\/services\/[^/]+\/enquiries\/?$/, cors({ origin, methods: ['POST'] }))
-  app.use(cors({ origin, methods: ['GET', 'HEAD'] }))
+  app.use(cors({ origin, methods: ['GET', 'HEAD'], exposedHeaders: ['X-Cache-Version'] }))
 }
 app.use('/api', api, () => { throw new HttpError(404, 'NOT_FOUND', 'Route not found') })
 if (env.APP_ORIGIN) {

@@ -81,8 +81,8 @@ export async function findService(slug: string) {
       select: {
         id: true, title: true, category: true, description: true,
         media: {
-          where: { position: 0, asset: { objectKey: { not: null } } },
-          select: { assetId: true, alt: true },
+          where: { position: 0 },
+          select: { assetId: true, alt: true, asset: { select: { publicPath: true } } },
         },
       },
     })
@@ -99,7 +99,7 @@ export async function findService(slug: string) {
       gallery: gallery.map(({ asset, alt, caption }) => ({ alt, caption, imageUrl: mediaUrl(asset.id) })),
       projects: projects.map(({ media: [cover], ...project }) => ({
         ...project,
-        photo: cover ? { imageUrl: mediaUrl(cover.assetId), alt: cover.alt } : null,
+        photo: cover ? { imageUrl: cover.asset.publicPath ?? mediaUrl(cover.assetId), alt: cover.alt } : null,
       })),
       relatedServices: slugs.map((relatedSlug) => relatedBySlug.get(relatedSlug)).filter(Boolean),
     }

@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { adminApi, adminCache } from './adminApi.js'
 import { Failed, Feedback, Field, Loading, Notice, useSave } from './workspace-ui.jsx'
 import './admin-workspace.css'
+import './overview.css'
+import { OverviewHeader, OverviewNav } from './overview-ui.jsx'
 
 const BusinessSettings = lazy(() => import('./screens/BusinessSettings.jsx').then(({ BusinessSettings }) => ({ default: BusinessSettings })))
 const Dashboard = lazy(() => import('./screens/Dashboard.jsx').then(({ Dashboard }) => ({ default: Dashboard })))
@@ -12,7 +14,7 @@ const ProjectEditor = lazy(() => import('./screens/ProjectEditor.jsx').then(({ P
 const Services = lazy(() => import('./screens/Services.jsx').then(({ Services }) => ({ default: Services })))
 
 const pages = {
-  dashboard: ['Dashboard', 'Manage your website and enquiries.'],
+  dashboard: ['Studio overview', 'Manage your projects, services and customer enquiries in one place.'],
   projects: ['Projects', 'Manage project details, cover images and publication status.'],
   services: ['Services', 'Manage the services visitors see on the Ghar One website.'],
   media: ['Media Library', 'Store images for your projects and services.'],
@@ -35,8 +37,9 @@ class ScreenBoundary extends Component {
 }
 
 function currentPage() {
-  const page = location.hash.slice(1)
-  return Object.hasOwn(pages, page) ? page : 'dashboard'
+  const route = location.hash.slice(1)
+  const [page] = route.split('/')
+  return Object.hasOwn(pages, page) ? route : 'dashboard'
 }
 
 function Login({ flash, onLogin }) {
@@ -68,7 +71,8 @@ function Login({ flash, onLogin }) {
 }
 
 function Workspace({ admin, onExpired, onLogout }) {
-  const [page, setPage] = useState(currentPage)
+  const [route, setRoute] = useState(currentPage)
+  const [page, detail] = route.split('/')
   const [status, save] = useSave(onExpired)
   const heading = useRef()
   const focusOnNavigation = useRef(false)
@@ -91,33 +95,38 @@ function Workspace({ admin, onExpired, onLogout }) {
   useEffect(() => {
     function navigate() {
       const nextPage = currentPage()
-      if (nextPage === page) return
+      if (nextPage === route) return
       if (!confirmLeave()) {
-        history.replaceState(null, '', '#' + page)
+        history.replaceState(null, '', '#' + route)
         return
       }
       focusOnNavigation.current = true
-      setPage(nextPage)
+      setRoute(nextPage)
     }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
-  }, [page, confirmLeave])
+  }, [route, confirmLeave])
 
   useEffect(() => {
     if (!focusOnNavigation.current) return
     focusOnNavigation.current = false
     window.scrollTo(0, 0)
     heading.current?.focus()
-  }, [page])
+  }, [route])
 
   const [title, description] = pages[page]
+  const logout = () => confirmLeave() && save(async () => {
+    await adminApi('/logout', { method: 'POST' })
+    onLogout()
+  }, '')
   return (
     <>
       <a className="skip-link" href="#admin-content" onClick={(event) => {
         event.preventDefault()
         heading.current?.focus()
       }}>Skip to content</a>
-      <div className="workspace">
+      <div className={'workspace' + (page === 'dashboard' ? ' overview-workspace' : '')}>
+        {page === 'dashboard' && <OverviewHeader admin={admin} busy={status.busy} logout={logout} />}
         <aside className="sidebar">
           <div className="sidebar-brand">
             <a href="#dashboard" className="wordmark">Ghar One</a>
@@ -125,23 +134,19 @@ function Workspace({ admin, onExpired, onLogout }) {
           </div>
           <nav aria-label="Admin navigation">
             {Object.entries(pages).map(([key, [label]]) => (
-              <a key={key} href={`#${key}`} aria-current={page === key ? 'page' : undefined}>{label}</a>
+              <a key={key} href={`#${key}`} aria-current={page === key ? 'page' : undefined}>{key === 'dashboard' ? 'Overview' : label}</a>
             ))}
           </nav>
           <a href="/" className="website-link">View website</a>
         </aside>
         <main id="admin-content" className="workspace-main">
-          <div className="mobile-bar">
-            <div className="sidebar-brand"><a href="#dashboard" className="wordmark">Ghar One</a><span>Admin workspace</span></div>
-            <span className="avatar" aria-hidden="true">GO</span>
-          </div>
-          <header className="account">
-            <span>{admin.email}</span>
-            <button className="button" disabled={status.busy} onClick={() => confirmLeave() && save(async () => {
-              await adminApi('/logout', { method: 'POST' })
-              onLogout()
-            }, '')}>{status.busy ? 'Signing out…' : 'Sign out'}</button>
-          </header>
+          {page !== 'dashboard' && <>
+            <div className="mobile-bar"><OverviewHeader admin={admin} busy={status.busy} logout={logout} utilities /></div>
+            <header className="account">
+              <span>{admin.email}</span>
+              <button className="button" disabled={status.busy} onClick={logout}>{status.busy ? 'Signing out…' : 'Sign out'}</button>
+            </header>
+          </>}
           <Feedback state={status} />
           <div className="page-heading">
             <h1 ref={heading} tabIndex={-1}>{title}</h1>
@@ -149,30 +154,14 @@ function Workspace({ admin, onExpired, onLogout }) {
           </div>
           <ScreenBoundary key={page}><Suspense fallback={<Loading />}>
             {page === 'dashboard' && <Dashboard onExpired={onExpired} />}
-            {page === 'projects' && <ProjectEditor onExpired={onExpired} />}
+            {page === 'projects' && <ProjectEditor onExpired={onExpired} createNew={detail === 'new'} />}
             {page === 'services' && <Services onExpired={onExpired} guard={serviceGuard} confirmLeave={confirmLeave} />}
             {page === 'media' && <MediaLibrary onExpired={onExpired} />}
-            {page === 'enquiries' && <Enquiries onExpired={onExpired} />}
+            {page === 'enquiries' && <Enquiries onExpired={onExpired} selectedId={detail} />}
             {page === 'settings' && <BusinessSettings onExpired={onExpired} />}
           </Suspense></ScreenBoundary>
         </main>
-        <nav className="tabbar" aria-label="Quick navigation">
-          {[['dashboard', 'Home', 'M4 11 12 4l8 7v9H4z'], ['enquiries', 'Enquiries', 'M4 5h16v11H9l-5 4z'], ['services', 'Services', 'm12 3 9 5-9 5-9-5zM3 14l9 5 9-5']].map(([key, label, d]) => (
-            <a key={key} href={`#${key}`} aria-label={label} aria-current={page === key ? 'page' : undefined}>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
-            </a>
-          ))}
-          <details className="more" onClick={(event) => event.target.closest('a, button') && (event.currentTarget.open = false)}>
-            <summary aria-label="More"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" /></svg></summary>
-            <div className="more-menu">
-              <a href="#projects">Projects</a><a href="#media">Media Library</a><a href="#settings">Settings</a><a href="/">View website</a>
-              <button className="button" disabled={status.busy} onClick={() => confirmLeave() && save(async () => {
-                await adminApi('/logout', { method: 'POST' })
-                onLogout()
-              }, '')}>Sign out</button>
-            </div>
-          </details>
-        </nav>
+        <OverviewNav page={page} />
       </div>
     </>
   )

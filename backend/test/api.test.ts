@@ -47,6 +47,11 @@ test('APP_ORIGIN selects the browser host and authorizes admin writes', { skip: 
     method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: '{}', redirect: 'manual',
   })
   assert.equal((await login(canonical)).status, 400)
+  const unsupported = await fetch(`${base}/api/admin/login`, {
+    method: 'POST', headers: { Origin: canonical, 'Content-Type': 'application/json; charset=iso-8859-1' }, body: '{}',
+  })
+  assert.equal(unsupported.status, 415)
+  assert.equal((await unsupported.json()).error.code, 'INVALID_REQUEST')
   assert.equal((await login(env.ADMIN_ORIGIN && env.ADMIN_ORIGIN !== canonical ? env.ADMIN_ORIGIN : 'https://alternate.example')).status, 403)
 })
 
@@ -123,6 +128,7 @@ test('a deployed frontend origin is allowed without credentialed CORS', async ()
     const response = await fetch(`${base}/api/services`, { headers: { Origin: origin } })
     assert.equal(response.headers.get('access-control-allow-origin'), origin === allowed ? allowed : null)
     assert.equal(response.headers.get('access-control-allow-credentials'), null)
+    if (origin === allowed) assert.match(response.headers.get('access-control-expose-headers') ?? '', /x-cache-version/i)
     await response.body?.cancel()
     const preflight = await fetch(`${base}/api/services/${fixture[0].id}/enquiries`, {
       method: 'OPTIONS',
@@ -146,6 +152,7 @@ test('service enquiries validate input, store one receipt across retries and lim
     await db.service.delete({ where: { id: archived.id } })
     await db.enquiryRateLimit.deleteMany()
   })
+  await db.enquiryRateLimit.deleteMany()
   const data = { submissionId, name: '  Sample Customer  ', phone: '+91 90000 00000', message: 'Interior design for one room.', replyConsent: notice.version }
   const path = (slug = service.slug) => `${base}/api/services/${slug}/enquiries`
   const post = (body: object, slug?: string) => fetch(path(slug), {

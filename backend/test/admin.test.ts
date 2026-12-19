@@ -246,6 +246,11 @@ test('admin endpoints require a live session and writes require the workspace or
       assert.deepEqual((await detailAt(serviceSlug)).projects, [])
       assert.equal((await detailAt(otherSlug)).projects.length, 1)
 
+      const bundledCover = { assetId: asset.id, alt: 'Bundled cover' }
+      assert.equal((await write(projectPath, 'PUT', { ...project, cover: bundledCover, status: 'published' })).status, 200)
+      assert.deepEqual((await detailAt(otherSlug)).projects[0].photo, { imageUrl: asset.publicPath, alt: bundledCover.alt })
+      assert.ok(!(await recentProjects()).some(({ id }: { id: string }) => id === saved.id))
+
       const reordered = [...gallery].reverse()
       assert.equal((await saveService({ ...values, published: false, saveDraft: true, gallery: reordered }, first.id)).status, 200)
       assert.deepEqual((await detailAt(serviceSlug)).gallery, live.gallery)
@@ -361,6 +366,7 @@ test('admin endpoints require a live session and writes require the workspace or
       instagramUrl: null, linkedinUrl: null,
     }
     try {
+      assert.equal((await write('/settings', 'PUT', { ...details, contactPhone: '-----' })).status, 400)
       assert.equal((await write('/settings', 'PUT', details)).status, 200)
       assert.equal((await publicSettings()).address, null)
       assert.equal((await publicSettings()).contactEmail, null)

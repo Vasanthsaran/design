@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import notice from '../../../../backend/prisma/enquiry-notice.json'
 import { notifyCacheChange } from '../../shared/resourceCache.js'
 
-export default function ServiceEnquiry({ service, preview, services, catalogueMessage, estimate = false }) {
+export default function ServiceEnquiry({ service, preview, services, catalogueMessage, estimate = false, businessName = 'Ghar One' }) {
   const homepage = services !== undefined
   const [state, setState] = useState({})
   const [replyMethod, setReplyMethod] = useState('email')
@@ -81,7 +81,7 @@ export default function ServiceEnquiry({ service, preview, services, catalogueMe
               const field = event.currentTarget
               const phone = field.value.trim()
               const valid = /^\+?[0-9(). -]+$/.test(phone) && /^\d{7,15}$/.test(phone.replace(/\D/g, ''))
-              field.setCustomValidity(!phone || valid ? '' : 'Enter a phone number with 7 to 15 digits.')
+              field.setCustomValidity(!field.value || valid ? '' : 'Enter a phone number with 7 to 15 digits.')
             }} /></label>}
           {estimate && <fieldset className="estimate-services">
             <legend>What do you need?</legend>
@@ -94,7 +94,8 @@ export default function ServiceEnquiry({ service, preview, services, catalogueMe
           </fieldset>}
           <label className="detail-enquiry-wide">
             <span id="enquiry-message-label">{homepage ? 'Project details' : 'Short project description'}</span>
-            <textarea name="message" rows={4} maxLength={1000} required aria-labelledby="enquiry-message-label" aria-describedby="enquiry-message-hint"
+            <textarea name="message" rows={4}
+              onInput={({ currentTarget }) => currentTarget.setCustomValidity(currentTarget.value && !currentTarget.value.trim() ? 'Enter your project details.' : '')} maxLength={1000} required aria-labelledby="enquiry-message-label" aria-describedby="enquiry-message-hint"
               placeholder={homepage ? 'Tell us about your requirements' : undefined} />
             <span id="enquiry-message-hint">{estimate ? 'Share the site locality and the work you have in mind.' : 'Share the work you have in mind.'} Leave out full addresses, identity numbers and payment details.</span>
           </label>
@@ -103,7 +104,7 @@ export default function ServiceEnquiry({ service, preview, services, catalogueMe
             <p id="enquiry-privacy">We use your {homepage && 'name, '}contact details and description to reply about this service. Read our <a href="/privacy.html">Privacy Policy</a>.</p>
             <label className="detail-enquiry-consent">
               <input type="checkbox" name="replyConsent" value={notice.version} required />
-              <span>I agree that Ghar One may contact me about this enquiry.</span>
+              <span>I agree that {businessName} may contact me about this enquiry.</span>
             </label>
             <button className="chip-btn" type="submit">
               {state.busy ? 'Sending…' : estimate ? 'Send my request' : homepage ? 'Discuss Your Project' : 'Send enquiry'}

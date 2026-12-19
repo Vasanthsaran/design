@@ -15,6 +15,7 @@ function Enquiry({ entry, onExpired, hidden }) {
     <div className="enquiry-contact">{entry.email && <span>{entry.email}</span>}{entry.phone && <span>{entry.phone}</span>}</div>
     <dl className="enquiry-details">
       <div><dt>Service</dt><dd>{entry.service?.title ?? 'Unspecified'}</dd></div>
+      {entry.budget != null && entry.budget !== '' && <div><dt>Budget</dt><dd>{entry.budget}</dd></div>}
       {entry.location && <div><dt>Project location</dt><dd>{entry.location}</dd></div>}
       {entry.consentPurpose === 'enquiry_reply' && entry.consentAt && <div>
         <dt>Permission to reply</dt><dd><DateTime value={entry.consentAt} /> (notice {entry.consentNoticeVersion})</dd>
@@ -35,10 +36,18 @@ function Enquiry({ entry, onExpired, hidden }) {
   </li>
 }
 
-export function Enquiries({ onExpired }) {
+export function Enquiries({ onExpired, selectedId }) {
   const [filter, setFilter] = useState('')
   const matches = (entry) => !filter || filter === (entry.service?.id ?? 'unspecified')
   return <Resource path="/enquiries" onExpired={onExpired}>{(data) => {
+    if (selectedId) {
+      const entry = data.find((item) => item.id === selectedId)
+      return <>
+        <a href="#enquiries">View all enquiries</a>
+        {entry ? <ul className="enquiry-list"><Enquiry entry={entry} onExpired={onExpired} /></ul>
+          : <p className="empty">This enquiry could not be found.</p>}
+      </>
+    }
     if (!data.length) return <p className="empty">No enquiries yet.</p>
     const services = new Map(data.flatMap(({ service }) => service ? [[service.id, service.title]] : []))
     return <>

@@ -31,7 +31,7 @@ function ContactPage() {
         </div>}
       </header>
 
-      <ServiceEnquiry services={services} catalogueMessage={catalogueStatus(services, status)} estimate />
+      <ServiceEnquiry businessName={business.businessName} services={services} catalogueMessage={catalogueStatus(services, status)} estimate />
 
       {(address || phoneUrl || contactEmail) && <section className="contact-details" aria-label="Contact details">
         {address && <div>{icons.pin}<div><h2>Studio &amp; showroom</h2><address>{address}</address></div></div>}

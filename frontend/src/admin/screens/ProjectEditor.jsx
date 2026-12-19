@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { adminApi } from '../adminApi.js'
 import { Feedback, Field, imageName, Resource, useSave } from '../workspace-ui.jsx'
 
@@ -6,10 +6,19 @@ const states = { published: 'Published', draft: 'Draft', upcoming: 'Upcoming' }
 const blank = { title: '', slug: '', position: 0, category: '', description: '' }
 const statusOf = (item) => item.upcoming ? 'upcoming' : item.published ? 'published' : 'draft'
 
-export function ProjectEditor({ onExpired }) {
+export function ProjectEditor({ onExpired, createNew = false }) {
   const path = '/projects'
-  const [selected, setSelected] = useState(null)
+  const [selected, setSelected] = useState(createNew ? blank : null)
   const [changed, setChanged] = useState('')
+  useEffect(() => {
+    setSelected(createNew ? blank : null)
+    if (createNew) setChanged('')
+  }, [createNew])
+
+  function closeForm() {
+    setSelected(null)
+    if (createNew) location.hash = '#projects'
+  }
 
   return (
     <>
@@ -19,11 +28,11 @@ export function ProjectEditor({ onExpired }) {
           <Resource path="/media" onExpired={onExpired}>
             {(library) => <Resource path="/services" onExpired={onExpired}>{(services) => (
               <ProjectForm key={selected.id ?? 'new'} item={selected} assets={library.assets} services={services}
-                onExpired={onExpired} close={() => setSelected(null)}
+                onExpired={onExpired} close={closeForm}
                 submit={(values) => adminApi(selected.id ? `${path}/${selected.id}` : path, {
                   method: selected.id ? 'PUT' : 'POST', data: values,
                 })} onSaved={() => {
-                  setSelected(null)
+                  closeForm()
                   setChanged('Project saved.')
                   reload()
                 }} />
@@ -92,7 +101,7 @@ function ProjectForm({ item, assets, services, onExpired, close, submit, onSaved
       <Field label="Description"><textarea name="description" defaultValue={item.description ?? ''} maxLength={5000} rows={5} /></Field>
       <fieldset className="detail-editor">
         <legend>Related services</legend>
-        <p className="muted">Published projects appear on the service pages you select. Completed projects with a cover photo and a published service can also appear in Recent Work on the homepage.</p>
+        <p className="muted">Published projects appear on the service pages you select. Completed projects with an uploaded cover photo and a published service can also appear in Recent Work on the homepage.</p>
         {services.filter((service) => !service.archivedAt || linked.has(service.id)).map((service) => (
           <label className="check" key={service.id}>
             <input type="checkbox" name="services" value={service.id} defaultChecked={linked.has(service.id)} />

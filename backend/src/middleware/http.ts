@@ -48,6 +48,7 @@ const expectedErrors = new Map<string, HttpError>([
   ['P2003', new HttpError(400, 'INVALID_REFERENCE', 'The selected image no longer exists.')],
   ['entity.parse.failed', new HttpError(400, 'INVALID_REQUEST', 'Invalid JSON request.')],
   ['entity.too.large', new HttpError(413, 'REQUEST_TOO_LARGE', 'The file or request is too large.')],
+  ['charset.unsupported', new HttpError(415, 'INVALID_REQUEST', 'Unsupported character set. Use UTF-8.')],
   ['encoding.unsupported', new HttpError(415, 'INVALID_REQUEST', 'Unsupported request encoding.')],
 ])
 

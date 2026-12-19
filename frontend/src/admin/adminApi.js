@@ -28,7 +28,7 @@ export async function adminApi(path, { method = 'GET', data, file, signal } = {}
   }
   if (method !== 'GET') {
     const publicChange = /^\/(services|projects|media|settings)(?:\/|$)/.test(path)
-    notifyCacheChange(publicChange ? ['admin', 'public'] : ['admin'])
+    notifyCacheChange(publicChange ? ['admin', 'public'] : ['admin'], { otherTabsOnly: path === '/logout' })
   }
   return payload.data
 }

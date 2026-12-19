@@ -14,10 +14,10 @@ function removePublicEntries(keepVersion) {
   } catch { /* Storage can be unavailable. */ }
 }
 
-export function notifyCacheChange(scopes) {
+export function notifyCacheChange(scopes, { otherTabsOnly = false } = {}) {
   if (scopes.includes('public')) removePublicEntries()
   try { localStorage.setItem(changeKey, JSON.stringify({ scopes, id: Math.random() })) } catch { /* Same-tab notification still works. */ }
-  window.dispatchEvent(new CustomEvent(changeEvent, { detail: scopes }))
+  if (!otherTabsOnly) window.dispatchEvent(new CustomEvent(changeEvent, { detail: scopes }))
 }
 
 async function request(url, scope) {

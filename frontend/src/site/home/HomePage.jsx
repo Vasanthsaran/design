@@ -117,9 +117,9 @@ export default function HomePage({ projects, projectSteps = steps }) {
         <section className="editorial-about" id="about" aria-labelledby="about-heading">
           <div className="editorial-frame editorial-about-inner">
             <div>
-              <p className="editorial-kicker">About Ghar One</p>
+              <p className="editorial-kicker">About {business.businessName}</p>
               <h2 id="about-heading">Your partner for construction, interiors and renovation.</h2>
-              <p>Ghar One brings all your construction, renovation and home improvement services under one roof. From planning and design to construction, interiors and maintenance, we deliver reliable, quality solutions at affordable prices for residential and commercial spaces.</p>
+              <p>{business.businessName} brings all your construction, renovation and home improvement services under one roof. From planning and design to construction, interiors and maintenance, we deliver reliable, quality solutions at affordable prices for residential and commercial spaces.</p>
             </div>
             <img src="/service-photos/interior-designs.webp" alt="" width="768" height="512" loading="lazy" decoding="async" />
           </div>

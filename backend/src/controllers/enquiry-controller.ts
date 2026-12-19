@@ -4,12 +4,12 @@ import { z } from 'zod'
 import notice from '../../prisma/enquiry-notice.json' with { type: 'json' }
 import { db, rateLimitTable } from '../database/prisma-client.ts'
 import { HttpError, ok } from '../middleware/http.ts'
-import { validate } from './workspace-controller.ts'
+import { phoneNumber, validate } from './workspace-controller.ts'
 
 const submission = z.strictObject({
   submissionId: z.uuid(),
   name: z.string().trim().min(1).max(100).optional(),
-  phone: z.string().trim().max(35).regex(/^\+?[0-9(). -]+$/).refine((phone) => /^\d{7,15}$/.test(phone.replace(/\D/g, ''))).optional(),
+  phone: phoneNumber.optional(),
   email: z.string().trim().pipe(z.email().max(254)).optional(),
   message: z.string().trim().min(1).max(1000),
   replyConsent: z.literal(notice.version),

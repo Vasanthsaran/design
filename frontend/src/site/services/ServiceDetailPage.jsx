@@ -36,9 +36,9 @@ function PhotoButton({ photo, open, unavailable }) {
 }
 
 function ProjectCard({ project, open }) {
-  const [missing, setMissing] = useState(false)
+  const [failedUrl, setFailedUrl] = useState(null)
   return <article>
-    {project.photo && !missing && <PhotoButton photo={project.photo} open={open} unavailable={() => setMissing(true)} />}
+    {project.photo && project.photo.imageUrl !== failedUrl && <PhotoButton photo={project.photo} open={open} unavailable={() => setFailedUrl(project.photo.imageUrl)} />}
     <h3 className="project-title">{project.title}</h3>
     <p className="project-loc">{project.category}</p>
     {project.description && <p className="detail-copy">{project.description}</p>}
@@ -63,7 +63,7 @@ function PhotoPreview({ photo, close }) {
   </dialog>
 }
 
-function ServiceDetail({ service, preview, loading }) {
+function ServiceDetail({ service, preview, loading, businessName }) {
   const { process = [], faqs = [], relatedServices = [], gallery = [], projects = [] } = service
   const [photo, setPhoto] = useState(null)
   const [missing, setMissing] = useState([])
@@ -160,13 +160,13 @@ function ServiceDetail({ service, preview, loading }) {
         </ServiceSection>
       )}
 
-      {loading ? <p role="status">Loading service details…</p> : <ServiceEnquiry service={service} preview={preview} />}
+      {loading ? <p role="status">Loading service details…</p> : <ServiceEnquiry service={service} preview={preview} businessName={businessName} />}
       {photo && <PhotoPreview photo={photo} close={() => setPhoto(null)} />}
     </>
   )
 }
 
-function DetailLayout({ service, status, preview = false }) {
+function DetailLayout({ service, status, preview = false, businessName = 'Ghar One' }) {
   const title = service?.title ?? {
     loading: 'Loading service…',
     missing: 'Service not found',
@@ -176,8 +176,8 @@ function DetailLayout({ service, status, preview = false }) {
   useScrollReveal(service)
 
   useEffect(() => {
-    document.title = `${title} | Ghar One`
-  }, [title])
+    document.title = `${title} | ${businessName}`
+  }, [title, businessName])
 
   return (
     <main className="recent service-page" onClick={preview ? (event) => {
@@ -193,7 +193,7 @@ function DetailLayout({ service, status, preview = false }) {
           </ol>
         </nav>
 
-        {service ? <ServiceDetail key={service.serviceId ?? service.slug} service={service} preview={preview} loading={status === 'loading'} /> : (
+        {service ? <ServiceDetail businessName={businessName} key={service.serviceId ?? service.slug} service={service} preview={preview} loading={status === 'loading'} /> : (
           <div className="detail-empty" role="status">
             <h1 className="section-heading">{title}</h1>
             {!preview && status !== 'loading' && <a className="chip-btn" href="/services.html">Browse services</a>}
@@ -208,13 +208,13 @@ function ServiceDetailPage() {
   const { service, status } = useServiceDetail(slug?.length <= 120 ? slug : null)
   const business = useBusinessSettings()
   return <>
-    <DetailLayout service={service} status={status} />
+    <DetailLayout service={service} status={status} businessName={business.businessName} />
     <SiteFooter business={business} />
   </>
 }
 
 const root = createRoot(document.getElementById('root'))
-if (window.parent !== window && location.pathname === '/service-detail.html' && new URLSearchParams(location.search).has('preview')) {
+if (window.parent !== window && /^\/service-detail(?:\.html)?\/?$/.test(location.pathname) && new URLSearchParams(location.search).has('preview')) {
   root.render(<DetailLayout status="loading" preview />)
   window.addEventListener('message', (event) => {
     if (event.origin !== location.origin || event.source !== window.parent ||

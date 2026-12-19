@@ -1,56 +1,82 @@
 import { Resource } from '../workspace-ui.jsx'
+import { OverviewIcon } from '../overview-ui.jsx'
 
-const statusLabels = { NEW: 'New', IN_PROGRESS: 'In review', CLOSED: 'Closed' }
-const day = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+const statusLabels = { NEW: 'New', IN_PROGRESS: 'In progress', CLOSED: 'Closed' }
+const dateFormat = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' })
 
-function when(value) {
-  const days = Math.round((new Date(value).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5)
-  const text = days > -7 ? day.format(days, 'day') : new Date(value).toLocaleDateString(undefined, { dateStyle: 'medium' })
-  return text[0].toUpperCase() + text.slice(1)
+function Metrics({ data, enquiries }) {
+  const metrics = [
+    ['Open enquiries', enquiries.filter((entry) => entry.status !== 'CLOSED').length, 'assignment'],
+    ['Estimates sent', data.estimatesSent ?? 0, 'quote', data.estimatesSent == null ? 'Not tracked' : null],
+    ['Active sites', data.activeSites ?? 0, 'construction', data.activeSites == null ? 'Not tracked' : null],
+    ['Services', data.activeServices + data.hiddenServices, 'services'],
+  ]
+  return <section className="overview-metrics" aria-label="Key metrics">
+    {metrics.map(([label, count, icon, note]) => <article className="overview-card overview-metric" key={label}>
+      <div><h2>{label}</h2><OverviewIcon name={icon} /></div>
+      <div><strong>{count}</strong>{note && <small>{note}</small>}</div>
+    </article>)}
+  </section>
 }
 
-const Chevron = () => <svg className="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+function RecentEnquiries({ enquiries }) {
+  return <section className="overview-section" aria-labelledby="recent-heading">
+    <div className="overview-section-heading"><h2 id="recent-heading">Recent enquiries</h2><a href="#enquiries">View all</a></div>
+    {enquiries.length === 0 ? <div className="overview-card overview-empty">
+      <OverviewIcon name="enquiries" />
+      <strong>Currently empty</strong>
+      <p>New customer enquiries will appear here.</p>
+    </div> : <ul className="overview-card overview-recent">
+      {enquiries.slice(0, 3).map((entry) => <li key={entry.id}>
+        <a href={`#enquiries/${entry.id}`}>
+          <div className="overview-enquiry-main">
+            <strong>{entry.name || 'Customer enquiry'}</strong>
+            <span>{entry.service?.title ?? 'Unspecified service'}</span>
+            {entry.location && <span>{entry.location}</span>}
+            {entry.budget != null && entry.budget !== '' && <span>Budget {entry.budget}</span>}
+            <time dateTime={entry.createdAt}>{dateFormat.format(new Date(entry.createdAt))}</time>
+          </div>
+          <span className={`overview-status status-${entry.status.toLowerCase()}`}>{statusLabels[entry.status] ?? entry.status}</span>
+          <OverviewIcon name="chevron" />
+        </a>
+      </li>)}
+    </ul>}
+  </section>
+}
+
+function ServiceDemand({ enquiries }) {
+  const counts = new Map()
+  for (const { service } of enquiries) {
+    if (!service) continue
+    const previous = counts.get(service.id)
+    counts.set(service.id, { id: service.id, title: service.title, count: (previous?.count ?? 0) + 1 })
+  }
+  const demand = [...counts.values()].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title))
+  return <section className="overview-section" aria-labelledby="demand-heading">
+    <h2 id="demand-heading">Service demand</h2>
+    <div className="overview-card overview-demand">
+      {demand.length ? demand.map(({ id, title, count }) => <div className="overview-demand-item" key={id}>
+        <div><span>{title}</span><strong>{count}</strong></div>
+        <div className="overview-track" role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={enquiries.length} aria-valuenow={count}>
+          <span style={{ width: `${count / enquiries.length * 100}%` }} />
+        </div>
+      </div>) : <p>No service demand data yet.</p>}
+    </div>
+  </section>
+}
 
 export function Dashboard({ onExpired }) {
-  return (
-    <Resource path="/dashboard" onExpired={onExpired}>
-      {(data) => (
-        <div className="overview">
-          <section className="hero-count" aria-label="New estimate requests">
-            <strong>{data.newEnquiries}</strong>
-            <span>New estimate requests</span>
-            <a className="button light" href="#enquiries">Review requests</a>
-          </section>
-          <section aria-labelledby="recent-heading">
-            <div className="section-heading"><h2 id="recent-heading">Recent enquiries</h2><a href="#enquiries">View all</a></div>
-            <Resource path="/enquiries" onExpired={onExpired}>
-              {(enquiries) => enquiries.length === 0
-                ? <p className="muted">No enquiries yet.</p>
-                : <ul className="recent-list">{enquiries.slice(0, 3).map((entry) => (
-                  <li key={entry.id}><a href="#enquiries">
-                    <strong>{entry.service?.title ?? 'Service enquiry'}</strong>
-                    <span className={'pill' + (entry.status === 'NEW' ? ' new' : '')}>{statusLabels[entry.status]}</span>
-                    <time dateTime={entry.createdAt}>{when(entry.createdAt)}</time>
-                    <Chevron />
-                  </a></li>
-                ))}</ul>}
-            </Resource>
-          </section>
-          <section aria-labelledby="content-heading">
-            <div className="section-heading"><h2 id="content-heading">Website content</h2></div>
-            <div className="content-cards">
-              <a href="#services">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5" /></svg>
-                <strong>Services</strong><span>Manage listings</span>
-              </a>
-              <a href="#projects">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="16.5" cy="9" r="1.2" /><path d="m3 17 5-5 4 4 3-3 6 5" /></svg>
-                <strong>Projects</strong><span>{data.publishedProjects ? `${data.publishedProjects} published` : 'Not yet published'}</span>
-              </a>
-            </div>
-          </section>
-        </div>
-      )}
-    </Resource>
-  )
+  return <div className="overview">
+    <div className="overview-actions">
+      <a href="#projects/new">Upload Project</a>
+      <a href="#services">Manage Services</a>
+    </div>
+    <Resource path="/dashboard" onExpired={onExpired}>{(data) =>
+      <Resource path="/enquiries" onExpired={onExpired}>{(enquiries) => <>
+        <Metrics data={data} enquiries={enquiries} />
+        <RecentEnquiries enquiries={enquiries} />
+        <ServiceDemand enquiries={enquiries} />
+      </>}</Resource>
+    }</Resource>
+  </div>
 }
