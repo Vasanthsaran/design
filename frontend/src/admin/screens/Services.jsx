@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { OverviewIcon } from '../overview-ui.jsx'
 import { adminApi } from '../adminApi.js'
-import { Feedback, Field, imageName, Resource, useSave } from '../workspace-ui.jsx'
+import { Feedback, Field, ImageSelect, ImageUpload, imageName, Resource, slugFromTitle, useSave } from '../workspace-ui.jsx'
 
 const actions = {
   unpublish: ['Unpublish', 'Unpublish this service and remove its page from the website?', 'Service unpublished.'],
@@ -283,7 +283,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
         <Field label="Title">
           <input value={values.title} onChange={update('title')} required maxLength={150} onBlur={() => {
             if (!item.id && !values.slug) {
-              set('slug', values.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120).replace(/-$/, ''))
+              set('slug', slugFromTitle(values.title))
             }
           }} />
         </Field>
@@ -298,18 +298,11 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
         </Field>
         <Field label="Short description"><textarea value={values.summary} onChange={update('summary')} maxLength={300} rows={2} /></Field>
         <Field label="Detailed description"><textarea value={values.intro} onChange={update('intro')} maxLength={5000} rows={5} /></Field>
-        <Field label="Cover image">
-          <select value={values.cover?.assetId ?? ''} onChange={(event) => set('cover', event.target.value
-            ? { assetId: event.target.value, alt: '', uncropped: false } : null)}>
-            <option value="">No cover image</option>
-            {assets.map((entry) => <option key={entry.id} value={entry.id}>{imageName(entry)}</option>)}
-          </select>
-        </Field>
+        <ImageSelect label="Cover image" assets={assets} value={values.cover?.assetId ?? ''} onChange={(event) => set('cover', event.target.value
+          ? { assetId: event.target.value, alt: '', uncropped: false } : null)} />
         {values.cover && <CoverPreview key={values.cover.assetId} url={imageUrl(values.cover)} alt={values.cover.alt} />}
         {!archived && (library.uploadsEnabled
-          ? <Field label="Upload a cover image" hint="JPEG, PNG or WebP, up to 8 MB.">
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadImage(event, 'cover')} />
-          </Field>
+          ? <ImageUpload label="Upload a cover image" onChange={(event) => uploadImage(event, 'cover')} />
           : <p className="muted">Image uploads are available after storage is configured.</p>)}
         {upload.busy && <p role="status">Uploading image…</p>}
         <Feedback state={upload} />
@@ -341,16 +334,10 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
             </div>
           })}
           {values.gallery.length < 30 && <>
-            <Field label="Add a photograph from the media library">
-              <select value="" onChange={(event) => addGalleryImage(event.target.value)}>
-                <option value="">Choose an uploaded photograph</option>
-                {assets.filter((asset) => !asset.publicPath && !values.gallery.some(({ assetId }) => assetId === asset.id))
-                  .map((asset) => <option key={asset.id} value={asset.id}>{imageName(asset)}</option>)}
-              </select>
-            </Field>
-            {library.uploadsEnabled && <Field label="Upload a gallery photograph" hint="JPEG, PNG or WebP, up to 8 MB.">
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadImage(event, 'gallery')} />
-            </Field>}
+            <ImageSelect label="Add a photograph from the media library" placeholder="Choose an uploaded photograph"
+              value="" onChange={(event) => addGalleryImage(event.target.value)}
+              assets={assets.filter((asset) => !asset.publicPath && !values.gallery.some(({ assetId }) => assetId === asset.id))} />
+            {library.uploadsEnabled && <ImageUpload label="Upload a gallery photograph" onChange={(event) => uploadImage(event, 'gallery')} />}
           </>}
         </fieldset>
         <fieldset className="detail-editor service-rows">
@@ -363,16 +350,10 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
                 onChange={(event) => edit({ title: event.target.value })} /></Field>
               <Field label="Description (optional)"><textarea rows={3} maxLength={500} value={option.description}
                 onChange={(event) => edit({ description: event.target.value })} /></Field>
-              <Field label="Sub-service image">
-                <select required value={option.assetId} onChange={(event) => edit({ assetId: event.target.value })}>
-                  <option value="">Choose an image</option>
-                  {assets.map((asset) => <option key={asset.id} value={asset.id}>{imageName(asset)}</option>)}
-                </select>
-              </Field>
+              <ImageSelect label="Sub-service image" placeholder="Choose an image" assets={assets}
+                required value={option.assetId} onChange={(event) => edit({ assetId: event.target.value })} />
               {option.assetId && <CoverPreview key={option.assetId} url={imageUrl(option)} alt={option.alt} />}
-              {library.uploadsEnabled && <Field label="Upload sub-service image" hint="JPEG, PNG or WebP, up to 8 MB.">
-                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => uploadImage(event, option.id)} />
-              </Field>}
+              {library.uploadsEnabled && <ImageUpload label="Upload sub-service image" onChange={(event) => uploadImage(event, option.id)} />}
               <Field label="Image description"><input required maxLength={250} value={option.alt}
                 onChange={(event) => edit({ alt: event.target.value })} /></Field>
               <Field label="Pricing"><select value={option.priceType} onChange={(event) => edit({

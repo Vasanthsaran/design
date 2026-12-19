@@ -15,38 +15,25 @@ import './home-project-sections.css'
 
 const navLinks = ['Services', 'About', 'Contact']
 const empty = []
-const steps = [
-  { title: 'Consultation', description: 'Share your requirements, budget and details about your space.' },
-  { title: 'Planning and estimate', description: 'Review the proposed work, designs, materials and estimated costs.' },
-  { title: 'Execution', description: 'Once we agree on the plan, our team carries out the work.' },
-  { title: 'Completion and handover', description: 'Review the finished work together and complete the handover.' },
-]
-
-export default function HomePage({ projects, projectSteps = steps }) {
+export default function HomePage() {
   const { services, status } = useServiceCatalogue()
   const message = catalogueStatus(services, status)
   const business = useBusinessSettings()
-  const previousAnchorTops = useRef({})
-  const { data: publishedProjects = empty } = usePublicData(projects == null ? '/projects' : null, Array.isArray)
-  const recentProjects = useRecentProjects(projects ?? publishedProjects)
+  const previousContactTop = useRef()
+  const { data: publishedProjects = empty } = usePublicData('/projects', Array.isArray)
+  const recentProjects = useRecentProjects(publishedProjects)
   const [menuOpen, setMenuOpen] = useState(false)
   const [heroImageLoaded, setHeroImageLoaded] = useState(false)
 
   useLayoutEffect(() => {
     // Keep the jump in view when content above the target changes height.
-    for (const id of ['contact']) {
-      const anchor = document.getElementById(id)
-      const scroller = window.matchMedia('(max-width: 767px)').matches
-        ? document.querySelector('.home-content') : document.scrollingElement
-      const top = anchor.getBoundingClientRect().top
-      const previousTop = previousAnchorTops.current[id]
-      previousAnchorTops.current[id] = top + scroller.scrollTop
-      const wasVisible = previousTop >= scroller.scrollTop && previousTop - scroller.scrollTop < scroller.clientHeight
-      if (location.hash === `#${id}` && wasVisible && (top < 0 || top >= scroller.clientHeight)) {
-        anchor.scrollIntoView()
-      }
-    }
-  }, [status, business, recentProjects, projectSteps])
+    const anchor = document.getElementById('contact')
+    const top = anchor.getBoundingClientRect().top
+    const previousTop = previousContactTop.current
+    previousContactTop.current = top + window.scrollY
+    if (location.hash === '#contact' && previousTop >= window.scrollY && previousTop - window.scrollY < window.innerHeight &&
+      (top < 0 || top >= window.innerHeight)) anchor.scrollIntoView()
+  }, [status, business, recentProjects])
 
   useEffect(() => {
     // the target did not exist when the browser first looked for the #hash
@@ -57,7 +44,6 @@ export default function HomePage({ projects, projectSteps = steps }) {
 
   return (
     <>
-      <div className="home-content">
       <header className="editorial-hero" id="top">
         <picture className="editorial-hero-photo">
           <source media="(max-width: 650px)" srcSet="/editorial-hero-home-mobile.webp" />
@@ -113,7 +99,7 @@ export default function HomePage({ projects, projectSteps = steps }) {
           </div>
         </section>
 
-        <ProjectProcess steps={projectSteps} />
+        <ProjectProcess />
         <section className="editorial-about" id="about" aria-labelledby="about-heading">
           <div className="editorial-frame editorial-about-inner">
             <div>
@@ -133,8 +119,7 @@ export default function HomePage({ projects, projectSteps = steps }) {
       </main>
 
       <SiteFooter business={business} reveal homepage hasRecentWork={recentProjects.length > 0} />
-      </div>
-      <StickyEstimateBar phone={business.contactPhone} businessName={business.businessName} loading={business.contactLoading} />
+      <StickyEstimateBar business={business} />
     </>
   )
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { adminApi } from '../adminApi.js'
-import { Feedback, Field, imageName, Resource, useSave } from '../workspace-ui.jsx'
+import { Feedback, ImageUpload, imageName, Resource, useSave } from '../workspace-ui.jsx'
 
 function MediaThumbnail({ asset }) {
   const [missing, setMissing] = useState(false)
@@ -26,7 +26,7 @@ export function MediaLibrary({ onExpired }) {
           reload()
         }
       }}>
-        <Field label="Upload an image" hint="JPEG, PNG or WebP, up to 8 MB. Images are saved as WebP."><input type="file" name="image" required accept="image/jpeg,image/png,image/webp" /></Field>
+        <ImageUpload label="Upload an image" hint="JPEG, PNG or WebP, up to 8 MB. Images are saved as WebP." name="image" required />
         <button className="button primary" disabled={state.busy}>{state.busy ? 'Uploading…' : 'Upload image'}</button>
       </form>}
       {!uploadsEnabled && <p className="muted">Image uploads are available after storage is configured.</p>}

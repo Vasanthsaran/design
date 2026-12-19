@@ -5,19 +5,16 @@ import { HttpError, ok } from '../middleware/http.ts'
 import { coverFields, dashboard, readSettings, recordChange, settingsFields } from '../services/workspace-data.ts'
 import { cachedEndpoint } from '../services/cache.ts'
 
-const text = (max: number) => z.string().trim().min(1).max(max)
+export const text = (max: number) => z.string().trim().min(1).max(max)
 const uuid = z.uuid()
 const nullable = z.string().trim().max(500).nullable()
 const url = z.url({ protocol: /^https?$/ }).max(500).nullable()
 const cover = z.strictObject({ assetId: uuid, alt: text(250) })
-const slug = z.string().max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-const listing = {
-  title: text(150),
-  slug,
-  position: z.number().int().min(0).max(10000),
-}
+export const serviceSlug = z.string().max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 const project = z.strictObject({
-  ...listing,
+  title: text(150),
+  slug: serviceSlug,
+  position: z.number().int().min(0).max(10000),
   category: text(100),
   description: z.string().trim().max(5000),
   status: z.enum(['draft', 'published', 'upcoming']),

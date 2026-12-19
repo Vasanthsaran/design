@@ -4,12 +4,12 @@ import './sticky-estimate-bar.css'
 const digits = (phone) => phone.replace(/[^+0-9]/g, '')
 
 // Show the contact icons while the settings are loading.
-export default function StickyEstimateBar({ phone, businessName, loading }) {
+export default function StickyEstimateBar({ business: { contactPhone: phone, businessName, contactLoading: loading } }) {
   const [requestedContact, setRequestedContact] = useState(false)
   const message = encodeURIComponent(`Hi ${businessName}, I'd like a free estimate for my project.`)
   const ContactAction = phone ? 'a' : 'button'
   const pendingProps = phone ? {} : { type: 'button', onClick: () => setRequestedContact(true) }
-  return <div className="sticky-bar">
+  return <aside className="sticky-bar" aria-label="Contact actions">
     <p className="sticky-bar-status" role="status">{requestedContact && !phone ? (loading ? 'Loading contact details…' : 'Contact number unavailable.') : ''}</p>
     {(phone || loading) && <>
       <ContactAction className="sticky-bar-icon" href={phone ? `tel:${digits(phone)}` : undefined} aria-label="Call us" {...pendingProps}>
@@ -20,5 +20,5 @@ export default function StickyEstimateBar({ phone, businessName, loading }) {
       </ContactAction>
     </>}
     <a className="sticky-bar-estimate" href="/contact.html">Get an estimate</a>
-  </div>
+  </aside>
 }

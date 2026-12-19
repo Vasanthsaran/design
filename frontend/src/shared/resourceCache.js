@@ -1,7 +1,6 @@
 const interval = 60_000
 const publicPrefix = 'gharone:public-cache:'
 const changeKey = 'gharone:cache-change'
-const changeEvent = 'gharone:cache-change'
 
 function removePublicEntries(keepVersion) {
   try {
@@ -17,7 +16,7 @@ function removePublicEntries(keepVersion) {
 export function notifyCacheChange(scopes, { otherTabsOnly = false } = {}) {
   if (scopes.includes('public')) removePublicEntries()
   try { localStorage.setItem(changeKey, JSON.stringify({ scopes, id: Math.random() })) } catch { /* Same-tab notification still works. */ }
-  if (!otherTabsOnly) window.dispatchEvent(new CustomEvent(changeEvent, { detail: scopes }))
+  if (!otherTabsOnly) window.dispatchEvent(new CustomEvent(changeKey, { detail: scopes }))
 }
 
 export function watchCacheChanges(changed) {
@@ -26,20 +25,19 @@ export function watchCacheChanges(changed) {
     if (event.key !== changeKey || !event.newValue) return
     try { changed(JSON.parse(event.newValue).scopes) } catch { /* Ignore malformed notifications. */ }
   }
-  window.addEventListener(changeEvent, local)
+  window.addEventListener(changeKey, local)
   window.addEventListener('storage', storage)
   return () => {
-    window.removeEventListener(changeEvent, local)
+    window.removeEventListener(changeKey, local)
     window.removeEventListener('storage', storage)
   }
 }
 
-async function request(url, scope) {
-  const response = await fetch(url, {
-    cache: url.endsWith('/cache-version') || scope === 'admin' ? 'no-store' : 'no-cache',
-    credentials: scope === 'public' ? 'omit' : 'same-origin',
-    signal: AbortSignal.timeout?.(15_000),
-  }).catch(() => { throw new Error('Could not connect. Try again.') })
+export async function requestData(url, options, connectionError = 'Could not connect. Try again.') {
+  const response = await fetch(url, options).catch((error) => {
+    if (error.name === 'AbortError') throw error
+    throw new Error(connectionError)
+  })
   const payload = await response.json().catch(() => null)
   const version = response.headers.get('X-Cache-Version')
   if (!response.ok || payload?.success !== true) {
@@ -48,6 +46,14 @@ async function request(url, scope) {
     })
   }
   return { data: payload.data, version }
+}
+
+function request(url, scope) {
+  return requestData(url, {
+    cache: url.endsWith('/cache-version') || scope === 'admin' ? 'no-store' : 'no-cache',
+    credentials: scope === 'public' ? 'omit' : 'same-origin',
+    signal: AbortSignal.timeout?.(15_000),
+  })
 }
 
 export function createResourceCache(scope) {

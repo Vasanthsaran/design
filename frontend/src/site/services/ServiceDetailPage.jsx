@@ -1,9 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import SiteFooter from '../shared/SiteFooter.jsx'
+import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import ServicePhoto from './ServicePhoto.jsx'
-import ServiceEnquiry from './ServiceEnquiry.jsx'
 import { subServicePrice } from './subServicePrice.js'
 import { prefetchService, serviceUrl, useServiceCatalogue, useServiceDetail } from './useServiceCatalogue.js'
 import '../shared/site-theme.css'
@@ -64,16 +64,15 @@ function PhotoPreview({ photo, close }) {
   </dialog>
 }
 
-function ServiceDetail({ service, preview, loading, businessName }) {
+function ServiceDetail({ service, preview, loading }) {
   const { process = [], faqs = [], relatedServices = [], gallery = [], projects = [], subServices = [] } = service
-  const [selectedOption, setSelectedOption] = useState('')
   const [photo, setPhoto] = useState(null)
   const [missing, setMissing] = useState([])
   const photos = gallery.filter(({ imageUrl }) => !missing.includes(imageUrl))
 
   useEffect(() => {
     // On direct fragment URLs the target may render after the browser looks for it.
-    if (!loading && ['#enquire', '#faq'].includes(location.hash)) {
+    if (!loading && location.hash === '#faq') {
       document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
     }
   }, [loading])
@@ -108,11 +107,7 @@ function ServiceDetail({ service, preview, loading, businessName }) {
                 <h3 className="project-title">{option.title || 'Untitled sub-service'}</h3>
                 {option.description && <p>{option.description}</p>}
                 <strong className="sub-service-price">{subServicePrice(option)}</strong>
-                <button type="button" className="chip-btn" onClick={() => {
-                  setSelectedOption(option.id)
-                  document.getElementById('enquire')?.scrollIntoView()
-                  document.getElementById('sub-service-choice')?.focus({ preventScroll: true })
-                }}>Enquire now <span aria-hidden="true">›</span></button>
+                <a className="chip-btn" href={`/contact.html?${new URLSearchParams({ service: service.slug, subServiceId: option.id, option: option.title })}#enquire`}>Enquire now <span aria-hidden="true">›</span></a>
               </div>
             </article>)}
           </div>
@@ -175,7 +170,7 @@ function ServiceDetail({ service, preview, loading, businessName }) {
         </ServiceSection>
       )}
 
-      {loading ? <p role="status">Loading service details…</p> : <ServiceEnquiry service={service} preview={preview} businessName={businessName} selectedOption={selectedOption} onSelectOption={setSelectedOption} />}
+      {loading && <p role="status">Loading service details…</p>}
       {photo && <PhotoPreview photo={photo} close={() => setPhoto(null)} />}
     </>
   )
@@ -209,7 +204,7 @@ function DetailLayout({ service, status, preview = false, businessName = 'Ghar O
           <a href="/services.html">All services</a>
         </nav>}
 
-        {service ? <ServiceDetail businessName={businessName} key={service.serviceId ?? service.slug} service={service} preview={preview} loading={status === 'loading'} /> : (
+        {service ? <ServiceDetail key={service.serviceId ?? service.slug} service={service} preview={preview} loading={status === 'loading'} /> : (
           <div className="detail-empty" role="status">
             <h1 className="section-heading">{title}</h1>
             {!preview && status !== 'loading' && <a className="chip-btn" href="/services.html">Browse services</a>}
@@ -220,38 +215,6 @@ function DetailLayout({ service, status, preview = false, businessName = 'Ghar O
   )
 }
 
-function ActionIcon({ name }) {
-  const paths = {
-    call: 'M5 3h4l2 5-3 2a13 13 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2Z',
-    chat: 'M4 17 2 22l6-2a10 10 0 1 0-4-3Z M8 7l2 4-1 1a7 7 0 0 0 3 3l1-1 4 2',
-    home: 'm3 10 9-7 9 7v11h-6v-7H9v7H3Z',
-    services: 'M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z',
-    enquire: 'M13 5H4v15h15v-9 M10 14l2-5 7-7 3 3-7 7-5 2Z',
-    more: 'M4 6h16 M4 12h16 M4 18h16',
-  }
-  return <svg aria-hidden="true" viewBox="0 0 24 24"><path d={paths[name]} /></svg>
-}
-
-function ServiceActions({ service, business }) {
-  const phone = business.contactPhone?.replace(/[^+0-9]/g, '')
-  const message = encodeURIComponent(`Hi ${business.businessName}, I'd like to enquire about ${service.title}.`)
-  return <aside className="detail-dock" aria-label="Service actions">
-    <div className="detail-contact-actions">
-      {phone && <>
-        <a href={`tel:${phone}`}><ActionIcon name="call" /> Call</a>
-        <a className="detail-whatsapp" href={`https://wa.me/${phone.replace(/[^0-9]/g, '')}?text=${message}`}><ActionIcon name="chat" /> WhatsApp</a>
-      </>}
-      <a className="detail-primary-action" href="#enquire">Enquire now <span aria-hidden="true">→</span></a>
-    </div>
-    <nav className="detail-bottom-nav" aria-label="Main navigation">
-      <a href="/"><ActionIcon name="home" />Home</a>
-      <a href="/services.html" aria-current="location"><ActionIcon name="services" />Services</a>
-      <a className="detail-bottom-enquire" href="#enquire"><ActionIcon name="enquire" />Enquire</a>
-      <a href="#contact"><ActionIcon name="more" />More</a>
-    </nav>
-  </aside>
-}
-
 function ServiceDetailPage() {
   const { service, status } = useServiceDetail(slug?.length <= 120 ? slug : null)
   const business = useBusinessSettings()
@@ -259,7 +222,7 @@ function ServiceDetailPage() {
   return <>
     <DetailLayout service={service} status={status} businessName={business.businessName} services={services} />
     <SiteFooter business={business} />
-    {service && status !== 'loading' && <ServiceActions service={service} business={business} />}
+    {service && status !== 'loading' && <StickyEstimateBar business={business} />}
   </>
 }
 

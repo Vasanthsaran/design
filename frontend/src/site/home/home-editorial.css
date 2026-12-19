@@ -106,7 +106,6 @@
   line-height: 1.2;
 }
 .editorial-button--primary { background: #fffaf0; color: #2a211a; }
-.editorial-button--secondary { background: #20170f45; }
 .editorial-button:is(:hover, :focus-visible) { box-shadow: 0 0 0 2px #fffaf0; }
 .editorial-hero a:focus-visible { outline: 2px solid #fffaf0; outline-offset: 4px; }
 
@@ -171,38 +170,13 @@
   .editorial-hero-inner { padding-block: 30px 36px; }
   .editorial-hero h1 { max-width: none; font-size: clamp(40px, 12vw, 56px); line-height: .98; letter-spacing: -.03em; }
   .editorial-hero-description { max-width: none; }
-  .editorial-button { min-height: 52px; padding-inline: 26px; font-size: 15px; }
-  .editorial-button { padding-inline: 12px; font-size: 12px; }
+  .editorial-button { min-height: 52px; padding-inline: 12px; font-size: 12px; }
   .editorial-about-inner { grid-template-columns: 1fr; }
 }
 
-/* Homepage-only treatment; the shared enquiry and service components stay intact. */
-#discuss-project.home-enquiry {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: clamp(26px, 7vw, 100px);
-  padding: clamp(40px, 6vw, 82px) max(24px, calc((100% - 1120px) / 2));
-  background: #34271e;
-  color: #fffaf0;
-  font-family: 'Inter', 'Arimo', sans-serif;
-}
-
-#discuss-project.home-enquiry h2 {
-  font: 550 clamp(42px, 5.5vw, 74px)/.93 'Cormorant Garamond', Georgia, serif;
-  letter-spacing: -.034em;
-}
-#discuss-project.home-enquiry form { margin-top: 0; }
-#discuss-project.home-enquiry :is(input:not([type='checkbox']), textarea, select, .chip-btn) {
-  font-family: 'Inter', 'Arimo', sans-serif;
-}
-#discuss-project.home-enquiry .chip-btn { border-radius: 999px; color: #34271e; }
 .editorial-hero ~ .site-footer { font-family: 'Inter', 'Arimo', sans-serif; }
 .editorial-hero ~ .site-footer .footer-heading {
   font: 600 29px/1 'Cormorant Garamond', Georgia, serif;
-}
-
-@media (max-width: 760px) {
-  #discuss-project.home-enquiry { grid-template-columns: minmax(0, 1fr); padding-inline: 18px; }
 }
 
 .home-planning {

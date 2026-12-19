@@ -4,12 +4,10 @@ import { db } from '../database/prisma-client.ts'
 import { Prisma } from '../generated/prisma/client.ts'
 import { HttpError, ok } from '../middleware/http.ts'
 import { recordChange, serviceCoverFields } from '../services/workspace-data.ts'
-import { validate } from './workspace-controller.ts'
+import { serviceSlug as slug, text, validate } from './workspace-controller.ts'
 import { cachedEndpoint } from '../services/cache.ts'
 
 const uuid = z.uuid()
-const text = (max: number) => z.string().trim().min(1).max(max)
-const slug = z.string().max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 const detailPairs = z.array(z.tuple([text(200), text(1000)])).max(12)
 const gallery = z.array(z.strictObject({
   assetId: uuid,

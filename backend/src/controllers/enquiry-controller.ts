@@ -4,7 +4,8 @@ import { z } from 'zod'
 import notice from '../../prisma/enquiry-notice.json' with { type: 'json' }
 import { db, rateLimitTable } from '../database/prisma-client.ts'
 import { HttpError, ok } from '../middleware/http.ts'
-import { phoneNumber, validate } from './workspace-controller.ts'
+import { phoneNumber, serviceSlug as slug, validate } from './workspace-controller.ts'
+import { liveService } from '../services/public-media.ts'
 
 const submission = z.strictObject({
   submissionId: z.uuid(),
@@ -16,7 +17,6 @@ const submission = z.strictObject({
   replyConsent: z.literal(notice.version),
   website: z.literal('').optional(),
 })
-const slug = z.string().max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
 
 export const limitEnquiry: RequestHandler = async (request, response, next) => {
   response.set('Cache-Control', 'no-store')
@@ -70,12 +70,12 @@ export const submitEnquiry: RequestHandler = async (request, response) => {
     let existing = await prior()
     if (!existing) {
       const service = await tx.service.findUnique({
-        where: { slug: serviceSlug, published: true, archivedAt: null },
+        where: { slug: serviceSlug, ...liveService },
         select: { id: true },
       })
       if (!service) throw new HttpError(404, 'SERVICE_NOT_FOUND', 'This service is no longer available for enquiries.')
       const option = subServiceId ? await tx.subService.findFirst({
-        where: { id: subServiceId, serviceId: service.id, service: { published: true, archivedAt: null } },
+        where: { id: subServiceId, serviceId: service.id, service: liveService },
         select: { id: true, title: true, priceType: true, pricePaise: true, priceUnit: true },
       }) : null
       if (subServiceId && !option) throw new HttpError(400, 'INVALID_REFERENCE', 'This sub-service is no longer available. Refresh the service page and choose again.')

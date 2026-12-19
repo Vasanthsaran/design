@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { adminApi } from '../adminApi.js'
-import { Feedback, Field, imageName, Resource, useSave } from '../workspace-ui.jsx'
+import { Feedback, Field, ImageSelect, Resource, slugFromTitle, useSave } from '../workspace-ui.jsx'
 
 const states = { published: 'Published', draft: 'Draft', upcoming: 'Upcoming' }
 const blank = { title: '', slug: '', position: 0, category: '', description: '' }
@@ -86,7 +86,7 @@ function ProjectForm({ item, assets, services, onExpired, close, submit, onSaved
     <form className="editor" onSubmit={handleSubmit}>
       <h2>{item.id ? 'Edit' : 'Add'} project</h2>
       <Field label="Title"><input name="title" defaultValue={item.title} required maxLength={150} onBlur={(event) => {
-        if (!slug) setSlug(event.target.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120).replace(/-$/, ''))
+        if (!slug) setSlug(slugFromTitle(event.target.value))
       }} /></Field>
       <Field label="Page address" hint="Use lowercase letters, numbers and hyphens.">
         <input name="slug" value={slug} onChange={(event) => setSlug(event.target.value)} required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxLength={120} />
@@ -109,10 +109,7 @@ function ProjectForm({ item, assets, services, onExpired, close, submit, onSaved
           </label>
         ))}
       </fieldset>
-      <Field label="Cover image"><select value={assetId} onChange={(event) => setAssetId(event.target.value)}>
-        <option value="">No cover image</option>
-        {assets.map((asset) => <option key={asset.id} value={asset.id}>{imageName(asset)}</option>)}
-      </select></Field>
+      <ImageSelect label="Cover image" assets={assets} value={assetId} onChange={(event) => setAssetId(event.target.value)} />
       {assetId && <>
         <Field label="Image description" hint="Describe the image for people using screen readers."><input name="alt" defaultValue={item.media?.[0]?.alt ?? ''} maxLength={250} required /></Field>
       </>}

@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react'
 
 const empty = []
+const steps = [
+  { title: 'Consultation', description: 'Share your requirements, budget and details about your space.' },
+  { title: 'Planning and estimate', description: 'Review the proposed work, designs, materials and estimated costs.' },
+  { title: 'Execution', description: 'Once we agree on the plan, our team carries out the work.' },
+  { title: 'Completion and handover', description: 'Review the finished work together and complete the handover.' },
+]
 
 export function useRecentProjects(projects) {
   const [result, setResult] = useState(null)
@@ -55,9 +61,7 @@ export function RecentWork({ projects }) {
   )
 }
 
-export function ProjectProcess({ steps }) {
-  if (!steps.length) return null
-
+export function ProjectProcess() {
   return (
     <section className="home-project-section" aria-labelledby="project-process-heading">
       <div className="home-project-frame">

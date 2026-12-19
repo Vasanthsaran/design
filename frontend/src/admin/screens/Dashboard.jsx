@@ -1,7 +1,6 @@
-import { ResourceResult, useResource } from '../workspace-ui.jsx'
+import { enquiryStatuses, Resource } from '../workspace-ui.jsx'
 import { OverviewIcon } from '../overview-ui.jsx'
 
-const statusLabels = { NEW: 'New', IN_PROGRESS: 'In progress', CLOSED: 'Closed' }
 const dateFormat = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' })
 
 function RecentEnquiries({ enquiries }) {
@@ -21,7 +20,7 @@ function RecentEnquiries({ enquiries }) {
             {entry.budget != null && entry.budget !== '' && <span>Budget {entry.budget}</span>}
             <time dateTime={entry.createdAt}>{dateFormat.format(new Date(entry.createdAt))}</time>
           </div>
-          <span className={`overview-status status-${entry.status.toLowerCase()}`}>{statusLabels[entry.status] ?? entry.status}</span>
+          <span className={`overview-status status-${entry.status.toLowerCase()}`}>{enquiryStatuses[entry.status] ?? entry.status}</span>
           <OverviewIcon name="chevron" />
         </a>
       </li>)}
@@ -55,15 +54,14 @@ function ServiceDemand({ enquiries }) {
 }
 
 export function Dashboard({ onExpired }) {
-  const enquiriesResult = useResource('/enquiries', onExpired)
   return <div className="overview">
     <div className="overview-actions">
       <a href="#projects/new"><OverviewIcon name="upload" />Upload Project</a>
       <a href="#services"><OverviewIcon name="services" />Manage Services</a>
     </div>
-    <ResourceResult result={enquiriesResult}>{(enquiries) => <>
+    <Resource path="/enquiries" onExpired={onExpired}>{(enquiries) => <>
       <RecentEnquiries enquiries={enquiries} />
       <ServiceDemand enquiries={enquiries} />
-    </>}</ResourceResult>
+    </>}</Resource>
   </div>
 }

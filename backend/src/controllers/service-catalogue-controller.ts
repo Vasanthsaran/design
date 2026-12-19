@@ -1,10 +1,8 @@
 import type { RequestHandler } from 'express'
-import { z } from 'zod'
 import { HttpError, ok } from '../middleware/http.ts'
 import { findService, listCompletedProjects, listServices } from '../services/service-catalogue.ts'
 import { cachedData, cachedEndpoint } from '../services/cache.ts'
-
-const serviceSlug = z.string().max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+import { serviceSlug } from './workspace-controller.ts'
 
 export const getServices = cachedEndpoint('public', 'services', listServices)
 export const getCompletedProjects = cachedEndpoint('public', 'projects', listCompletedProjects)

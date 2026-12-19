@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
 import { subServicePrice } from '../../site/services/subServicePrice.js'
 import { adminApi } from '../adminApi.js'
-import { DateTime, Feedback, Field, Resource, useSave } from '../workspace-ui.jsx'
-
-const enquiryLabels = { NEW: 'New', IN_PROGRESS: 'In progress', CLOSED: 'Closed' }
+import { DateTime, enquiryStatuses, Feedback, Field, Resource, useSave } from '../workspace-ui.jsx'
 
 function Enquiry({ entry, onExpired, hidden }) {
   const [state, save] = useSave(onExpired)
@@ -33,7 +31,7 @@ function Enquiry({ entry, onExpired, hidden }) {
       await save(() => adminApi(`/enquiries/${entry.id}`, { method: 'PUT', data: { status } }), 'Enquiry updated.')
     }}>
       <Field label="Status"><select name="status" value={draftStatus ?? entry.status} onChange={(event) => setDraftStatus(event.target.value)}>
-        {Object.entries(enquiryLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        {Object.entries(enquiryStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></Field>
       <button className="button" disabled={state.busy}>{state.busy ? 'Saving…' : 'Update status'}</button>
     </form>
