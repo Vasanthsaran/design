@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import notice from '../prisma/enquiry-notice.json' with { type: 'json' }
 import { once } from 'node:events'
@@ -8,6 +9,7 @@ import { app } from '../src/app.ts'
 import { adminOrigin } from '../src/config/env.ts'
 import { db } from '../src/database/prisma-client.ts'
 import { mediaStorage } from '../src/services/media-storage.ts'
+import { sessionHash } from '../src/services/admin-sessions.ts'
 
 test('admin endpoints require a live session and writes require the workspace origin', async (t) => {
   const { ADMIN_TEST_EMAIL: email, ADMIN_TEST_PASSWORD: password } = process.env
@@ -23,7 +25,7 @@ test('admin endpoints require a live session and writes require the workspace or
   const address = server.address()
   assert.ok(address && typeof address !== 'string')
   const base = `http://127.0.0.1:${address.port}/api/admin`
-  const signIn = (clientOrigin: string, suppliedPassword: string) => fetch(`${base}/login`, {
+  const signIn = (clientOrigin: string, suppliedPassword: string, endpoint = base) => fetch(`${endpoint}/login`, {
     method: 'POST',
     headers: { Origin: clientOrigin, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password: suppliedPassword }),
@@ -34,11 +36,13 @@ test('admin endpoints require a live session and writes require the workspace or
     assert.equal(response.status, 401, endpoint)
     assert.equal(response.headers.get('cache-control'), 'no-store')
   }
-  const anonymousWrite = await fetch(`${base}/projects`, { method: 'POST', headers: { Origin: origin } })
-  assert.equal(anonymousWrite.status, 401)
-  assert.equal((await fetch(`${base}/services`, { method: 'POST', headers: { Origin: origin } })).status, 401)
-  assert.equal((await fetch(`${base}/media`, { method: 'POST', headers: { Origin: origin } })).status, 401)
-  for (const [path, method] of [['services/order', 'PUT'], [`services/${randomUUID()}/status`, 'PATCH']]) {
+  const id = randomUUID()
+  for (const [path, method] of [
+    ['logout', 'POST'], ['projects', 'POST'], [`projects/${id}`, 'PUT'], [`projects/${id}`, 'DELETE'],
+    [`projects/${id}/unpublish`, 'PATCH'], ['services', 'POST'], ['services/order', 'PUT'], [`services/${id}`, 'PUT'],
+    [`services/${id}/status`, 'PATCH'], ['media', 'POST'], [`media/${id}`, 'GET'],
+    [`enquiries/${id}`, 'PUT'], ['settings', 'PUT'],
+  ]) {
     assert.equal((await fetch(`${base}/${path}`, { method, headers: { Origin: origin } })).status, 401)
   }
   assert.equal((await signIn('https://untrusted.invalid', password)).status, 403)
@@ -46,13 +50,31 @@ test('admin endpoints require a live session and writes require the workspace or
 
   const response = await signIn(origin, password)
   assert.equal(response.status, 200)
-  assert.equal((await response.json()).data.role, 'SUPER_ADMIN')
+  const { data: owner } = await response.json()
+  assert.equal(owner.role, 'SUPER_ADMIN')
   const setCookie = response.headers.get('set-cookie')
   assert.ok(setCookie)
   assert.match(setCookie, /HttpOnly/i)
   assert.match(setCookie, /SameSite=Strict/i)
   if (origin.startsWith('https:')) assert.match(setCookie, /(?:^__Host-.*; Secure;|; Secure$)/i)
   const cookie = setCookie.split(';')[0]
+  const tokenHash = sessionHash(cookie.slice(cookie.indexOf('=') + 1))
+  const activeSession = await db.adminSession.findUniqueOrThrow({ where: { tokenHash } })
+  const checkSession = () => fetch(`${base}/session`, { headers: { Cookie: cookie } })
+  assert.equal((await checkSession()).status, 200)
+  await db.adminSession.update({ where: { tokenHash }, data: { expiresAt: new Date(0) } })
+  try {
+    assert.equal((await checkSession()).status, 401)
+  } finally {
+    await db.adminSession.update({ where: { tokenHash }, data: { expiresAt: activeSession.expiresAt } })
+  }
+  await db.admin.update({ where: { id: owner.id }, data: { active: false } })
+  try {
+    assert.equal((await checkSession()).status, 401)
+    assert.equal((await signIn(origin, password)).status, 401)
+  } finally {
+    await db.admin.update({ where: { id: owner.id }, data: { active: true } })
+  }
   const dashboard = await fetch(`${base}/dashboard`, { headers: { Cookie: cookie } })
   const { data } = await dashboard.json()
   assert.equal(dashboard.status, 200)
@@ -493,19 +515,39 @@ test('admin endpoints require a live session and writes require the workspace or
     method: 'POST', headers: { Origin: clientOrigin, Cookie: cookie },
   })
   assert.equal((await logout('https://untrusted.invalid')).status, 403)
-  assert.equal((await logout(origin)).status, 200)
+  const signedOut = await logout(origin)
+  assert.equal(signedOut.status, 200)
+  assert.match(signedOut.headers.get('set-cookie') ?? '', /Expires=Thu, 01 Jan 1970/i)
   assert.equal((await fetch(`${base}/session`, { headers: { Cookie: cookie } })).status, 401)
 
-  await t.test('sign-in attempts have a shared limit and a retry interval', async () => {
+  await t.test('independent backend processes share the login limit and retry interval', async () => {
+    const appModule = new URL('../src/app.ts', import.meta.url)
+    const worker = spawn(process.execPath, ['--input-type=module', '--eval', `
+      import { app } from ${JSON.stringify(appModule.href)}
+      const server = app.listen(0, '127.0.0.1', () => process.send(server.address().port))
+    `], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })
+    const exited = once(worker, 'exit')
     await db.adminLoginLimit.deleteMany({ where: { id: 1 } })
     try {
-      for (let attempt = 0; attempt < 8; attempt++) {
-        assert.equal((await signIn(origin, password + 'wrong')).status, 401)
+      const [port] = await Promise.race([
+        once(worker, 'message', { signal: AbortSignal.timeout(10000) }),
+        exited.then(() => { throw new Error('Second backend exited before listening') }),
+      ])
+      const second = `http://127.0.0.1:${port}/api/admin`
+      const attempts = await Promise.all(Array.from({ length: 10 }, (_, index) =>
+        signIn(origin, password + 'wrong', index % 2 ? second : base)))
+      assert.equal(attempts.filter(({ status }) => status === 401).length, 8)
+      assert.equal(attempts.filter(({ status }) => status === 429).length, 2)
+      for (const endpoint of [base, second]) {
+        const limited = await signIn(origin, password, endpoint)
+        assert.equal(limited.status, 429)
+        assert.ok(Number(limited.headers.get('retry-after')) > 0)
       }
-      const limited = await signIn(origin, password)
-      assert.equal(limited.status, 429)
-      assert.ok(Number(limited.headers.get('retry-after')) > 0)
+      await db.adminLoginLimit.update({ where: { id: 1 }, data: { windowEndsAt: new Date(0) } })
+      assert.equal((await signIn(origin, password + 'wrong', second)).status, 401)
     } finally {
+      worker.kill()
+      await exited
       await db.adminLoginLimit.deleteMany({ where: { id: 1 } })
     }
   })

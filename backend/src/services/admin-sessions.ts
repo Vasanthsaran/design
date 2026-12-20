@@ -29,7 +29,9 @@ export async function signIn(email: string, password: string, previousHash?: str
     select: { ...adminIdentity, active: true, passwordHash: true },
   })
   const verified = await verifyPassword(password, admin?.passwordHash)
-  if (!admin?.active || !verified) throw new HttpError(401, 'INVALID_CREDENTIALS', 'The email or password is incorrect.')
+  if (!admin?.active || admin.role !== 'SUPER_ADMIN' || !verified) {
+    throw new HttpError(401, 'INVALID_CREDENTIALS', 'The email or password is incorrect.')
+  }
 
   const token = randomBytes(32).toString('base64url')
   const expiresAt = new Date(Date.now() + sessionLifetime)
