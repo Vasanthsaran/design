@@ -1,5 +1,5 @@
 {
   "version": 1,
-  "include": ["/api", "/api/*", "/workspace", "/workspace/*"],
+  "include": ["/api", "/api/*", "/workspace", "/workspace/*", "/admin", "/admin/*", "/admin.html", "/admin.html/*"],
   "exclude": []
 }
