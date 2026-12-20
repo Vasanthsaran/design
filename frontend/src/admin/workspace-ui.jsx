@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { adminCache } from './adminApi.js'
+import { adminCache, uploadImage } from './adminApi.js'
 
 const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 export const enquiryStatuses = { NEW: 'New', IN_PROGRESS: 'In progress', CLOSED: 'Closed' }
@@ -81,7 +81,19 @@ export function useSave(onExpired) {
   return [state, save]
 }
 
-export function Feedback({ state }) {
+export function useImageUpload(onExpired) {
+  const [state, save] = useSave(onExpired)
+  function upload(event, select, message) {
+    const input = event.currentTarget
+    const file = input.files[0]
+    input.value = ''
+    if (file) return save(async () => select(await uploadImage(file)), message)
+  }
+  return [state, upload]
+}
+
+export function Feedback({ state, busyLabel }) {
+  if (state.busy && busyLabel) return <p role="status">{busyLabel}</p>
   if (state.error) return <Notice error>{state.error}</Notice>
   if (state.success) return <Notice>{state.success}</Notice>
   return null

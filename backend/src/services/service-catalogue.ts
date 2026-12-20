@@ -42,15 +42,18 @@ export async function listServices() {
   return services.map(publicService)
 }
 
-const projectSelect = {
-  id: true, slug: true, title: true, category: true, published: true, upcoming: true,
+const projectCardSelect = {
+  id: true, slug: true, title: true, category: true,
   media: { where: { position: 0 }, select: { assetId: true, alt: true, asset: { select: { publicPath: true } } } },
 } satisfies Prisma.ProjectSelect
+const projectSelect = { ...projectCardSelect, published: true, upcoming: true } satisfies Prisma.ProjectSelect
 
-function publicProject({ media: [photo], ...project }: Prisma.ProjectGetPayload<{ select: typeof projectSelect }>) {
+type ProjectPhoto = Prisma.ProjectGetPayload<{ select: typeof projectCardSelect }>['media'][number]
+
+function publicProject<T extends { media: ProjectPhoto[] }>({ media: [photo], ...project }: T, mediaQuery = '') {
   return {
     ...project,
-    photo: photo ? { imageUrl: photo.asset.publicPath ?? `${mediaUrl(photo.assetId)}?width=960`, alt: photo.alt } : null,
+    photo: photo ? { imageUrl: photo.asset.publicPath ?? mediaUrl(photo.assetId) + mediaQuery, alt: photo.alt } : null,
   }
 }
 
@@ -60,7 +63,7 @@ export async function listCompletedProjects() {
     orderBy: [{ position: 'asc' }, { slug: 'asc' }],
     select: projectSelect,
   })
-  return projects.map(publicProject)
+  return projects.map((project) => publicProject(project, '?width=960'))
 }
 
 export async function findProject(slug: string) {
@@ -75,8 +78,7 @@ export async function findProject(slug: string) {
       orderBy: [{ position: 'asc' }, { slug: 'asc' }],
       select: serviceSelect,
     })
-    const { description, ...summary } = project
-    return { ...publicProject(summary), description, relatedServices: related.map(publicService) }
+    return { ...publicProject(project, '?width=960'), relatedServices: related.map(publicService) }
   }, { isolationLevel: 'RepeatableRead' })
 }
 
@@ -101,13 +103,7 @@ export async function findService(slug: string) {
     const projects = await tx.project.findMany({
       where: { ...completedProject, services: { some: { serviceId: service.id } } },
       orderBy: [{ position: 'asc' }, { slug: 'asc' }],
-      select: {
-        id: true, slug: true, title: true, category: true, description: true,
-        media: {
-          where: { position: 0 },
-          select: { assetId: true, alt: true, asset: { select: { publicPath: true } } },
-        },
-      },
+      select: { ...projectCardSelect, description: true },
     })
     const slugs = [...new Set(relatedSlugs)].filter((relatedSlug) => relatedSlug !== slug)
     const related = slugs.length ? await tx.service.findMany({
@@ -123,10 +119,7 @@ export async function findService(slug: string) {
         ...option, imageUrl: asset.publicPath ?? mediaUrl(asset.id),
       })),
       gallery: gallery.map(({ asset, alt, caption }) => ({ alt, caption, imageUrl: mediaUrl(asset.id) })),
-      projects: projects.map(({ media: [cover], ...project }) => ({
-        ...project,
-        photo: cover ? { imageUrl: cover.asset.publicPath ?? mediaUrl(cover.assetId), alt: cover.alt } : null,
-      })),
+      projects: projects.map((project) => publicProject(project)),
       relatedServices: slugs.map((relatedSlug) => relatedBySlug.get(relatedSlug)).filter(Boolean),
     }
   }, {

@@ -1,17 +1,12 @@
 import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
-import { prefetchProject, projectUrl, useProjectDetail, validProjectList } from './projectData.js'
+import { prefetchProject, projectUrl, useProjectDetail, useProjectList } from './projectData.js'
 import ServicePhoto from '../services/ServicePhoto.jsx'
-import { ServiceBrand } from '../services/ServiceIcons.jsx'
 import { prefetchService, serviceUrl } from '../services/useServiceCatalogue.js'
 import SiteFooter from '../shared/SiteFooter.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
-import { usePublicData } from '../shared/publicCache.js'
-import '../shared/site-theme.css'
-import '../services/service-catalogue.css'
-import '../services/directory-reset.css'
-import '../services/service-detail.css'
+import DetailTopbar from '../shared/DetailTopbar.jsx'
 import '../services/premium-directory.css'
 import './project-pages.css'
 
@@ -19,10 +14,7 @@ function ProjectLayout({ business, detail = false, children }) {
   return <>
     <main className={`recent ${detail ? 'service-page' : 'services-directory'} project-page`} id="top">
       <div className="frame">
-        <header className="detail-topbar">
-          <a className="detail-back" href={detail ? '/projects.html' : '/'} aria-label={detail ? 'All projects' : 'Back to home'}>‹</a>
-          <ServiceBrand businessName={business.businessName} />
-        </header>
+        <DetailTopbar businessName={business.businessName} href={detail ? '/projects.html' : undefined} label={detail ? 'All projects' : undefined} />
         {children}
       </div>
     </main>
@@ -33,7 +25,7 @@ function ProjectLayout({ business, detail = false, children }) {
 
 function ProjectDirectory() {
   const business = useBusinessSettings()
-  const { data: projects = [], status } = usePublicData('/projects', validProjectList)
+  const { projects, status } = useProjectList()
   const message = status === 'loading' ? 'Loading projects…' : status === 'error' ? 'Projects are temporarily unavailable.' : !projects.length ? 'No projects are currently published.' : ''
 
   return <ProjectLayout business={business}>

@@ -15,12 +15,12 @@ export function prefetchService(event) {
 }
 
 export function useServiceCatalogue() {
-  const { data: services = emptyCatalogue, status } = usePublicData('/services', Array.isArray, { cached: true })
+  const { data: services = emptyCatalogue, status } = usePublicData('/services', Array.isArray)
   return { services, status }
 }
 
 export function useServiceDetail(slug) {
-  const { data: service, status } = usePublicData(slug ? serviceUrl(slug) : null, validDetail, { cached: true, fallback: catalogueDetail })
+  const { data: service, status } = usePublicData(slug ? serviceUrl(slug) : null, validDetail, { fallback: catalogueDetail })
   return { service, status }
 }
 

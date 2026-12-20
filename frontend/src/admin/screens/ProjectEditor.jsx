@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { adminApi, uploadImage as uploadMediaImage } from '../adminApi.js'
-import { Feedback, Field, ImageSelect, ImageUpload, Resource, slugFromTitle, useSave } from '../workspace-ui.jsx'
+import { adminApi } from '../adminApi.js'
+import { Feedback, Field, ImageSelect, ImageUpload, Resource, slugFromTitle, useImageUpload, useSave } from '../workspace-ui.jsx'
 
 const states = { published: 'Published', draft: 'Draft', upcoming: 'Upcoming' }
 const blank = { title: '', slug: '', position: 0, category: '', description: '', published: true }
@@ -65,7 +65,7 @@ export function ProjectEditor({ onExpired, createNew = false }) {
 
 function ProjectForm({ item, library, services, onExpired, close, submit, onSaved }) {
   const [state, save] = useSave(onExpired)
-  const [upload, saveImage] = useSave(onExpired)
+  const [upload, uploadImage] = useImageUpload(onExpired)
   const [uploadedAssets, setUploadedAssets] = useState([])
   const [assetId, setAssetId] = useState(item.media?.[0]?.assetId ?? '')
   const [slug, setSlug] = useState(item.slug)
@@ -74,13 +74,8 @@ function ProjectForm({ item, library, services, onExpired, close, submit, onSave
   const busy = state.busy || upload.busy
   const linked = new Set(item.services?.map(({ serviceId }) => serviceId))
 
-  async function uploadCover(event) {
-    const input = event.currentTarget
-    const file = input.files[0]
-    input.value = ''
-    if (!file) return
-    await saveImage(async () => {
-      const asset = await uploadMediaImage(file)
+  function uploadCover(event) {
+    return uploadImage(event, (asset) => {
       setUploadedAssets((current) => [asset, ...current])
       setAssetId(asset.id)
     }, 'Image uploaded and selected as the cover.')
@@ -92,9 +87,9 @@ function ProjectForm({ item, library, services, onExpired, close, submit, onSave
     const fields = new FormData(event.currentTarget)
     const read = (key) => String(fields.get(key) ?? '').trim()
     const cover = assetId ? { assetId, alt: read('alt') } : null
-    const shared = { title: read('title'), slug: read('slug'), position: Number(read('position')) }
     const values = {
-      ...shared, category: read('category'), description: read('description'), status: read('status'), cover,
+      title: read('title'), slug: read('slug'), position: Number(read('position')),
+      category: read('category'), description: read('description'), status: read('status'), cover,
       serviceIds: fields.getAll('services'),
     }
     if (await save(() => submit(values), '')) onSaved()
@@ -141,8 +136,7 @@ function ProjectForm({ item, library, services, onExpired, close, submit, onSave
       {!assetId && <p className="muted">Projects need a cover photo before they can appear on the homepage.</p>}
       {library.uploadsEnabled ? <ImageUpload label="Choose cover photo from device" hint="JPEG, PNG or WebP, up to 8 MB. Images are saved as WebP." disabled={busy} onChange={uploadCover} />
         : <p className="muted">Image uploads are available after storage is configured.</p>}
-      {upload.busy && <p role="status">Uploading image…</p>}
-      <Feedback state={upload} />
+      <Feedback state={upload} busyLabel="Uploading image…" />
       {selectedAsset && <img className="service-cover" src={selectedAsset.publicPath || `/api/admin/media/${selectedAsset.id}`} alt="Selected cover preview" />}
       {assetId && <>
         <Field label="Image description" hint="Describe the image for people using screen readers."><input key={assetId} name="alt" defaultValue={assetId === item.media?.[0]?.assetId ? item.media[0].alt : ''} maxLength={250} required /></Field>

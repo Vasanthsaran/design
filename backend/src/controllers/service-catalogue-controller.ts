@@ -7,18 +7,16 @@ import { serviceSlug } from './workspace-controller.ts'
 export const getServices = cachedEndpoint('public', 'services', listServices)
 export const getCompletedProjects = cachedEndpoint('public', 'projects', listCompletedProjects)
 
-export const getProject: RequestHandler = async (request, response) => {
-  const slug = serviceSlug.safeParse(request.params.slug)
-  if (!slug.success) throw new HttpError(400, 'INVALID_REQUEST', 'Invalid project slug')
-  const project = await cachedData(response, 'public', `projects/${slug.data}`, () => findProject(slug.data))
-  if (!project) throw new HttpError(404, 'PROJECT_NOT_FOUND', 'Project not found')
-  ok(response, project)
+function publicDetail(label: 'Project' | 'Service', find: (slug: string) => Promise<unknown>): RequestHandler {
+  const kind = label.toLowerCase()
+  return async (request, response) => {
+    const slug = serviceSlug.safeParse(request.params.slug)
+    if (!slug.success) throw new HttpError(400, 'INVALID_REQUEST', `Invalid ${kind} slug`)
+    const data = await cachedData(response, 'public', `${kind}s/${slug.data}`, () => find(slug.data))
+    if (!data) throw new HttpError(404, `${kind.toUpperCase()}_NOT_FOUND`, `${label} not found`)
+    ok(response, data)
+  }
 }
 
-export const getService: RequestHandler = async (request, response) => {
-  const slug = serviceSlug.safeParse(request.params.slug)
-  if (!slug.success) throw new HttpError(400, 'INVALID_REQUEST', 'Invalid service slug')
-  const service = await cachedData(response, 'public', `services/${slug.data}`, () => findService(slug.data))
-  if (!service) throw new HttpError(404, 'SERVICE_NOT_FOUND', 'Service not found')
-  ok(response, service)
-}
+export const getProject = publicDetail('Project', findProject)
+export const getService = publicDetail('Service', findService)

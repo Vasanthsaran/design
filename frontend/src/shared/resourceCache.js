@@ -1,6 +1,19 @@
 const interval = 60_000
 const publicPrefix = 'gharone:public-cache:'
 const changeKey = 'gharone:cache-change'
+const entryLimit = 64
+
+function remember(entries, path, data) {
+  entries.set(path, data)
+  if (entries.size > entryLimit) entries.delete(entries.keys().next().value)
+}
+
+function readPublicEntry(key, valid) {
+  try {
+    const data = JSON.parse(localStorage.getItem(key))
+    if (data !== null && valid(data)) return data
+  } catch { /* Ignore unavailable or corrupt storage. */ }
+}
 
 function removePublicEntries(keepVersion) {
   try {
@@ -98,10 +111,8 @@ export function createResourceCache(scope) {
       const keys = version ? [publicPrefix + version + ':' + path] : Object.keys(localStorage).filter(
         (key) => key.startsWith(publicPrefix) && key.endsWith(':' + path),
       )
-      if (keys.length !== 1) return
-      const cached = JSON.parse(localStorage.getItem(keys[0]))
-      if (cached !== null && valid(cached)) return cached
-    } catch { /* Ignore unavailable or corrupt storage. */ }
+      if (keys.length === 1) return readPublicEntry(keys[0], valid)
+    } catch { /* Storage can be unavailable. */ }
   }
 
   function checkVersion() {
@@ -134,13 +145,11 @@ export function createResourceCache(scope) {
       const key = publicPrefix + current + ':' + path
       if (!force && entries.has(path) && valid(entries.get(path))) return entries.get(path)
       if (!force && scope === 'public') {
-        try {
-          const cached = JSON.parse(localStorage.getItem(key))
-          if (cached !== null && valid(cached)) {
-            entries.set(path, cached)
-            return cached
-          }
-        } catch { /* Ignore unavailable or corrupt storage. */ }
+        const cached = readPublicEntry(key, valid)
+        if (cached !== undefined) {
+          entries.set(path, cached)
+          return cached
+        }
       }
       let task = pending.get(path)
       if (!task) {
@@ -152,16 +161,13 @@ export function createResourceCache(scope) {
         if (started !== generation) throw new DOMException('Cache invalidated', 'AbortError')
         if (version !== current || result.version !== current) continue
         if (!valid(result.data)) throw new Error('Invalid cached response')
-        entries.set(path, result.data)
-        if (entries.size > 64) entries.delete(entries.keys().next().value)
-        if (scope === 'admin') {
-          adminSnapshots.set(path, result.data)
-          if (adminSnapshots.size > 64) adminSnapshots.delete(adminSnapshots.keys().next().value)
-        } else if (scope === 'public') {
+        remember(entries, path, result.data)
+        if (scope === 'admin') remember(adminSnapshots, path, result.data)
+        if (scope === 'public') {
           try {
             localStorage.setItem(key, JSON.stringify(result.data))
             const keys = Object.keys(localStorage).filter((name) => name.startsWith(publicPrefix))
-            if (keys.length > 64) localStorage.removeItem(keys[0])
+            if (keys.length > entryLimit) localStorage.removeItem(keys[0])
           } catch { /* The in-memory cache is still usable. */ }
         }
         return result.data

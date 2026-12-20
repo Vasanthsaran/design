@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { OverviewIcon } from '../overview-ui.jsx'
-import { adminApi, uploadImage as uploadMediaImage } from '../adminApi.js'
-import { Feedback, Field, ImageSelect, ImageUpload, imageName, Resource, slugFromTitle, useSave } from '../workspace-ui.jsx'
+import { adminApi } from '../adminApi.js'
+import { Feedback, Field, ImageSelect, ImageUpload, imageName, Resource, slugFromTitle, useImageUpload, useSave } from '../workspace-ui.jsx'
 
 const actions = {
   unpublish: ['Unpublish', 'Unpublish this service and remove its page from the website?', 'Service unpublished.'],
@@ -195,7 +195,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
   const [preview, setPreview] = useState(null)
   const heading = useRef(null)
   const [state, save] = useSave(onExpired)
-  const [upload, saveImage] = useSave(onExpired)
+  const [upload, uploadFile] = useImageUpload(onExpired)
   const archived = Boolean(item.archivedAt)
   const busy = state.busy || upload.busy
   const dirty = JSON.stringify(values) !== initialSnapshot
@@ -249,13 +249,8 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
     }), '')) onSaved(success)
   }
 
-  async function uploadImage(event, target) {
-    const input = event.currentTarget
-    const file = input.files[0]
-    input.value = ''
-    if (!file) return
-    await saveImage(async () => {
-      const uploaded = await uploadMediaImage(file)
+  function uploadImage(event, target) {
+    return uploadFile(event, (uploaded) => {
       setAssets((current) => [uploaded, ...current])
       if (target === 'cover') set('cover', { assetId: uploaded.id, alt: '', uncropped: false })
       else if (target === 'gallery') addGalleryImage(uploaded.id)
@@ -304,8 +299,7 @@ function ServiceForm({ item, services, library, onExpired, guard, confirmLeave, 
         {!archived && (library.uploadsEnabled
           ? <ImageUpload label="Upload a cover image" onChange={(event) => uploadImage(event, 'cover')} />
           : <p className="muted">Image uploads are available after storage is configured.</p>)}
-        {upload.busy && <p role="status">Uploading image…</p>}
-        <Feedback state={upload} />
+        <Feedback state={upload} busyLabel="Uploading image…" />
         {values.cover && <>
           <Field label="Image description" hint="Describe the image for people using screen readers.">
             <input value={values.cover.alt} onChange={(event) => set('cover', { ...values.cover, alt: event.target.value })}

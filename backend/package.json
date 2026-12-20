@@ -16,7 +16,7 @@
     "media:convert-webp": "node --env-file-if-exists=.env src/database/convert-media-to-webp.ts",
     "media:prepare-variants": "node --env-file-if-exists=.env src/database/prepare-media-variants.ts",
     "admin:create": "node --env-file-if-exists=.env src/database/create-super-admin.ts",
-    "test": "node --env-file-if-exists=.env --test test/api.test.ts test/media-image.test.ts",
+    "test": "node --env-file-if-exists=.env --test test/api.test.ts test/cache.test.ts test/media-image.test.ts",
     "test:admin": "node --env-file-if-exists=.env --test test/admin.test.ts"
   },
   "dependencies": {

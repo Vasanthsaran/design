@@ -4,8 +4,7 @@ import { catalogueStatus, prefetchService, serviceUrl, useServiceCatalogue } fro
 import SiteFooter from '../shared/SiteFooter.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
-import { usePublicData } from '../shared/publicCache.js'
-import { validProjectList } from '../projects/projectData.js'
+import { useProjectList } from '../projects/projectData.js'
 import { useScrollReveal } from '../shared/useScrollReveal.js'
 import { ProjectProcess, RecentWork, useRecentProjects } from './HomeProjectSections.jsx'
 import '../shared/site-theme.css'
@@ -15,14 +14,13 @@ import './home-editorial.css'
 import './home-project-sections.css'
 
 const navLinks = { Services: '#services', Projects: '/projects.html', About: '#about', Contact: '#contact' }
-const empty = []
 export default function HomePage() {
   const { services, status } = useServiceCatalogue()
   const message = catalogueStatus(services, status)
   const business = useBusinessSettings()
   const previousContactTop = useRef()
   const mainContent = useRef(null)
-  const { data: publishedProjects = empty } = usePublicData('/projects', validProjectList)
+  const { projects: publishedProjects } = useProjectList()
   const recentProjects = useRecentProjects(publishedProjects)
   const [menuOpen, setMenuOpen] = useState(false)
   const [heroImageLoaded, setHeroImageLoaded] = useState(false)
@@ -92,9 +90,9 @@ export default function HomePage() {
         </nav>
         <div className="editorial-hero-inner editorial-frame">
           <div className="editorial-hero-copy">
-            <p className="editorial-kicker">All your 🏠 works at one place.</p>
+            <p className="editorial-kicker">All your 🏠 needs at one place.</p>
             <h1>Beautiful Spaces. Exceptional Craftsmanship.</h1>
-            <p className="editorial-hero-description">Construction &amp; interiors</p>
+            <p className="editorial-hero-description">Construction ,Interiors &amp; Renovation</p>
             <div className="editorial-actions">
               <a className="editorial-button editorial-button--primary" href="#services">
                 Explore services <span aria-hidden="true">→</span>
@@ -132,6 +130,7 @@ export default function HomePage() {
           <div className="editorial-frame editorial-about-inner">
             <div>
               <p className="editorial-kicker">About {business.businessName}</p>
+              <p className="editorial-hero-description">Construction ,Interiors &amp; Renovation</p>
               <h2 id="about-heading">Your partner for construction, interiors and renovation.</h2>
               <p>{business.businessName} brings all your construction, renovation and home improvement services under one roof. From planning and design to construction, interiors and maintenance, we deliver reliable, quality solutions at affordable prices for residential and commercial spaces.</p>
             </div>

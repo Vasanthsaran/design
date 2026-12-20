@@ -2,14 +2,11 @@ import { useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { catalogueStatus, prefetchService, serviceUrl, useServiceCatalogue } from './useServiceCatalogue.js'
 import ServicePhoto from './ServicePhoto.jsx'
-import { ServiceBrand, ServiceIcon, serviceIcon } from './ServiceIcons.jsx'
+import { ServiceIcon, serviceIcon } from './ServiceIcons.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import SiteFooter from '../shared/SiteFooter.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
-import '../shared/site-theme.css'
-import './service-catalogue.css'
-import './directory-reset.css'
-import './service-detail.css'
+import DetailTopbar from '../shared/DetailTopbar.jsx'
 import './premium-directory.css'
 
 function ServiceDirectory() {
@@ -30,10 +27,7 @@ function ServiceDirectory() {
   return (<>
     <main className="recent services-directory" id="top">
       <div className="frame">
-        <header className="detail-topbar">
-          <a className="detail-back" href="/" aria-label="Back to home">‹</a>
-          <ServiceBrand businessName={business.businessName} />
-        </header>
+        <DetailTopbar businessName={business.businessName} />
         <div className="directory-heading"><h1>Our Services</h1><p>Construction, design and interiors for your space.</p></div>
         {message && <p role="status">{message}</p>}
         <nav className="detail-tabs" aria-label="Services">

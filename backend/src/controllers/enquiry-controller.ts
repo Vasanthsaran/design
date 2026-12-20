@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import type { RequestHandler } from 'express'
 import { z } from 'zod'
 import notice from '../../prisma/enquiry-notice.json' with { type: 'json' }
-import { db, rateLimitTable } from '../database/prisma-client.ts'
+import { db, databaseTable } from '../database/prisma-client.ts'
 import { HttpError, ok } from '../middleware/http.ts'
 import { phoneNumber, serviceSlug as slug, validate } from './workspace-controller.ts'
 import { liveService } from '../services/public-media.ts'
@@ -23,7 +23,7 @@ export const limitEnquiry: RequestHandler = async (request, response, next) => {
   if (!request.is('application/json')) throw new HttpError(415, 'INVALID_REQUEST', 'Send the enquiry as JSON.')
   // shortcut: clients can share a bucket, revisit if collisions affect legitimate enquiries.
   const bucket = createHash('sha256').update(response.locals.clientIp ?? request.ip ?? 'unknown').digest().readUInt16BE() % 4096 + 1
-  const table = rateLimitTable('EnquiryRateLimit')
+  const table = databaseTable('EnquiryRateLimit')
   const limits = await db.$queryRaw<{ bucket: number; attempts: number; retry: number }[]>`
     WITH client AS (
       INSERT INTO ${table} ("bucket", "attempts", "windowEndsAt")

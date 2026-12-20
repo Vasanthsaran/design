@@ -4,14 +4,11 @@ import SiteFooter from '../shared/SiteFooter.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import ServicePhoto from './ServicePhoto.jsx'
-import { ServiceBrand, ServiceIcon, serviceIcon, itemIcon } from './ServiceIcons.jsx'
+import { ServiceIcon, serviceIcon, itemIcon } from './ServiceIcons.jsx'
 import { subServicePrice } from './subServicePrice.js'
 import { prefetchService, serviceUrl, useServiceCatalogue, useServiceDetail } from './useServiceCatalogue.js'
 import { prefetchProject, projectUrl } from '../projects/projectData.js'
-import '../shared/site-theme.css'
-import './service-catalogue.css'
-import './directory-reset.css'
-import './service-detail.css'
+import DetailTopbar from '../shared/DetailTopbar.jsx'
 
 const offeringHeadings = { 'construction-works': 'Our Construction Services', 'interior-designs': 'Our Interior Services', 'doors-and-windows': 'What We Install', electrical: 'What We Install', plumbing: 'What We Handle', 'fabrication-works': 'What We Fabricate', 'plans-and-design': 'Our Planning Services', 'services-and-material-supply': 'What We Supply' }
 const offeringHeading = (slug) => offeringHeadings[slug] ?? 'What’s Included'
@@ -230,11 +227,9 @@ function DetailLayout({ service, status, preview = false, businessName = 'Ghar O
       if (link && !link.getAttribute('href').startsWith('#')) event.preventDefault()
     } : undefined}>
       <div className="frame">
-        <header className="detail-topbar">
-          <a className="detail-back" href="/services.html" aria-label="All services">‹</a>
-          <ServiceBrand businessName={businessName} />
+        <DetailTopbar businessName={businessName} href="/services.html" label="All services">
           {service?.faqs?.length > 0 && <a className="detail-faq-link" href="#faq"><span aria-hidden="true">ⓘ</span> FAQ</a>}
-        </header>
+        </DetailTopbar>
         {service ? <ServiceDetail key={service.serviceId ?? service.slug} service={service} preview={preview} loading={status === 'loading'} tabs={<nav className="detail-tabs" aria-label="Browse services">
           {[...uniqueServices.values()].map((item) =>
             <a key={item.slug} href={serviceUrl(item.slug)} aria-current={item.slug === service.slug ? 'page' : undefined} onPointerEnter={preview ? undefined : prefetchService} onFocus={preview ? undefined : prefetchService}><ServiceIcon name={serviceIcon(item.slug)} />{item.title}</a>)}

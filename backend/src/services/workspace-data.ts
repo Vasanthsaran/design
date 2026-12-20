@@ -1,4 +1,4 @@
-import { db } from '../database/prisma-client.ts'
+import { databaseTable, db } from '../database/prisma-client.ts'
 import type { Prisma } from '../generated/prisma/client.ts'
 import defaults from '../../prisma/business-defaults.json' with { type: 'json' }
 
@@ -22,19 +22,27 @@ export async function readSettings() {
 }
 
 export async function dashboard() {
-  const [totalProjects, publishedProjects, draftProjects, upcomingProjects, activeServices, hiddenServices, archivedServices, newEnquiries, recentActivity] = await db.$transaction([
-    db.project.count(),
-    db.project.count({ where: { published: true } }),
-    db.project.count({ where: { published: false, upcoming: false } }),
-    db.project.count({ where: { upcoming: true } }),
-    db.service.count({ where: { published: true } }),
-    db.service.count({ where: { published: false, archivedAt: null } }),
-    db.service.count({ where: { archivedAt: { not: null } } }),
+  const [[projects], [services], newEnquiries, recentActivity] = await db.$transaction([
+    db.$queryRaw<{ totalProjects: number; publishedProjects: number; draftProjects: number; upcomingProjects: number }[]>`
+      SELECT
+        COUNT(*)::int AS "totalProjects",
+        COUNT(*) FILTER (WHERE "published")::int AS "publishedProjects",
+        COUNT(*) FILTER (WHERE NOT "published" AND NOT "upcoming")::int AS "draftProjects",
+        COUNT(*) FILTER (WHERE "upcoming")::int AS "upcomingProjects"
+      FROM ${databaseTable('Project')}
+    `,
+    db.$queryRaw<{ activeServices: number; hiddenServices: number; archivedServices: number }[]>`
+      SELECT
+        COUNT(*) FILTER (WHERE "published")::int AS "activeServices",
+        COUNT(*) FILTER (WHERE NOT "published" AND "archivedAt" IS NULL)::int AS "hiddenServices",
+        COUNT(*) FILTER (WHERE "archivedAt" IS NOT NULL)::int AS "archivedServices"
+      FROM ${databaseTable('Service')}
+    `,
     db.enquiry.count({ where: { status: 'NEW' } }),
     db.adminActivity.findMany({ orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 8 }),
   ], { isolationLevel: 'RepeatableRead' })
 
-  return { totalProjects, publishedProjects, draftProjects, upcomingProjects, activeServices, hiddenServices, archivedServices, newEnquiries, recentActivity }
+  return { ...projects, ...services, newEnquiries, recentActivity }
 }
 
 export async function recordChange<T>(action: string, save: (tx: Prisma.TransactionClient) => Promise<T>, subject: (row: T) => string, options?: { isolationLevel: Prisma.TransactionIsolationLevel }) {
