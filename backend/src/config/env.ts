@@ -7,6 +7,7 @@ const browserOrigin = httpUrl.refine((value) => {
 }, 'Use an HTTPS origin or a loopback HTTP origin').transform((value) => new URL(value).origin)
 const schema = z.object({
   DATABASE_URL: z.url({ protocol: /^(postgres|postgresql)$/ }),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).optional(),
   HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   APP_ORIGIN: browserOrigin.optional(),
