@@ -122,9 +122,9 @@ printf '%s' "$ghardone_admin_password" | npm --prefix backend run admin:create -
 unset ghardone_admin_password ghardone_admin_email
 ```
 
-Open `http://localhost:5173/workspace/733f56eb7258678b9e7e949cf9cc72b7/` with Vite running. Sign in, then use the sidebar to edit projects and services, upload and select cover images, review enquiries, or change the business details shown on the home page. Dashboard counters come from PostgreSQL. Published, draft, and upcoming project totals are mutually exclusive. Recent activity records successful sign-ins, sign-outs, and workspace changes.
+Set the [Cloudflare Pages workspace secret](docs/cloudflare-pages.md#owner-workspace-url) and open `/workspace/<secret>/` on your Pages domain. Sign in, then use the sidebar to edit projects and services, upload and select cover images, review enquiries, or change the business details shown on the home page. Dashboard counters come from PostgreSQL. Published, draft, and upcoming project totals are mutually exclusive. Recent activity records successful sign-ins, sign-outs, and workspace changes.
 
-Serve the owner workspace and proxy `/api/admin` on the same origin. In production, set `NODE_ENV=production` and use the exact HTTPS origin in `APP_ORIGIN`. Express uses `ADMIN_ORIGIN` as the admin-only fallback when `APP_ORIGIN` is unset. For a custom local port, set `ADMIN_ORIGIN` to the exact loopback URL. Publish the React build through a server configured to reach the Express API.
+Cloudflare Pages serves the owner workspace and proxies `/api/admin` on the same origin. In production, set `NODE_ENV=production` and use the exact HTTPS origin in `APP_ORIGIN`. Express uses `ADMIN_ORIGIN` as the admin-only fallback when `APP_ORIGIN` is unset. For a custom local port, set `ADMIN_ORIGIN` to the exact loopback URL. Publish the React build through a server configured to reach the Express API.
 
 In **Services**, use the arrows to reorder the catalogue. Open a service to replace its cover, edit its content, or preview the page with your current edits. **Save draft** keeps the current public version live. **Publish** updates the home page, directory and service page. Renaming a service keeps its address. Unpublishing takes the page offline, and archiving also moves the service out of the main catalogue. Archived services can be restored as drafts.
 

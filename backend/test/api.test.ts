@@ -9,7 +9,6 @@ import { db } from '../src/database/prisma-client.ts'
 import fixture from '../prisma/services.json' with { type: 'json' }
 import notice from '../prisma/enquiry-notice.json' with { type: 'json' }
 
-const workspace = '/workspace/733f56eb7258678b9e7e949cf9cc72b7/'
 const server = app.listen(0, '127.0.0.1')
 let base: string
 
@@ -28,7 +27,7 @@ after(async () => {
 test('APP_ORIGIN selects the browser host and authorizes admin writes', { skip: !env.APP_ORIGIN }, async () => {
   const canonical = env.APP_ORIGIN
   assert.ok(canonical)
-  for (const path of ['/', '/services/interior-designs?ref=direct', workspace]) {
+  for (const path of ['/', '/services/interior-designs?ref=direct']) {
     const response = await fetch(base + path, {
       redirect: 'manual', headers: { 'X-Forwarded-Host': new URL(canonical).host },
     })
@@ -37,7 +36,7 @@ test('APP_ORIGIN selects the browser host and authorizes admin writes', { skip: 
     assert.equal(response.headers.get('cache-control'), 'no-store')
   }
   const location = await new Promise<string | undefined>((resolve, reject) => {
-    const head = request(base + workspace, { headers: { Host: new URL(canonical).host }, method: 'HEAD' }, (response) => {
+    const head = request(base + '/', { headers: { Host: new URL(canonical).host }, method: 'HEAD' }, (response) => {
       response.resume()
       resolve(response.headers.location)
     })
@@ -57,7 +56,8 @@ test('APP_ORIGIN selects the browser host and authorizes admin writes', { skip: 
 })
 
 test('obsolete admin pages return 404 without redirecting', async () => {
-  for (const path of ['/admin', '/admin/', '/admin.html', '/admin/dashboard', '/admin.html#services']) {
+  for (const path of ['/admin', '/admin/', '/admin.html', '/admin/dashboard', '/admin.html#services',
+    '/workspace', '/workspace/', '/workspace/old/index.html']) {
     const response = await fetch(base + path, { redirect: 'manual' })
     assert.equal(response.status, 404, path)
     assert.match(await response.text(), /Page not found/i)

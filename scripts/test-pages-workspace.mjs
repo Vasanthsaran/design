@@ -1,0 +1,61 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { randomBytes } from 'node:crypto'
+import { onRequest } from '../functions/workspace/[[path]].js'
+
+const original = randomBytes(16).toString('hex')
+const rotated = randomBytes(16).toString('hex')
+const origin = 'https://example.test'
+const path = (value) => `/workspace/${value}/`
+const manifest = {
+  'src/admin/AdminApp.jsx': {
+    isEntry: true, file: 'assets/AdminApp-build.js', imports: ['shared'], css: ['assets/AdminApp-build.css'],
+  },
+  shared: { file: 'assets/shared-build.js', css: ['assets/shared-build.css'] },
+}
+
+function request(url, route, { method = 'GET', assets } = {}) {
+  const env = {
+    ADMIN_ROUTE: route,
+    ASSETS: { fetch: assets ?? (() => assert.fail('Denied requests must skip the manifest')) },
+  }
+  return onRequest({ request: new Request(origin + url, { method }), env })
+}
+
+function assets(req) {
+  assert.equal(req.url, origin + '/build-manifest.json')
+  assert.equal(req.redirect, 'manual')
+  assert.equal(req.headers.has('referer'), false)
+  return Response.json(manifest)
+}
+
+test('workspace uses the runtime binding without exposing it in HTML or response headers', async () => {
+  const response = await request(path(original) + '?preview=1', original, { assets })
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('cache-control'), 'no-store')
+  assert.equal(response.headers.get('x-robots-tag'), 'noindex, nofollow')
+  assert.equal(response.headers.get('referrer-policy'), 'strict-origin')
+  const body = await response.text()
+  for (const name of ['AdminApp-build.js', 'AdminApp-build.css', 'shared-build.css', 'id="admin"']) assert.ok(body.includes(name))
+  assert.ok(!body.includes(original))
+  assert.ok(!JSON.stringify([...response.headers]).includes(original))
+  assert.equal(await (await request(path(original), original, { assets, method: 'HEAD' })).text(), '')
+})
+
+test('route rotation and invalid bindings reject access without a redirect', async () => {
+  for (const [url, route] of [
+    [path(original), rotated], [path(original), undefined], [path(original), 'workspace'], [path(original), 123],
+    ['/admin', original], ['/admin.html', original], ['/workspace', original], [path(original) + 'index.html', original],
+    [path(original).slice(0, -1), original], [path(original.toUpperCase()), original],
+    [path('%' + original.charCodeAt(0).toString(16) + original.slice(1)), original],
+  ]) {
+    let reads = 0
+    const response = await request(url, route, { assets: () => { reads++; return Response.json(manifest) } })
+    assert.equal(response.status, 404)
+    assert.equal(response.headers.get('location'), null)
+    assert.equal(reads, 0)
+  }
+  assert.equal((await request(path(rotated), rotated, { assets })).status, 200)
+  assert.equal((await request(path(rotated), rotated, { method: 'POST' })).status, 404)
+  assert.equal((await request(path(rotated), rotated, { assets: () => new Response(null, { status: 404 }) })).status, 404)
+})
