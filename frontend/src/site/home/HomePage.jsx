@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import ServicePhoto from '../services/ServicePhoto.jsx'
 import { catalogueStatus, prefetchService, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
 import SiteFooter from '../shared/SiteFooter.jsx'
@@ -21,6 +21,7 @@ export default function HomePage() {
   const message = catalogueStatus(services, status)
   const business = useBusinessSettings()
   const previousContactTop = useRef()
+  const mainContent = useRef(null)
   const { data: publishedProjects = empty } = usePublicData('/projects', validProjectList)
   const recentProjects = useRecentProjects(publishedProjects)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -43,6 +44,28 @@ export default function HomePage() {
     } else {
       window.scrollTo({ top: 0, behavior: 'instant' })
     }
+  }, [])
+
+  useEffect(() => {
+    if (window.location.hash || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const interactions = ['scroll', 'wheel', 'touchstart', 'pointerdown', 'keydown', 'hashchange']
+    const timer = window.setTimeout(() => {
+      cancelAutoScroll()
+      if (!document.hidden && !window.location.hash && window.scrollY === 0) {
+        mainContent.current?.scrollIntoView({ behavior: 'smooth' })
+      }
+    }, 5000)
+
+    function cancelAutoScroll() {
+      window.clearTimeout(timer)
+      for (const event of interactions) window.removeEventListener(event, cancelAutoScroll)
+    }
+
+    for (const event of interactions) {
+      window.addEventListener(event, cancelAutoScroll, { passive: true })
+    }
+    return cancelAutoScroll
   }, [])
 
   useScrollReveal(services)
@@ -81,7 +104,7 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main>
+      <main ref={mainContent}>
         <RecentWork projects={recentProjects} />
         <section className="band recent home-services" id="services" aria-labelledby="services-heading">
           <div className="frame">
