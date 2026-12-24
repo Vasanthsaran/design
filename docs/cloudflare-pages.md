@@ -61,6 +61,19 @@ node --test scripts/test-pages-proxy.mjs scripts/test-pages-workspace.mjs
 npx wrangler pages dev frontend/dist --ip 127.0.0.1 --port 8788 --compatibility-date 2026-12-01
 ```
 
+### Confirm the sitemap and robots after a deploy
+
+Production was found serving the static "Page not found" page for `/sitemap.xml`, with the pre-SEO service shell (no canonical link, no structured data). That means the live deployment did not include the Pages Functions or the current `_routes.json`. After any deploy, check the live site:
+
+```sh
+curl -sI https://gharone.in/sitemap.xml        # expect 200, content-type application/xml
+curl -s https://gharone.in/sitemap.xml | head -3   # expect <?xml ...> and <urlset ...>
+curl -s https://gharone.in/robots.txt | grep Sitemap  # expect Sitemap: https://gharone.in/sitemap.xml
+curl -s https://gharone.in/services/plumbing | grep -o 'rel="canonical"[^>]*'
+```
+
+A `503 Temporarily unavailable` from the sitemap means the Function cannot reach the API; check `RENDER_API_ORIGIN` and `PAGES_PROXY_SECRET` in the Pages runtime environment. A `404` with the static page means the Function is not deployed. If the zone's Cloudflare managed robots.txt setting is on, it can replace the repository's `robots.txt`; the production file currently carries Cloudflare's content-signals text and no `Sitemap:` line.
+
 ## Backend migration blockers
 
 See [Workers storage setup and migration checks](cloudflare-storage.md) for the separate public media Worker, its Hyperdrive and private R2 bindings, and the backup and restore procedure.
