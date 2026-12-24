@@ -97,9 +97,27 @@ model Service {
   projects  ProjectService[]
   enquiries Enquiry[]
   subServices SubService[]
+  subServiceCategories SubServiceCategory[]
   translations ServiceTranslation[]
 
   @@index([published, position, slug])
+}
+
+// Groups sub-services into tabs on the service page (for example Doors and Windows). Deleting a category leaves its
+// sub-services in place as uncategorised.
+model SubServiceCategory {
+  id          String       @id @db.Uuid
+  serviceId   String       @db.Uuid
+  assetId     String?      @db.Uuid
+  name        String
+  position    Int
+  service     Service      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  asset       MediaAsset?  @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  subServices SubService[]
+
+  @@unique([serviceId, name])
+  @@index([serviceId, position])
+  @@index([assetId])
 }
 
 enum TranslationStatus {
@@ -170,7 +188,9 @@ enum SubServicePriceType {
 model SubService {
   id String @id @db.Uuid
   serviceId String @db.Uuid
-  assetId String @db.Uuid
+  // Null until an image is chosen; the public page shows a neutral placeholder and the admin flags the gap.
+  assetId String? @db.Uuid
+  categoryId String? @db.Uuid
   title String
   description String
   alt String
@@ -179,10 +199,12 @@ model SubService {
   priceUnit String?
   position Int
   service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  asset MediaAsset? @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  category SubServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
 
   @@index([serviceId, position])
   @@index([assetId])
+  @@index([categoryId])
 }
 
 model Enquiry {
@@ -239,6 +261,7 @@ model MediaAsset {
   projectMedia ProjectMedia[]
   serviceMedia ServiceMedia[]
   subServices SubService[]
+  subServiceCategories SubServiceCategory[]
 }
 
 enum AdminRole {

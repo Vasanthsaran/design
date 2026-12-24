@@ -104,13 +104,16 @@ test('health and the ordered public catalogue are served from PostgreSQL', async
   const tag = detail.headers.get('etag')
   assert.ok(tag)
   assert.equal((await fetch(`${base}/api/services/${id}`, { headers: { 'If-None-Match': tag, 'Cache-Control': 'max-age=0' } })).status, 304)
-  assert.deepEqual(await detail.json(), {
-    success: true,
-    data: {
-      ...expected[0], process, faqs,
-      gallery: [], projects: [], subServices: [],
-      relatedServices: relatedSlugs.map((slug) => expected.find((entry) => entry.slug === slug)),
-    },
+  const { data: { subServices, subCategories, ...page } } = await detail.json()
+  // The seed adds the Construction sub-services in their catalogue order, without categories.
+  assert.deepEqual(subCategories, [])
+  assert.deepEqual(subServices.map(({ title }: { title: string }) => title),
+    ['Residential', 'Commercial', 'Steel Structures', 'Warehouse', 'Canopy'])
+  assert.equal(subServices[0].imageUrl, '/sub-service-photos/01-construction/01-residential.webp')
+  assert.deepEqual(page, {
+    ...expected[0], process, faqs,
+    gallery: [], projects: [],
+    relatedServices: relatedSlugs.map((slug) => expected.find((entry) => entry.slug === slug)),
   })
 })
 

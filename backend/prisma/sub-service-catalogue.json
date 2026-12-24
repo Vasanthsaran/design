@@ -1,0 +1,565 @@
+{
+  "$comment": "Sub-service catalogue for Ghar One. Images are relative to frontend/public/sub-service-photos. A null image means no image has been supplied yet; the sub-service is shown with a placeholder and flagged in the admin. Mapping is by manifest filename and verified visually; see docs/SUB_SERVICE_IMAGES.md.",
+  "services": {
+    "construction-works": {
+      "subServices": [
+        {
+          "name": "Residential",
+          "image": "01-construction/01-residential.webp",
+          "alt": "Illustrative image: Residential"
+        },
+        {
+          "name": "Commercial",
+          "image": "01-construction/02-commercial.webp",
+          "alt": "Illustrative image: Commercial"
+        },
+        {
+          "name": "Steel Structures",
+          "image": "01-construction/03-steel-structures.webp",
+          "alt": "Illustrative image: Steel Structures"
+        },
+        {
+          "name": "Warehouse",
+          "image": "01-construction/04-warehouse.webp",
+          "alt": "Illustrative image: Warehouse"
+        },
+        {
+          "name": "Canopy",
+          "image": "01-construction/05-canopy.webp",
+          "alt": "Illustrative image: Canopy"
+        }
+      ]
+    },
+    "interior-designs": {
+      "subServices": [
+        {
+          "name": "False Ceiling",
+          "image": "02-interiors/01-false-ceiling.webp",
+          "alt": "Illustrative image: False Ceiling"
+        },
+        {
+          "name": "Living Hall Interior",
+          "image": "02-interiors/02-living-hall-interior.webp",
+          "alt": "Illustrative image: Living Hall Interior"
+        },
+        {
+          "name": "Master Bedroom Interior",
+          "image": "02-interiors/03-master-bedroom-interior.webp",
+          "alt": "Illustrative image: Master Bedroom Interior"
+        },
+        {
+          "name": "TV Unit Design",
+          "image": "02-interiors/04-tv-unit-design.webp",
+          "alt": "Illustrative image: TV Unit Design"
+        },
+        {
+          "name": "Wardrobe Design",
+          "image": "02-interiors/05-wardrobe-design.webp",
+          "alt": "Illustrative image: Wardrobe Design"
+        },
+        {
+          "name": "Modular Kitchen",
+          "image": "02-interiors/06-modular-kitchen.webp",
+          "alt": "Illustrative image: Modular Kitchen"
+        },
+        {
+          "name": "Pooja Room Design",
+          "image": "02-interiors/07-pooja-room-design.webp",
+          "alt": "Illustrative image: Pooja Room Design"
+        },
+        {
+          "name": "Office Room Interiors",
+          "image": "02-interiors/08-office-room-interiors.webp",
+          "alt": "Illustrative image: Office Room Interiors"
+        }
+      ]
+    },
+    "paint-works": {
+      "subServices": [
+        {
+          "name": "Interior and Exterior Painting",
+          "image": "03-painting/01-interior-and-exterior-painting.webp",
+          "alt": "Illustrative image: Interior and Exterior Painting"
+        },
+        {
+          "name": "Wall Putty",
+          "image": "03-painting/02-wall-putty.webp",
+          "alt": "Illustrative image: Wall Putty"
+        },
+        {
+          "name": "Texture Painting",
+          "image": "03-painting/03-texture-painting.webp",
+          "alt": "Illustrative image: Texture Painting"
+        },
+        {
+          "name": "Terrace Damp-Proofing",
+          "image": "03-painting/04-terrace-damp-proof.webp",
+          "alt": "Illustrative image: Terrace Damp-Proofing"
+        },
+        {
+          "name": "Metallic Gold-Shine Paint",
+          "image": "03-painting/05-metallic-paint-gold-shine.webp",
+          "alt": "Illustrative image: Metallic Gold-Shine Paint"
+        }
+      ]
+    },
+    "doors-and-windows": {
+      "categories": [
+        {
+          "name": "Doors",
+          "subServices": [
+            {
+              "name": "Flush Door",
+              "image": "04-doors-and-windows/doors/01-flush-door.webp",
+              "alt": "Illustrative image: Flush Door"
+            },
+            {
+              "name": "Teak Wood Door",
+              "image": "04-doors-and-windows/doors/02-teak-wood-door.webp",
+              "alt": "Illustrative image: Teak Wood Door"
+            },
+            {
+              "name": "WPC Door",
+              "image": "04-doors-and-windows/doors/03-wpc-door.webp",
+              "alt": "Illustrative image: WPC Door"
+            },
+            {
+              "name": "PVC Door",
+              "image": "04-doors-and-windows/doors/04-pvc-door.webp",
+              "alt": "Illustrative image: PVC Door"
+            },
+            {
+              "name": "Moulded Panel Door",
+              "image": "04-doors-and-windows/doors/05-moulded-panel-door.webp",
+              "alt": "Illustrative image: Moulded Panel Door"
+            },
+            {
+              "name": "Aluminium Glass Door",
+              "image": "04-doors-and-windows/doors/06-aluminium-glass-door.webp",
+              "alt": "Illustrative image: Aluminium Glass Door"
+            }
+          ]
+        },
+        {
+          "name": "Windows",
+          "subServices": [
+            {
+              "name": "UPVC Sliding Window",
+              "image": "04-doors-and-windows/windows/01-upvc-sliding-window.webp",
+              "alt": "Illustrative image: UPVC Sliding Window"
+            },
+            {
+              "name": "UPVC Openable Window",
+              "image": "04-doors-and-windows/windows/02-upvc-openable-window.webp",
+              "alt": "Illustrative image: UPVC Openable Window"
+            },
+            {
+              "name": "Aluminium Sliding Window",
+              "image": "04-doors-and-windows/windows/03-aluminium-sliding-window.webp",
+              "alt": "Illustrative image: Aluminium Sliding Window"
+            },
+            {
+              "name": "Aluminium Openable Window",
+              "image": "04-doors-and-windows/windows/04-aluminium-openable-window.webp",
+              "alt": "Illustrative image: Aluminium Openable Window"
+            },
+            {
+              "name": "MS Steel Window",
+              "image": "04-doors-and-windows/windows/05-ms-steel-window.webp",
+              "alt": "Illustrative image: MS Steel Window"
+            },
+            {
+              "name": "Wooden Window",
+              "image": "04-doors-and-windows/windows/06-wooden-window.webp",
+              "alt": "Illustrative image: Wooden Window"
+            }
+          ]
+        }
+      ]
+    },
+    "fabrication-works": {
+      "categories": [
+        {
+          "name": "Stainless Steel",
+          "subServices": [
+            {
+              "name": "Staircase Railing",
+              "image": "05-fabrication/01-stainless-steel/01-staircase-railing.webp",
+              "alt": "Illustrative image: Staircase Railing"
+            },
+            {
+              "name": "Balcony Railing",
+              "image": "05-fabrication/01-stainless-steel/02-balcony-railing.webp",
+              "alt": "Illustrative image: Balcony Railing"
+            },
+            {
+              "name": "Stainless Steel Gates",
+              "image": "05-fabrication/01-stainless-steel/03-stainless-steel-gates.webp",
+              "alt": "Illustrative image: Stainless Steel Gates"
+            },
+            {
+              "name": "Partition Railing",
+              "image": "05-fabrication/01-stainless-steel/04-ss-partition-railing.webp",
+              "alt": "Illustrative image: Partition Railing"
+            },
+            {
+              "name": "Kitchen Racks",
+              "image": "05-fabrication/01-stainless-steel/05-kitchen-racks.webp",
+              "alt": "Illustrative image: Kitchen Racks"
+            }
+          ],
+          "image": "05-fabrication/00-fabrication-types/01-stainless-steel-fabrication.webp"
+        },
+        {
+          "name": "Mild Steel & Iron",
+          "subServices": [
+            {
+              "name": "Main Gates",
+              "image": "05-fabrication/02-mild-steel-iron/01-main-gates.webp",
+              "alt": "Illustrative image: Main Gates"
+            },
+            {
+              "name": "Window Grills",
+              "image": "05-fabrication/02-mild-steel-iron/02-window-grills.webp",
+              "alt": "Illustrative image: Window Grills"
+            },
+            {
+              "name": "Balcony Railing",
+              "image": "05-fabrication/02-mild-steel-iron/03-balcony-railing.webp",
+              "alt": "Illustrative image: Balcony Railing"
+            },
+            {
+              "name": "Staircase Railing",
+              "image": "05-fabrication/02-mild-steel-iron/04-staircase-railing.webp",
+              "alt": "Illustrative image: Staircase Railing"
+            },
+            {
+              "name": "Safety Doors",
+              "image": "05-fabrication/02-mild-steel-iron/05-safety-doors.webp",
+              "alt": "Illustrative image: Safety Doors"
+            }
+          ],
+          "image": "05-fabrication/00-fabrication-types/02-mild-steel-fabrication.webp"
+        },
+        {
+          "name": "Glass",
+          "subServices": [
+            {
+              "name": "Toughened Glass Railing",
+              "image": "05-fabrication/03-glass/01-toughened-glass-railing.webp",
+              "alt": "Illustrative image: Toughened Glass Railing"
+            },
+            {
+              "name": "Glass Partitions",
+              "image": "05-fabrication/03-glass/02-glass-partitions.webp",
+              "alt": "Illustrative image: Glass Partitions"
+            },
+            {
+              "name": "Shower Cubicles",
+              "image": "05-fabrication/03-glass/03-shower-cubicles.webp",
+              "alt": "Illustrative image: Shower Cubicles"
+            },
+            {
+              "name": "Glass Doors",
+              "image": "05-fabrication/03-glass/04-glass-doors.webp",
+              "alt": "Illustrative image: Glass Doors"
+            },
+            {
+              "name": "Glass Office Cabins",
+              "image": "05-fabrication/03-glass/05-glass-office-cabins.webp",
+              "alt": "Illustrative image: Glass Office Cabins"
+            },
+            {
+              "name": "Glass Canopies",
+              "image": "05-fabrication/03-glass/06-glass-canopies.webp",
+              "alt": "Illustrative image: Glass Canopies"
+            },
+            {
+              "name": "Glass Display Cabinets",
+              "image": "05-fabrication/03-glass/07-glass-display-cabinets.webp",
+              "alt": "Illustrative image: Glass Display Cabinets"
+            },
+            {
+              "name": "Glass Staircase Railings",
+              "image": "05-fabrication/03-glass/08-glass-staircase-railings.webp",
+              "alt": "Illustrative image: Glass Staircase Railings"
+            }
+          ],
+          "image": "05-fabrication/00-fabrication-types/03-glass-fabrication.webp"
+        },
+        {
+          "name": "Aluminium",
+          "subServices": [
+            {
+              "name": "Aluminium Sliding Windows",
+              "image": "05-fabrication/04-aluminium/01-aluminium-sliding-windows.webp",
+              "alt": "Illustrative image: Aluminium Sliding Windows"
+            },
+            {
+              "name": "Aluminium Doors",
+              "image": "05-fabrication/04-aluminium/02-aluminium-doors.webp",
+              "alt": "Illustrative image: Aluminium Doors"
+            },
+            {
+              "name": "Aluminium Partitions",
+              "image": "05-fabrication/04-aluminium/03-aluminium-partitions.webp",
+              "alt": "Illustrative image: Aluminium Partitions"
+            },
+            {
+              "name": "Aluminium Office Cabins",
+              "image": "05-fabrication/04-aluminium/04-aluminium-office-cabins.webp",
+              "alt": "Illustrative image: Aluminium Office Cabins"
+            },
+            {
+              "name": "Aluminium Ventilators",
+              "image": "05-fabrication/04-aluminium/05-aluminium-ventilators.webp",
+              "alt": "Illustrative image: Aluminium Ventilators"
+            },
+            {
+              "name": "Curtain Wall Frames",
+              "image": "05-fabrication/04-aluminium/06-aluminium-curtain-wall-frames.webp",
+              "alt": "Illustrative image: Curtain Wall Frames"
+            },
+            {
+              "name": "Aluminium Shower Enclosures",
+              "image": "05-fabrication/04-aluminium/07-aluminium-shower-enclosures.webp",
+              "alt": "Illustrative image: Aluminium Shower Enclosures"
+            }
+          ],
+          "image": "05-fabrication/00-fabrication-types/04-aluminium-fabrication.webp"
+        },
+        {
+          "name": "Decorative & Interior",
+          "subServices": [
+            {
+              "name": "Decorative Metal Partitions",
+              "image": "05-fabrication/05-decorative-and-interior/01-decorative-metal-partitions.webp",
+              "alt": "Illustrative image: Decorative Metal Partitions"
+            },
+            {
+              "name": "Designer Metal Frames",
+              "image": "05-fabrication/05-decorative-and-interior/02-designer-metal-frames.webp",
+              "alt": "Illustrative image: Designer Metal Frames"
+            },
+            {
+              "name": "TV Unit Metal Frames",
+              "image": "05-fabrication/05-decorative-and-interior/03-tv-unit-metal-frames.webp",
+              "alt": "Illustrative image: TV Unit Metal Frames"
+            },
+            {
+              "name": "Metal Furniture",
+              "image": "05-fabrication/05-decorative-and-interior/04-metal-furniture.webp",
+              "alt": "Illustrative image: Metal Furniture"
+            },
+            {
+              "name": "Decorative Wall Panels",
+              "image": "05-fabrication/05-decorative-and-interior/05-decorative-wall-panels.webp",
+              "alt": "Illustrative image: Decorative Wall Panels"
+            },
+            {
+              "name": "Customised Shelves",
+              "image": "05-fabrication/05-decorative-and-interior/06-customised-shelves.webp",
+              "alt": "Illustrative image: Customised Shelves"
+            },
+            {
+              "name": "Designer Ceiling Structures",
+              "image": "05-fabrication/05-decorative-and-interior/07-designer-ceiling-structures.webp",
+              "alt": "Illustrative image: Designer Ceiling Structures"
+            }
+          ],
+          "image": "05-fabrication/00-fabrication-types/05-decorative-and-interior-fabrication.webp"
+        }
+      ]
+    },
+    "tiles-and-granites": {
+      "categories": [
+        {
+          "name": "Tiles",
+          "subServices": [
+            {
+              "name": "Flooring Tiles",
+              "image": "06-tiles/01-flooring-tiles.webp",
+              "alt": "Illustrative image: Flooring Tiles"
+            },
+            {
+              "name": "Bathroom Tiles",
+              "image": "06-tiles/02-bathroom-tiles.webp",
+              "alt": "Illustrative image: Bathroom Tiles"
+            },
+            {
+              "name": "Kitchen Tiles",
+              "image": "06-tiles/03-kitchen-tiles.webp",
+              "alt": "Illustrative image: Kitchen Tiles"
+            },
+            {
+              "name": "Balcony Tiles",
+              "image": "06-tiles/04-balcony-tiles.webp",
+              "alt": "Illustrative image: Balcony Tiles"
+            },
+            {
+              "name": "Staircase Tiles",
+              "image": "06-tiles/05-staircase-tiles.webp",
+              "alt": "Illustrative image: Staircase Tiles"
+            }
+          ]
+        },
+        {
+          "name": "Granite",
+          "subServices": [
+            {
+              "name": "Granite Flooring",
+              "image": "07-granite/01-flooring.webp",
+              "alt": "Illustrative image: Granite Flooring"
+            },
+            {
+              "name": "Kitchen Platform",
+              "image": "07-granite/02-kitchen-platform.webp",
+              "alt": "Illustrative image: Kitchen Platform"
+            },
+            {
+              "name": "Granite Staircase",
+              "image": "07-granite/03-staircase.webp",
+              "alt": "Illustrative image: Granite Staircase"
+            },
+            {
+              "name": "Countertops",
+              "image": "07-granite/04-countertops.webp",
+              "alt": "Illustrative image: Countertops"
+            }
+          ]
+        }
+      ]
+    },
+    "electrical": {
+      "subServices": [
+        {
+          "name": "Electrical Wiring",
+          "image": null,
+          "alt": ""
+        },
+        {
+          "name": "Lighting Works",
+          "image": null,
+          "alt": ""
+        },
+        {
+          "name": "Switches and Sockets",
+          "image": null,
+          "alt": ""
+        },
+        {
+          "name": "Fan, AC, Washing Machine & Geyser Works",
+          "image": null,
+          "alt": ""
+        },
+        {
+          "name": "TV & CCTV Applications",
+          "image": null,
+          "alt": ""
+        }
+      ]
+    },
+    "plumbing": {
+      "subServices": [
+        {
+          "name": "Borewell",
+          "image": null,
+          "alt": ""
+        },
+        {
+          "name": "Fitting and Installation",
+          "image": null,
+          "alt": ""
+        },
+        {
+          "name": "Sanitary Works",
+          "image": null,
+          "alt": ""
+        },
+        {
+          "name": "Water Pressure Works",
+          "image": null,
+          "alt": ""
+        },
+        {
+          "name": "Water Tank Cleaning",
+          "image": null,
+          "alt": ""
+        }
+      ]
+    },
+    "plans-and-design": {
+      "subServices": [
+        {
+          "name": "Land Survey",
+          "image": null,
+          "alt": ""
+        },
+        {
+          "name": "AutoCAD Plans (2D & 3D)",
+          "image": null,
+          "alt": ""
+        },
+        {
+          "name": "GVMC Approvals",
+          "image": null,
+          "alt": ""
+        }
+      ]
+    },
+    "services-and-material-supply": {
+      "categories": [
+        {
+          "name": "Services",
+          "subServices": [
+            {
+              "name": "Room Cleaning Service",
+              "image": "11-services-and-material-supply/services/01-room-cleaning-service.webp",
+              "alt": "Illustrative image: Room Cleaning Service"
+            },
+            {
+              "name": "Grouting for Basements & Bathrooms",
+              "image": "11-services-and-material-supply/services/02-grouting-for-basement-and-bathrooms.webp",
+              "alt": "Illustrative image: Grouting for Basements & Bathrooms"
+            },
+            {
+              "name": "Professional Supervisor & Worker Service",
+              "image": "11-services-and-material-supply/services/03-professional-supervisor-and-worker-service.webp",
+              "alt": "Illustrative image: Professional Supervisor & Worker Service"
+            },
+            {
+              "name": "Load Transport Services",
+              "image": "11-services-and-material-supply/services/04-load-transport-services.webp",
+              "alt": "Illustrative image: Load Transport Services"
+            }
+          ]
+        },
+        {
+          "name": "Materials",
+          "subServices": [
+            {
+              "name": "Sand",
+              "image": "11-services-and-material-supply/materials/01-sand.webp",
+              "alt": "Illustrative image: Sand"
+            },
+            {
+              "name": "Aggregate",
+              "image": "11-services-and-material-supply/materials/02-aggregate.webp",
+              "alt": "Illustrative image: Aggregate"
+            },
+            {
+              "name": "Bricks",
+              "image": "11-services-and-material-supply/materials/03-bricks.webp",
+              "alt": "Illustrative image: Bricks"
+            },
+            {
+              "name": "Silt & Fly Ash",
+              "image": "11-services-and-material-supply/materials/04-silt-and-fly-ash.webp",
+              "alt": "Illustrative image: Silt & Fly Ash"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

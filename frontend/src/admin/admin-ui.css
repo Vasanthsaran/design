@@ -382,3 +382,18 @@ h3 { font-size: 1.25rem; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* Sub-service groups, categories and flags. */
+.badge-flag { background: var(--gold-wash); color: var(--gold); min-height: 26px; font-size: .78rem; }
+.sub-flags { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.sub-group { display: grid; gap: var(--space-3); }
+.sub-group-title { font-size: 1.1rem; }
+.sub-row .sub-thumb-empty { display: grid; place-items: center; color: var(--muted); }
+.sub-row .sub-thumb-empty .admin-icon { width: 26px; height: 26px; }
+.sub-checks ul { display: grid; gap: var(--space-2); padding: 0; margin: 0; list-style: none; color: var(--ink); font-size: .95rem; }
+.sub-checks li { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.sub-categories { display: grid; gap: var(--space-3); }
+.category-row { display: grid; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-lg); border: 1px solid var(--line); background: var(--ivory-0); }
+.category-row .muted { margin: 0; font-size: .9rem; }
+.category-thumb { width: 96px; height: 96px; object-fit: cover; border-radius: var(--radius-md); background: var(--ivory-200); }
+.flag-note { margin: 0; padding: var(--space-3); border-radius: var(--radius-md); background: var(--ivory-100); font-size: .92rem; }

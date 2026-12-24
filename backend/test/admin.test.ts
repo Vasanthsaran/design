@@ -263,6 +263,61 @@ test('admin endpoints require a live session and writes require the workspace or
     }
   })
 
+  await t.test('sub-service categories group options, images are optional, and drafts keep the live groups', async () => {
+    const groupSlug = `${slug}-groups`
+    const doors = { id: randomUUID(), name: 'Doors', assetId: null }
+    const windows = { id: randomUUID(), name: 'Windows', assetId: asset.id }
+    const option = (title: string, categoryId: string | null, assetId: string | null) => ({
+      id: randomUUID(), title, description: '', assetId, alt: assetId ? `${title} image` : '',
+      categoryId, priceType: 'REQUEST', pricePaise: null, priceUnit: null,
+    })
+    const flush = option('Flush door', doors.id, asset.id)
+    const sash = option('Sash window', windows.id, asset.id)
+    const survey = option('Survey visit', null, null)
+    const values = { ...payload, slug: groupSlug, published: true }
+    const publicDetail = async () => (await (await fetch(`${publicCatalogue}/${groupSlug}`)).json()).data
+    try {
+      // A sub-service needs a category from its own service, unique category names, and a description when it has an image.
+      assert.equal((await saveService({ ...values, subCategories: [doors], subServices: [{ ...flush, categoryId: randomUUID() }] })).status, 400)
+      assert.equal((await saveService({ ...values, subCategories: [doors, { ...windows, name: 'doors' }], subServices: [] })).status, 400)
+      assert.equal((await saveService({ ...values, subCategories: [doors], subServices: [{ ...flush, alt: '' }] })).status, 400)
+      const otherCategory = await db.subServiceCategory.findFirstOrThrow({ where: { service: { slug: 'doors-and-windows' } } })
+      assert.equal((await saveService({ ...values, subCategories: [{ id: otherCategory.id, name: 'Elsewhere', assetId: null }], subServices: [] })).status, 400)
+
+      const created = await saveService({ ...values, subCategories: [doors, windows], subServices: [flush, sash, survey] })
+      assert.equal(created.status, 200)
+      const { data: record } = await created.json()
+      const page = await publicDetail()
+      assert.deepEqual(page.subCategories.map(({ id }: { id: string }) => id), [doors.id, windows.id])
+      assert.deepEqual(page.subCategories.map(({ name }: { name: string }) => name), ['Doors', 'Windows'])
+      assert.equal(page.subCategories[0].imageUrl, null)
+      assert.equal(page.subCategories[1].imageUrl, asset.publicPath)
+      assert.deepEqual(page.subServices.map(({ categoryId }: { categoryId: string | null }) => categoryId), [doors.id, windows.id, null])
+      assert.equal(page.subServices[2].imageUrl, null)
+      assert.equal(page.subServices[0].imageUrl, asset.publicPath)
+      // Sub-services are part of their parent page and never get a page of their own.
+      assert.equal((await fetch(`${publicCatalogue}/${sash.id}`)).status, 404)
+
+      const admin = (await list()).find(({ id }) => id === record.id) as unknown as { subCategories: { id: string }[]; subServices: { assetId: string | null }[] }
+      assert.deepEqual(admin.subCategories.map(({ id }) => id), [doors.id, windows.id])
+      assert.equal(admin.subServices[2].assetId, null)
+
+      // A draft is kept apart from the live groups until it is published.
+      const draft = await saveService({ ...values, published: false, saveDraft: true, revision: record.revision, subCategories: [windows], subServices: [sash] }, record.id)
+      assert.equal(draft.status, 200)
+      assert.deepEqual((await publicDetail()).subCategories.map(({ name }: { name: string }) => name), ['Doors', 'Windows'])
+      const pending = await db.service.findUniqueOrThrow({ where: { id: record.id } })
+      assert.deepEqual((pending.draft as { subCategories: { name: string }[] }).subCategories.map(({ name }) => name), ['Windows'])
+      const published = await saveService({ ...values, revision: pending.revision, subCategories: [windows], subServices: [sash] }, record.id)
+      assert.equal(published.status, 200)
+      const after = await publicDetail()
+      assert.deepEqual(after.subCategories.map(({ name }: { name: string }) => name), ['Windows'])
+      assert.deepEqual(after.subServices.map(({ id }: { id: string }) => id), [sash.id])
+    } finally {
+      await db.service.deleteMany({ where: { slug: groupSlug } })
+    }
+  })
+
   await t.test('service pages show only published linked projects and the live ordered gallery', async () => {
     const serviceSlug = `${slug}-gallery`
     const otherSlug = `${slug}-second`

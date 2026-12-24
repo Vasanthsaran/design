@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { adminApi } from '../adminApi.js'
 import { AdminIcon, IconTile } from '../admin-ui.jsx'
 import { Feedback, Field, ImageSelect, ImageUpload, imageName, slugFromTitle, useImageUpload, useSave } from '../workspace-ui.jsx'
-import { blankSubService, SubServiceList, SubServiceSheet } from './SubServices.jsx'
+import { blankSubService, CategoryManager, SubServiceChecks, SubServiceList, SubServiceSheet } from './SubServices.jsx'
 import { categoryNames, CoverPreview, defaultCategories, MoveButtons, moved, servicePath } from './service-shared.jsx'
 
 const actions = {
@@ -25,9 +25,19 @@ function initialValues(item) {
     relatedSlugs: (content.relatedSlugs ?? item.relatedSlugs ?? []).join('\n'),
     cover: item.draft ? item.draft.cover : item.media?.[0] ?? null,
     gallery: content.gallery ?? item.gallery ?? [],
+    subCategories: content.subCategories ?? item.subCategories ?? [],
     subServices: content.subServices ?? item.subServices ?? [],
   }
 }
+
+// Only what the server accepts is sent: a sub-service without an image has no alternative text, and an unset category is null.
+const subServiceData = (option) => ({
+  ...option,
+  assetId: option.assetId || null,
+  categoryId: option.categoryId || null,
+  alt: option.assetId ? option.alt : '',
+  priceUnit: option.priceUnit?.trim() || null,
+})
 
 export function ServiceEditor({ item, services, library, onExpired, guard, confirmLeave, close, onSaved, onHero }) {
   const [values, setValues] = useState(() => initialValues(item))
@@ -36,6 +46,8 @@ export function ServiceEditor({ item, services, library, onExpired, guard, confi
   const [preview, setPreview] = useState(null)
   const [view, setView] = useState('details')
   const [sheet, setSheet] = useState(null)
+  // Ids of sub-services whose image failed to load in this session; they are flagged, not removed.
+  const [failedImages, setFailedImages] = useState([])
   const [state, save] = useSave(onExpired)
   const [upload, uploadFile] = useImageUpload(onExpired)
   const archived = Boolean(item.archivedAt)
@@ -77,6 +89,7 @@ export function ServiceEditor({ item, services, library, onExpired, guard, confi
       ...values,
       title: values.title.trim() || 'Untitled service',
       ...values.cover, imageUrl: imageUrl(values.cover),
+      subCategories: values.subCategories.map((category) => ({ ...category, imageUrl: imageUrl(category) })),
       subServices: values.subServices.map((option) => ({ ...option, imageUrl: imageUrl(option) })),
       gallery: values.gallery.map((image) => ({ ...image, imageUrl: imageUrl(image) })),
       relatedServices: related.map((service) => ({
@@ -89,7 +102,8 @@ export function ServiceEditor({ item, services, library, onExpired, guard, confi
     event.preventDefault()
     const published = event.nativeEvent.submitter?.value === 'publish'
     const path = item.id ? `/services/${item.id}` : '/services'
-    const data = { ...values, subServices: values.subServices.map((option) => ({ ...option, priceUnit: option.priceUnit?.trim() || null })), relatedSlugs: relatedSlugs(), revision: item.revision, published, saveDraft: published ? undefined : true }
+    const subCategories = values.subCategories.map((category) => ({ id: category.id, name: category.name.trim(), assetId: category.assetId || null }))
+    const data = { ...values, subCategories, subServices: values.subServices.map(subServiceData), relatedSlugs: relatedSlugs(), revision: item.revision, published, saveDraft: published ? undefined : true }
     const message = published ? 'Service published.' : item.published
       ? 'Draft saved. Your published page is still live.' : 'Service saved as a draft.'
     if (await save(() => adminApi(path, { method: item.id ? 'PUT' : 'POST', data }), '')) onSaved(message)
@@ -125,6 +139,15 @@ export function ServiceEditor({ item, services, library, onExpired, guard, confi
         : [...current.subServices, draft],
     }))
     setSheet(null)
+  }
+
+  // A removed category leaves its sub-services in place, outside every category, so no reference is left dangling.
+  function changeCategories(entries) {
+    setValues((current) => ({
+      ...current,
+      subCategories: entries,
+      subServices: current.subServices.map((option) => (entries.some(({ id }) => id === option.categoryId) ? option : { ...option, categoryId: null })),
+    }))
   }
 
   function removeSubService(id) {
@@ -239,8 +262,14 @@ export function ServiceEditor({ item, services, library, onExpired, guard, confi
               <span className="muted">{subCount} {subCount === 1 ? 'sub-service' : 'sub-services'}</span>
             </div>
           </section>
+          <SubServiceChecks options={values.subServices} subCategories={values.subCategories} />
+          <CategoryManager categories={values.subCategories} assets={assets} imageUrl={imageUrl} disabled={busy} locked={archived}
+            count={(categoryId) => values.subServices.filter((option) => option.categoryId === categoryId).length}
+            change={changeCategories} />
           <div className="section-heading"><h2>Sub-services ({subCount})</h2></div>
-          <SubServiceList options={values.subServices} imageUrl={imageUrl} change={(entries) => set('subServices', entries)}
+          <SubServiceList options={values.subServices} subCategories={values.subCategories} imageUrl={imageUrl}
+            change={(entries) => set('subServices', entries)} failedImages={failedImages}
+            markImageFailed={(id) => setFailedImages((ids) => (ids.includes(id) ? ids : [...ids, id]))}
             openSheet={(draft, isNew) => setSheet({ draft, isNew })} disabled={busy} locked={archived} />
           {!archived && <button type="button" className="button primary block" disabled={busy || subCount >= 40}
             onClick={() => setSheet({ draft: blankSubService(), isNew: true })}><AdminIcon name="plus" />Add sub-service</button>}
@@ -263,7 +292,7 @@ export function ServiceEditor({ item, services, library, onExpired, guard, confi
         {item.published && <a className="button block" href={servicePath(item.slug)} target="_blank" rel="noreferrer">View live page</a>}
       </section>}
       {sheet && <SubServiceSheet key={sheet.draft.id} initial={sheet.draft} isNew={sheet.isNew} assets={assets} imageUrl={imageUrl}
-        uploadsEnabled={library.uploadsEnabled} uploadImage={uploadImage} uploadState={upload}
+        uploadsEnabled={library.uploadsEnabled} uploadImage={uploadImage} uploadState={upload} subCategories={values.subCategories}
         onSave={saveSubService} onRemove={removeSubService} onClose={() => setSheet(null)} />}
       {preview && <Preview service={preview} services={services.filter((service) => service.published && !service.archivedAt)} close={() => setPreview(null)} />}
     </form>

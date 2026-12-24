@@ -124,6 +124,10 @@ export async function findService(slug: string, locale?: PublicLocale) {
       select: {
         ...serviceSelect, process: true, faqs: true, relatedSlugs: true,
         subServices: { orderBy: { position: 'asc' }, include: { asset: { select: { id: true, publicPath: true } } } },
+        subServiceCategories: {
+          orderBy: { position: 'asc' },
+          select: { id: true, name: true, asset: { select: { id: true, publicPath: true } } },
+        },
         media: {
           where: { OR: [{ position: 0 }, { position: { gt: 0 }, asset: { objectKey: { not: null } } }] },
           orderBy: { position: 'asc' },
@@ -133,7 +137,7 @@ export async function findService(slug: string, locale?: PublicLocale) {
     })
     if (!service) return null
 
-    const { process, faqs, relatedSlugs, media, subServices, ...row } = service
+    const { process, faqs, relatedSlugs, media, subServices, subServiceCategories, ...row } = service
     const translation = locale ? await tx.serviceTranslation.findUnique({
       where: { serviceId_locale: { serviceId: service.id, locale } },
     }) : null
@@ -149,9 +153,13 @@ export async function findService(slug: string, locale?: PublicLocale) {
         ...option,
         title: localized?.title || option.title,
         description: localized?.description || option.description,
-        imageUrl: asset.publicPath ?? mediaUrl(asset.id),
+        imageUrl: asset ? asset.publicPath ?? mediaUrl(asset.id) : null,
       }
     })
+    // Category names are shown as written in English; the localised page does not translate them yet.
+    const subCategories = subServiceCategories.map(({ id, name, asset }) => ({
+      id, name, imageUrl: asset ? asset.publicPath ?? mediaUrl(asset.id) : null,
+    }))
 
     const gallery = media.filter(({ position }) => position > 0)
     const projects = await tx.project.findMany({
@@ -180,6 +188,7 @@ export async function findService(slug: string, locale?: PublicLocale) {
       ...detail,
       process: translation ? translation.process : process,
       faqs: translation ? translation.faqs : faqs,
+      subCategories,
       subServices: localizedSubServices,
       gallery: gallery.map(({ asset, alt, caption }) => ({ alt, caption, imageUrl: mediaUrl(asset.id) })),
       projects: projects.map((project) => publicProject(project)),

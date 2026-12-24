@@ -6,7 +6,7 @@ import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import RelatedServiceCard from './RelatedServiceCard.jsx'
 import ServicePhoto from './ServicePhoto.jsx'
 import { ServiceIcon, serviceIcon, itemIcon } from './ServiceIcons.jsx'
-import { subServicePrice } from './subServicePrice.js'
+import SubServiceBrowser from './SubServiceBrowser.jsx'
 import { prefetchService, serviceUrl, useServiceCatalogue, useServiceDetail } from './useServiceCatalogue.js'
 import { prefetchProject, projectUrl } from '../projects/projectData.js'
 import DetailTopbar from '../shared/DetailTopbar.jsx'
@@ -86,7 +86,7 @@ function PhotoPreview({ photo, close }) {
 }
 
 function ServiceDetail({ service, preview, loading, tabs }) {
-  const { process = [], faqs = [], relatedServices = [], gallery = [], projects = [], subServices = [] } = service
+  const { process = [], faqs = [], relatedServices = [], gallery = [], projects = [], subServices = [], subCategories = [] } = service
   const [photo, setPhoto] = useState(null)
   const [missing, setMissing] = useState([])
   const photos = gallery.filter(({ imageUrl }) => !missing.includes(imageUrl))
@@ -138,17 +138,7 @@ function ServiceDetail({ service, preview, loading, tabs }) {
 
       {subServices.length > 0 && (
         <ServiceSection title="Service options" eyebrow="Sub-services">
-          <div className="detail-sub-services">
-            {subServices.map((option) => <article key={option.id} className="detail-sub-service">
-              {option.imageUrl && <ServicePhoto service={option} />}
-              <div className="detail-option-copy">
-                <h3 className="project-title">{option.title || 'Untitled sub-service'}</h3>
-                {option.description && <p>{option.description}</p>}
-                <strong className="sub-service-price">{subServicePrice(option)}</strong>
-                <a className="chip-btn" href={`/contact.html?${new URLSearchParams({ service: service.slug, subServiceId: option.id, option: option.title })}#enquire`}>Enquire now <span aria-hidden="true">›</span></a>
-              </div>
-            </article>)}
-          </div>
+          <SubServiceBrowser service={service} subServices={subServices} subCategories={subCategories} />
         </ServiceSection>
       )}
 
