@@ -1,11 +1,12 @@
 import type { RequestHandler } from 'express'
 import { HttpError, ok } from '../middleware/http.ts'
-import { findProject, findService, listCompletedProjects, listServices } from '../services/service-catalogue.ts'
+import { findProject, findService, listCompletedProjects, listLocalities, listServices, publicLocales, type PublicLocale } from '../services/service-catalogue.ts'
 import { cachedData, cachedEndpoint } from '../services/cache.ts'
 import { serviceSlug } from './workspace-controller.ts'
 
 export const getServices = cachedEndpoint('public', 'services', listServices)
 export const getCompletedProjects = cachedEndpoint('public', 'projects', listCompletedProjects)
+export const getLocalities = cachedEndpoint('public', 'localities', listLocalities)
 
 export const getCatalogue: RequestHandler = async (request, response) => {
   const { include } = request.query
@@ -23,12 +24,17 @@ export const getCatalogue: RequestHandler = async (request, response) => {
   ok(response, { services: serviceList, projects: projectList })
 }
 
-function publicDetail(label: 'Project' | 'Service', find: (slug: string) => Promise<unknown>): RequestHandler {
+function publicDetail(label: 'Project' | 'Service', find: (slug: string, locale?: PublicLocale) => Promise<unknown>): RequestHandler {
   const kind = label.toLowerCase()
   return async (request, response) => {
     const slug = serviceSlug.safeParse(request.params.slug)
     if (!slug.success) throw new HttpError(400, 'INVALID_REQUEST', `Invalid ${kind} slug`)
-    const data = await cachedData(response, 'public', `${kind}s/${slug.data}`, () => find(slug.data))
+    const { locale } = request.query
+    if (locale !== undefined && (typeof locale !== 'string' || !(publicLocales as readonly string[]).includes(locale))) {
+      throw new HttpError(400, 'INVALID_REQUEST', 'Unsupported locale')
+    }
+    const key = locale ? `${kind}s/${slug.data}?locale=${locale}` : `${kind}s/${slug.data}`
+    const data = await cachedData(response, 'public', key, () => (locale ? find(slug.data, locale as PublicLocale) : find(slug.data)))
     if (!data) throw new HttpError(404, `${kind.toUpperCase()}_NOT_FOUND`, `${label} not found`)
     ok(response, data)
   }

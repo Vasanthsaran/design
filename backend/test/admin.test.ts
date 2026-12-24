@@ -526,12 +526,13 @@ test('admin endpoints require a live session and writes require the workspace or
       assert.equal((await write('/settings', 'PUT', details)).status, 200)
       assert.equal((await publicSettings()).address, null)
       assert.equal((await publicSettings()).contactEmail, null)
-      assert.equal((await write('/settings', 'PUT', { ...details, legalName: 'Fixture Company', address: null })).status, 400)
+      assert.equal((await write('/settings', 'PUT', { ...details, legalName: 'Fixture Company', contactEmail: null })).status, 400)
       const approved = { ...details, legalName: 'Fixture Company', address: 'Approved fixture address', privacyEmail: 'privacy@example.test', grievanceName: 'Fixture Officer', grievanceEmail: 'grievance@example.test' }
       assert.equal((await write('/settings', 'PUT', approved)).status, 200)
       const exposed = await publicSettings()
       assert.equal(exposed.legalName, approved.legalName)
-      assert.equal(exposed.address, approved.address)
+      // Ghar One is a service-area business: even an approved address is never published.
+      assert.equal(exposed.address, null)
       assert.equal(exposed.privacyEmail, approved.privacyEmail)
       assert.equal(exposed.grievanceName, approved.grievanceName)
       assert.equal(exposed.grievanceEmail, approved.grievanceEmail)

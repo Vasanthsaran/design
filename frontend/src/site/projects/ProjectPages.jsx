@@ -7,6 +7,7 @@ import SiteFooter from '../shared/SiteFooter.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import DetailTopbar from '../shared/DetailTopbar.jsx'
+import { projectTitle } from '../../../../shared/seo-text.js'
 import '../services/premium-directory.css'
 import './project-pages.css'
 
@@ -46,7 +47,9 @@ function ProjectDetailPage() {
   const business = useBusinessSettings()
   const title = project?.title ?? (status === 'loading' ? 'Loading project…' : status === 'error' ? 'Project temporarily unavailable' : 'Project not found')
 
-  useEffect(() => { document.title = `${title} | ${business.businessName}` }, [title, business.businessName])
+  useEffect(() => {
+    document.title = project ? projectTitle(project.title, business.businessName) : `${title} | ${business.businessName}`
+  }, [project?.title, title, business.businessName])
 
   return <ProjectLayout business={business} detail>
     {project ? <>

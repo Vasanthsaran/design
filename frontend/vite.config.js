@@ -39,6 +39,7 @@ export default defineConfig(({ mode }) => {
         allow: [
           searchForWorkspaceRoot(process.cwd()),
           fileURLToPath(new URL('../backend/prisma/enquiry-notice.json', import.meta.url)),
+          fileURLToPath(new URL('../shared/', import.meta.url)),
         ],
       },
     },

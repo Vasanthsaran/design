@@ -64,7 +64,7 @@ try {
   await run('backend', ['node_modules/prisma/build/index.js', 'migrate', 'deploy'])
   await run('backend', ['src/database/seed-service-catalogue.ts'])
   await run('backend', ['src/database/create-super-admin.ts', env.ADMIN_TEST_EMAIL], env.ADMIN_TEST_PASSWORD)
-  await run('', ['--test', 'frontend/test/resource-cache.test.mjs', 'scripts/test-pages-proxy.mjs', 'scripts/test-pages-workspace.mjs'])
+  await run('', ['--test', 'frontend/test/resource-cache.test.mjs', 'scripts/test-pages-proxy.mjs', 'scripts/test-pages-workspace.mjs', 'scripts/test-seo.mjs'])
   await run('backend', ['--test', '--test-concurrency=1', 'test/*.test.ts'])
   await run('frontend', ['node_modules/@playwright/test/cli.js', 'test'])
 } finally {

@@ -10,6 +10,7 @@ import { subServicePrice } from './subServicePrice.js'
 import { prefetchService, serviceUrl, useServiceCatalogue, useServiceDetail } from './useServiceCatalogue.js'
 import { prefetchProject, projectUrl } from '../projects/projectData.js'
 import DetailTopbar from '../shared/DetailTopbar.jsx'
+import { serviceTitle } from '../../../../shared/seo-text.js'
 
 const offeringHeadings = { 'construction-works': 'Our Construction Services', 'interior-designs': 'Our Interior Services', 'doors-and-windows': 'What We Install', electrical: 'What We Install', plumbing: 'What We Handle', 'fabrication-works': 'What We Fabricate', 'plans-and-design': 'Our Planning Services', 'services-and-material-supply': 'What We Supply' }
 const offeringHeading = (slug) => offeringHeadings[slug] ?? 'What’s Included'
@@ -213,8 +214,9 @@ function DetailLayout({ service, status, preview = false, businessName = 'Ghar O
   }[status]
 
   useEffect(() => {
-    document.title = `${title} | ${businessName}`
-  }, [title, businessName])
+    // Same title formula as the server-rendered page, so crawlers see one title whether or not they run scripts.
+    document.title = service ? serviceTitle(service.title, businessName) : `${title} | ${businessName}`
+  }, [service?.title, title, businessName])
 
   return (
     <main className="recent service-page" id="top" onClick={preview ? (event) => {

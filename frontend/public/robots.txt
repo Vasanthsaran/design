@@ -1,0 +1,6 @@
+# Do not disallow /api/: the React pages load their content from it, and crawlers must be able to render them.
+# Admin and workspace routes are protected by authentication and noindex headers, and are not linked.
+User-agent: *
+Allow: /
+
+Sitemap: https://gharone.in/sitemap.xml

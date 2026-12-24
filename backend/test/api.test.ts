@@ -89,6 +89,9 @@ test('health and the ordered public catalogue are served from PostgreSQL', async
       updatedAt: record.updatedAt.toISOString(),
       imageUrl: `/service-photos/premium-${service.id}.webp`,
       uncropped: service.uncropped ?? false,
+      // SEO overrides are additive; no translations are published in the seed, so no locales are advertised.
+      seo: { title: null, description: null, indexable: true },
+      locales: [],
     }
   })
   assert.deepEqual(await catalogue.json(), { success: true, data: expected })

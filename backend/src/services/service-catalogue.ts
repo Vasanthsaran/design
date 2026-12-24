@@ -4,6 +4,15 @@ import { completedProject, liveService } from './public-media.ts'
 
 const mediaUrl = (id: string) => `/api/media/${id}`
 
+export const publicLocales = ['te', 'hi'] as const
+export type PublicLocale = typeof publicLocales[number]
+
+// Only translations written against the current English revision and marked published are public.
+const publishedTranslations = {
+  where: { status: 'PUBLISHED' as const },
+  select: { locale: true, sourceRevision: true },
+}
+
 const serviceSelect = {
   id: true,
   slug: true,
@@ -15,13 +24,27 @@ const serviceSelect = {
   published: true,
   createdAt: true,
   updatedAt: true,
+  revision: true,
+  seoTitle: true,
+  seoDescription: true,
+  seoIndexable: true,
+  translations: publishedTranslations,
   media: {
     where: { position: 0 },
     select: { alt: true, uncropped: true, asset: { select: { id: true, publicPath: true } } },
   },
 } satisfies Prisma.ServiceSelect
 
-function publicService({ id: serviceId, slug, media: [cover], ...content }: Prisma.ServiceGetPayload<{ select: typeof serviceSelect }>) {
+type ServiceRow = Prisma.ServiceGetPayload<{ select: typeof serviceSelect }>
+
+export function currentLocales(service: Pick<ServiceRow, 'revision' | 'translations'>) {
+  return service.translations
+    .filter((translation) => translation.sourceRevision === service.revision)
+    .map((translation) => translation.locale)
+    .sort()
+}
+
+function publicService({ id: serviceId, slug, media: [cover], revision, seoTitle, seoDescription, seoIndexable, translations, ...content }: ServiceRow) {
   return {
     id: slug,
     serviceId,
@@ -30,6 +53,8 @@ function publicService({ id: serviceId, slug, media: [cover], ...content }: Pris
     imageUrl: cover ? cover.asset.publicPath ?? mediaUrl(cover.asset.id) : null,
     alt: cover?.alt ?? '',
     uncropped: cover?.uncropped ?? false,
+    seo: { title: seoTitle, description: seoDescription, indexable: seoIndexable },
+    locales: currentLocales({ revision, translations }),
   }
 }
 
@@ -40,6 +65,15 @@ export async function listServices() {
     select: serviceSelect,
   })
   return services.map(publicService)
+}
+
+export async function listLocalities() {
+  const localities = await db.locality.findMany({
+    where: { active: true },
+    orderBy: [{ priority: 'asc' }, { slug: 'asc' }],
+    select: { slug: true, name: true, nameTe: true, nameHi: true, priority: true },
+  })
+  return localities
 }
 
 const projectCardSelect = {
@@ -82,7 +116,8 @@ export async function findProject(slug: string) {
   }, { isolationLevel: 'RepeatableRead' })
 }
 
-export async function findService(slug: string) {
+// Returns null when the service is not public, or when the requested locale has no current published translation.
+export async function findService(slug: string, locale?: PublicLocale) {
   return db.$transaction(async (tx) => {
     const service = await tx.service.findUnique({
       where: { slug, ...liveService },
@@ -98,7 +133,26 @@ export async function findService(slug: string) {
     })
     if (!service) return null
 
-    const { process, faqs, relatedSlugs, media, subServices, ...content } = service
+    const { process, faqs, relatedSlugs, media, subServices, ...row } = service
+    const translation = locale ? await tx.serviceTranslation.findUnique({
+      where: { serviceId_locale: { serviceId: service.id, locale } },
+    }) : null
+    if (locale && (!translation || translation.status !== 'PUBLISHED' || translation.sourceRevision !== service.revision)) {
+      return null
+    }
+
+    const base = publicService({ ...row, media: media.slice(0, 1).filter(({ position }) => position === 0) })
+    const subTranslations = (translation?.subServices ?? {}) as Record<string, { title?: string; description?: string }>
+    const localizedSubServices = subServices.map(({ serviceId, assetId, position, asset, ...option }) => {
+      const localized = translation ? subTranslations[option.id] : undefined
+      return {
+        ...option,
+        title: localized?.title || option.title,
+        description: localized?.description || option.description,
+        imageUrl: asset.publicPath ?? mediaUrl(asset.id),
+      }
+    })
+
     const gallery = media.filter(({ position }) => position > 0)
     const projects = await tx.project.findMany({
       where: { ...completedProject, services: { some: { serviceId: service.id } } },
@@ -111,13 +165,22 @@ export async function findService(slug: string) {
       select: serviceSelect,
     }) : []
     const relatedBySlug = new Map(related.map((entry) => [entry.slug, publicService(entry)]))
+    const detail = {
+      ...base,
+      ...(translation ? {
+        locale,
+        title: translation.title,
+        summary: translation.summary,
+        intro: translation.intro,
+        items: translation.items,
+        seo: { title: translation.seoTitle ?? base.seo.title, description: translation.seoDescription ?? base.seo.description, indexable: base.seo.indexable },
+      } : {}),
+    }
     return {
-      ...publicService({ ...content, media: media.slice(0, 1).filter(({ position }) => position === 0) }),
-      process,
-      faqs,
-      subServices: subServices.map(({ serviceId, assetId, position, asset, ...option }) => ({
-        ...option, imageUrl: asset.publicPath ?? mediaUrl(asset.id),
-      })),
+      ...detail,
+      process: translation ? translation.process : process,
+      faqs: translation ? translation.faqs : faqs,
+      subServices: localizedSubServices,
       gallery: gallery.map(({ asset, alt, caption }) => ({ alt, caption, imageUrl: mediaUrl(asset.id) })),
       projects: projects.map((project) => publicProject(project)),
       relatedServices: slugs.map((relatedSlug) => relatedBySlug.get(relatedSlug)).filter(Boolean),

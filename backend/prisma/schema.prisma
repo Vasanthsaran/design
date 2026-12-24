@@ -89,12 +89,62 @@ model Service {
   position  Int            @default(0)
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
+  seoTitle       String?
+  seoDescription String?
+  seoIndexable   Boolean  @default(true)
+  targetPhrases  String[] @default([])
   media     ServiceMedia[]
   projects  ProjectService[]
   enquiries Enquiry[]
   subServices SubService[]
+  translations ServiceTranslation[]
 
   @@index([published, position, slug])
+}
+
+enum TranslationStatus {
+  DRAFT
+  PUBLISHED
+}
+
+// Translated public content for one service and locale. Publishing requires the English revision it was written
+// against to match the current Service.revision, so stale translations are never shown.
+model ServiceTranslation {
+  id             String            @id @default(uuid()) @db.Uuid
+  serviceId      String            @db.Uuid
+  locale         String
+  status         TranslationStatus @default(DRAFT)
+  sourceRevision Int
+  title          String
+  summary        String
+  intro          String
+  items          String[]
+  process        Json              @default("[]")
+  faqs           Json              @default("[]")
+  subServices    Json              @default("{}")
+  seoTitle       String?
+  seoDescription String?
+  publishedAt    DateTime?
+  updatedAt      DateTime          @updatedAt
+  service        Service           @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([serviceId, locale])
+  @@index([locale, status])
+}
+
+// Service-area localities. priority orders them from nearest Andhra University (lowest) outward.
+model Locality {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique
+  name      String
+  nameTe    String?
+  nameHi    String?
+  priority  Int      @default(100)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([active, priority, slug])
 }
 
 model ServiceMedia {

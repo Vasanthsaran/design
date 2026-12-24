@@ -51,13 +51,14 @@ export const getDashboard = cachedEndpoint('admin', 'dashboard', dashboard)
 export const getSettings = cachedEndpoint('admin', 'settings', readSettings)
 export const getPublicSettings = cachedEndpoint('public', 'settings', async () => {
   const { businessName, legalName, contactEmail, contactPhone, address, privacyEmail, grievanceName, grievanceEmail } = await readSettings()
-  const approved = Boolean(legalName && contactEmail && address)
+  const approved = Boolean(legalName && contactEmail)
   return {
-    businessName: businessName === 'GharDone' ? 'Ghar One' : businessName,
+    businessName,
     legalName: approved ? legalName : null,
     contactEmail: approved ? contactEmail : null,
     contactPhone,
-    address: approved ? address : null,
+    // Ghar One is a service-area business. No physical address is published.
+    address: null,
     privacyEmail,
     grievanceName: grievanceName && grievanceEmail ? grievanceName : null,
     grievanceEmail: grievanceName && grievanceEmail ? grievanceEmail : null,
@@ -132,8 +133,9 @@ export const saveEnquiry: RequestHandler = async (request, response) => {
 
 export const saveSettings: RequestHandler = async (request, response) => {
   const data = validate(settings, request.body)
-  if (data.legalName && (!data.contactEmail || !data.address)) {
-    throw new HttpError(400, 'INVALID_REQUEST', 'Enter the approved public address and email before publishing the legal business name.')
+  // Ghar One is a service-area business, so publishing the legal name needs only a contact email, never an address.
+  if (data.legalName && !data.contactEmail) {
+    throw new HttpError(400, 'INVALID_REQUEST', 'Enter the approved public email before publishing the legal business name.')
   }
   if (data.grievanceName !== undefined && data.grievanceEmail !== undefined && Boolean(data.grievanceName) !== Boolean(data.grievanceEmail)) {
     throw new HttpError(400, 'INVALID_REQUEST', 'Enter both the approved grievance contact name and email.')

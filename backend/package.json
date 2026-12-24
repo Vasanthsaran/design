@@ -16,8 +16,8 @@
     "media:convert-webp": "node --env-file-if-exists=.env src/database/convert-media-to-webp.ts",
     "media:prepare-variants": "node --env-file-if-exists=.env src/database/prepare-media-variants.ts",
     "admin:create": "node --env-file-if-exists=.env src/database/create-super-admin.ts",
-    "test": "node --env-file-if-exists=.env --test test/api.test.ts test/cache.test.ts test/media-image.test.ts test/slot-pool.test.ts test/deployment-mode.test.ts",
-    "test:admin": "node --env-file-if-exists=.env --test test/admin.test.ts test/admin-login-limit.test.ts"
+    "test": "node --env-file-if-exists=.env --test --test-concurrency=1 test/api.test.ts test/cache.test.ts test/media-image.test.ts test/slot-pool.test.ts test/deployment-mode.test.ts test/seo-localization.test.ts test/admin-seo.test.ts",
+    "test:admin": "node --env-file-if-exists=.env --test test/admin.test.ts test/admin-login-limit.test.ts test/admin-seo.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3",

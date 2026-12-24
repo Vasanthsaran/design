@@ -1,5 +1,21 @@
 {
   "version": 1,
-  "include": ["/api", "/api/*", "/workspace", "/workspace/*", "/admin", "/admin/*", "/admin.html", "/admin.html/*"],
+  "include": [
+    "/api",
+    "/api/*",
+    "/workspace",
+    "/workspace/*",
+    "/admin",
+    "/admin/*",
+    "/admin.html",
+    "/admin.html/*",
+    "/services/*",
+    "/projects/*",
+    "/te",
+    "/te/*",
+    "/hi",
+    "/hi/*",
+    "/sitemap.xml"
+  ],
   "exclude": []
 }

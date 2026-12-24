@@ -1,5 +1,8 @@
+import type { Prisma } from '../generated/prisma/client.ts'
 import { db } from './prisma-client.ts'
 import services from '../../prisma/services.json' with { type: 'json' }
+import localities from '../../prisma/localities.json' with { type: 'json' }
+import translations from '../../prisma/service-translations.json' with { type: 'json' }
 
 const categories: Record<string, string> = {
   'construction-works': 'Construction',
@@ -37,6 +40,22 @@ try {
         },
       },
     })
+  }
+  // Localities and draft translations are idempotent: existing rows, including reviewed edits, are never overwritten.
+  for (const locality of localities) {
+    await db.locality.upsert({ where: { slug: locality.slug }, update: {}, create: { ...locality, active: true } })
+  }
+  for (const [locale, bySlug] of Object.entries(translations) as [string, Record<string, Record<string, unknown>>][]) {
+    for (const [slug, content] of Object.entries(bySlug)) {
+      const service = await db.service.findUnique({ where: { slug }, select: { id: true, revision: true } })
+      if (!service) continue
+      const fields = content as Omit<Prisma.ServiceTranslationUncheckedCreateInput, 'serviceId' | 'locale' | 'status' | 'sourceRevision' | 'subServices'>
+      await db.serviceTranslation.upsert({
+        where: { serviceId_locale: { serviceId: service.id, locale } },
+        update: {},
+        create: { ...fields, serviceId: service.id, locale, status: 'DRAFT', sourceRevision: service.revision, subServices: {} },
+      })
+    }
   }
 } finally {
   await db.$disconnect()
