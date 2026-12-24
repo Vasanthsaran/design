@@ -13,6 +13,10 @@ const schema = z.object({
   ADMIN_ORIGIN: browserOrigin.optional(),
   FRONTEND_ORIGIN: httpUrl.transform((value) => new URL(value).origin).optional(),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
+  // combined: the API serves the website too (documented Render setup). split: Cloudflare Pages
+  // proxies /api to this service, so every API request must carry PAGES_PROXY_SECRET.
+  DEPLOYMENT_MODE: z.enum(['combined', 'split']).optional(),
+  NODE_ENV: z.string().optional(),
   PAGES_PROXY_SECRET: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   S3_BUCKET: z.string().min(1).optional(),
   S3_REGION: z.string().min(1).optional(),
@@ -25,6 +29,9 @@ const schema = z.object({
 }, { path: ['S3_BUCKET'], message: 'Set S3_BUCKET and S3_REGION together' }).refine(
   ({ PAGES_PROXY_SECRET, TRUST_PROXY_HOPS }) => !PAGES_PROXY_SECRET || TRUST_PROXY_HOPS === 0,
   { path: ['TRUST_PROXY_HOPS'], message: 'Use 0 with the authenticated Pages proxy' },
+).refine(
+  ({ DEPLOYMENT_MODE, NODE_ENV, PAGES_PROXY_SECRET }) => !(DEPLOYMENT_MODE === 'split' && NODE_ENV === 'production') || Boolean(PAGES_PROXY_SECRET),
+  { path: ['PAGES_PROXY_SECRET'], message: 'Set PAGES_PROXY_SECRET for a split production deployment' },
 )
 
 const result = schema.safeParse(process.env)

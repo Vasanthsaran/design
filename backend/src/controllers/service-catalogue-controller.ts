@@ -7,6 +7,22 @@ import { serviceSlug } from './workspace-controller.ts'
 export const getServices = cachedEndpoint('public', 'services', listServices)
 export const getCompletedProjects = cachedEndpoint('public', 'projects', listCompletedProjects)
 
+export const getCatalogue: RequestHandler = async (request, response) => {
+  const { include } = request.query
+  const requested = typeof include === 'string' ? include.split(',') : []
+  const services = requested.includes('services')
+  const projects = requested.includes('projects')
+  if (!requested.length || requested.length !== Number(services) + Number(projects)) {
+    throw new HttpError(400, 'INVALID_REQUEST', 'Include services, projects, or both.')
+  }
+
+  const [serviceList, projectList] = await Promise.all([
+    services ? cachedData(response, 'public', 'services', listServices) : undefined,
+    projects ? cachedData(response, 'public', 'projects', listCompletedProjects) : undefined,
+  ])
+  ok(response, { services: serviceList, projects: projectList })
+}
+
 function publicDetail(label: 'Project' | 'Service', find: (slug: string) => Promise<unknown>): RequestHandler {
   const kind = label.toLowerCase()
   return async (request, response) => {

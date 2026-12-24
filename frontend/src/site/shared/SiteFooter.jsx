@@ -1,3 +1,4 @@
+import { telHref, whatsappHref } from '../../shared/phoneLinks.js'
 import './site-footer.css'
 
 function FooterCopyright({ businessName, credit }) {
@@ -14,8 +15,8 @@ function FooterCopyright({ businessName, credit }) {
 function ContactLinks({ business, emailLabel = business.contactEmail }) {
   const { contactEmail, contactPhone, privacyEmail, grievanceName, grievanceEmail } = business
   return <>
-    {contactPhone && <a className="footer-link" href={`tel:${contactPhone.replace(/[^+0-9]/g, '')}`}>Call {contactPhone}</a>}
-    {contactPhone && <a className="footer-link" href={`https://wa.me/${contactPhone.replace(/[^0-9]/g, '')}`}>WhatsApp</a>}
+    {contactPhone && <a className="footer-link" href={telHref(contactPhone)}>Call {contactPhone}</a>}
+    {contactPhone && <a className="footer-link" href={whatsappHref(contactPhone)}>WhatsApp</a>}
     {contactEmail && <a className="footer-link" href={`mailto:${contactEmail}`}>{emailLabel}</a>}
     {!contactEmail && !contactPhone && <a className="footer-link" href="/services.html">Choose a service to send an enquiry</a>}
     {privacyEmail && <a className="footer-link" href={`mailto:${privacyEmail}?subject=Privacy%20request`}>Privacy requests</a>}

@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { prefetchProject, projectUrl, useProjectDetail, useProjectList } from './projectData.js'
+import RelatedServiceCard from '../services/RelatedServiceCard.jsx'
 import ServicePhoto from '../services/ServicePhoto.jsx'
-import { prefetchService, serviceUrl } from '../services/useServiceCatalogue.js'
 import SiteFooter from '../shared/SiteFooter.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
@@ -62,11 +62,7 @@ function ProjectDetailPage() {
       {project.relatedServices?.length > 0 && <section className="detail-section">
         <h2 className="detail-heading">Related services</h2>
         <div className="detail-related">
-          {project.relatedServices.map((service) => <a key={service.serviceId} className={`project-card${service.imageUrl ? '' : ' detail-related-text'}`} href={serviceUrl(service.slug)} onFocus={prefetchService} onPointerEnter={prefetchService}>
-            {service.imageUrl && <ServicePhoto service={service} />}
-            <h3 className="project-title">{service.title}</h3>
-            {service.summary && <p className="project-loc">{service.summary}</p>}
-          </a>)}
+          {project.relatedServices.map((service) => <RelatedServiceCard key={service.serviceId} service={service} />)}
         </div>
       </section>}
       <div className="project-actions"><a className="chip-btn" href="/contact.html">Discuss your project</a><a href="/projects.html">Browse all projects →</a></div>

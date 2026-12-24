@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import SiteFooter from '../shared/SiteFooter.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
+import RelatedServiceCard from './RelatedServiceCard.jsx'
 import ServicePhoto from './ServicePhoto.jsx'
 import { ServiceIcon, serviceIcon, itemIcon } from './ServiceIcons.jsx'
 import { subServicePrice } from './subServicePrice.js'
@@ -187,13 +188,7 @@ function ServiceDetail({ service, preview, loading, tabs }) {
       {relatedServices.length > 0 && (
         <ServiceSection title="Often paired with">
           <div className="detail-related">
-            {relatedServices.map((item) => (
-              <a key={item.serviceId} className={`project-card${item.imageUrl ? '' : ' detail-related-text'}`} href={serviceUrl(item.slug)} onPointerEnter={preview ? undefined : prefetchService} onFocus={preview ? undefined : prefetchService}>
-                {item.imageUrl && <ServicePhoto service={item} />}
-                <h3 className="project-title">{item.title}</h3>
-                {item.summary && <p className="project-loc">{item.summary}</p>}
-              </a>
-            ))}
+            {relatedServices.map((item) => <RelatedServiceCard key={item.serviceId} service={item} preview={preview} />)}
           </div>
         </ServiceSection>
       )}

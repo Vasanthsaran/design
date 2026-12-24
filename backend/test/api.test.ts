@@ -213,3 +213,35 @@ test('service enquiries validate input, store one receipt across retries and lim
   assert.equal((await post({ ...data, name: ' ' })).status, 400)
   assert.equal((await post({ ...data, name: 'Different Customer' })).status, 409)
 })
+
+test('public catalogue returns only requested lists and preserves revalidation', async () => {
+  const read = (path: string, headers?: HeadersInit) => fetch(base + '/api/' + path, { headers })
+  const [oldServices, oldProjects] = await Promise.all([
+    read('services').then((response) => response.json()),
+    read('projects').then((response) => response.json()),
+  ])
+  const path = 'catalogue?include=projects,services'
+  const combined = await read(path, env.FRONTEND_ORIGIN ? { Origin: env.FRONTEND_ORIGIN } : undefined)
+  assert.equal(combined.status, 200)
+  assert.equal(combined.headers.get('cache-control'), 'private, no-cache')
+  const version = combined.headers.get('x-cache-version')
+  assert.ok(version)
+  if (env.FRONTEND_ORIGIN) assert.equal(combined.headers.get('access-control-allow-origin'), env.FRONTEND_ORIGIN)
+  assert.deepEqual((await combined.json()).data, { services: oldServices.data, projects: oldProjects.data })
+  const etag = combined.headers.get('etag')
+  assert.ok(etag)
+  const unchanged = await read(path, { 'If-None-Match': etag, 'Cache-Control': 'max-age=0' })
+  assert.equal(unchanged.status, 304)
+  assert.equal(unchanged.headers.get('x-cache-version'), version)
+
+  for (const [list, data] of [['services', oldServices.data], ['projects', oldProjects.data]]) {
+    const single = await read('catalogue?include=' + list)
+    assert.equal(single.status, 200)
+    assert.deepEqual((await single.json()).data, { [list]: data })
+  }
+  for (const query of ['', '?include=', '?include=admin', '?include=services,services', '?include=services&include=projects']) {
+    const invalid = await read('catalogue' + query)
+    assert.equal(invalid.status, 400, query)
+    assert.equal(invalid.headers.get('cache-control'), 'no-store')
+  }
+})

@@ -11,6 +11,8 @@ Ghar One serves the React home page at `/`, service and project directories at `
 
 ## Local development
 
+See the [verification guide](docs/VERIFICATION.md) for the merge check, fixture database and local owner workspace. The [feature map](docs/FEATURE_MAP.md) tracks coverage by user journey.
+
 Use Node.js 24 LTS and a running PostgreSQL server. Create a dedicated development database and a role that can create tables in its schema.
 
 Run these commands from the repository root.
@@ -39,18 +41,19 @@ In another terminal, run `npm --prefix frontend run dev` from the repository roo
 | Endpoint | Response data |
 | --- | --- |
 | `GET /api/health` | Database readiness. Returns HTTP 503 if PostgreSQL is unavailable. |
+| `GET /api/catalogue?include=services,projects` | Published lists keyed by name. Request `services`, `projects`, or both. The existing list endpoints remain available. |
 | `GET /api/services` | Published services ordered by position and slug. |
 | `GET /api/services/:slug` | One published service. Invalid slugs return HTTP 400 and missing services return HTTP 404. |
 | `GET /api/projects` | Published completed projects ordered by position and slug. Projects without a cover can appear in the directory; Recent Work requires a cover. |
 | `GET /api/projects/:slug` | One published completed project, including its description and published related services. Invalid slugs return HTTP 400 and missing projects return HTTP 404. |
-| `PATCH /api/admin/projects/:id/unpublish` | Move a project to draft and remove it from public project lists. |
+| `PUT /api/admin/projects/:id` | Update a project. Send only `{ "status": "draft" }` to unpublish it without editing its other fields. |
 | `DELETE /api/admin/projects/:id` | Delete a project and its service links while retaining its media library assets. |
 | `POST /api/services/:slug/enquiries` | Creates a receipt for a published service. Retrying the same submission UUID and details is safe. |
 | `GET /api/admin/services` | All services, cover references, pending drafts and archive status. |
 | `POST /api/admin/services` | Create a service. Set `published` to control visibility. |
-| `PUT /api/admin/services/:id` | Save or publish a service by UUID. Set `saveDraft: true` to keep any published page live while saving edits. |
+| `PUT /api/admin/services/:id` | Save or publish a service by UUID. Set `saveDraft: true` to keep any published page live while saving edits. For a status change, send only `action` (`unpublish`, `archive` or `restore`) and the current `revision`. |
 | `PUT /api/admin/services/order` | Reorder the catalogue. Send the previous and new lists of service UUIDs as `previousIds` and `ids`. |
-| `PATCH /api/admin/services/:id/status` | Send `action` (`unpublish`, `archive` or `restore`) and the current `revision`. |
+| `GET /api/admin/session` | Admin identity and the current admin cache version in the `X-Cache-Version` header. |
 
 Successful JSON responses use `{ "success": true, "data": ... }`. Errors use `{ "success": false, "error": { "code": "...", "message": "...", "requestId": "..." } }`. The response also carries `X-Request-Id` for correlation with JSON logs. The API logs request metadata without request bodies or headers.
 
@@ -58,7 +61,7 @@ The public responses include `slug` and the database UUID as `serviceId`. The le
 
 Service JSON and uploaded public images use browser revalidation. Public settings and service data are cached in the browser by PostgreSQL cache version. Service pages can display previously published content from the local cache immediately while the server version is checked in the background. The admin workspace caches read-only API data in memory for the signed-in session. Both check for changes on navigation, focus and every minute while visible. Database triggers advance the relevant versions transactionally, so API query caches and browser entries become obsolete after a committed edit or enquiry. Successful browser writes also notify other tabs immediately. The API checks current publication and media visibility before returning a conditional `304`. Preserve this cache policy at the proxy. Authenticated responses, enquiry submissions and API errors use `no-store`. Express caches only fingerprinted build assets as immutable. The service HTML shell renders a missing state when its detail API returns `404`, including after a direct navigation or refresh.
 
-Deploy the cache-version migration and backend before the updated frontend. The public and authenticated `/api/cache-version` and `/api/admin/cache-version` endpoints are always fresh. Run the browser cache tests with `node --test frontend/test/resource-cache.test.mjs`.
+Deploy the cache-version migration before the backend. Deploy the backend and admin frontend together when changing these routes. The public `/api/cache-version` and authenticated `/api/admin/session` endpoints always return the current version. Run the browser cache tests with `node --test frontend/test/resource-cache.test.mjs`.
 
 The backend separates routing, controllers, services, middleware, configuration, and database access under `backend/src`. The Prisma schema and SQL migrations in `backend/prisma` cover admins, projects, services, their ordered media, enquiries, business settings, and media assets. Run `db:seed` on a fresh database to add the ten catalogue services and their image references. For an existing database, deploy the migrations. The service page migration backfills detail content for the original slugs, updates copy only where it still matches the original seed, and adds the two previously bundled services to existing published catalogues. Conflicting slugs keep their existing records and publication status.
 
@@ -128,11 +131,11 @@ Cloudflare Pages serves the owner workspace and proxies `/api/admin` on the same
 
 In **Services**, use the arrows to reorder the catalogue. Open a service to replace its cover, edit its content, or preview the page with your current edits. **Save draft** keeps the current public version live. **Publish** updates the home page, directory and service page. Renaming a service keeps its address. Unpublishing takes the page offline, and archiving also moves the service out of the main catalogue. Archived services can be restored as drafts.
 
-Sessions expire after eight hours and signing out revokes the session in PostgreSQL. The database stores a token hash while the browser receives an HTTP-only, SameSite cookie. Production cookies require HTTPS. The API also checks the origin of writes and limits the shared sign-in budget to eight attempts per five minutes. Keep the bootstrap command and database access restricted to deployment operators.
+Sessions expire after eight hours and signing out revokes the session in PostgreSQL. The database stores a token hash while the browser receives an HTTP-only, SameSite cookie. Production cookies require HTTPS. The API also checks the origin of writes and delays further sign-ins from a client after repeated failures. The delay starts after the third failure, doubles with each failure and is capped at 15 minutes. A successful sign-in clears that client's failures, and other clients are not affected. Keep the bootstrap command and database access restricted to deployment operators.
 
 Use Related services in the project editor to place a published completed project on one or more service pages. The homepage shows up to four published completed projects with available uploaded cover photos. Choose a cover from the media library or upload one directly in the project editor. In the service editor, add uploaded photographs from the media library or upload them directly, then set their order, captions and alternative text. Gallery edits on a live service stay in its draft until published. Media uploads accept JPEG, PNG and WebP up to 8 MB and save them as WebP. Uploaded images stay private until used on a published service or as a cover for a published completed project.
 
-Enquiries submitted from a service page appear in **Enquiries** with the selected service, one reply method, the project description and a record of permission to reply. Use **Filter by service** to narrow the queue. Legacy enquiries retain the fields they originally contained. The public API returns a receipt without customer details. The PostgreSQL rate limit allows eight attempts per client bucket and 120 across all clients per 10 minutes. It applies across app replicas, as does the sign-in limit. If the API runs behind a trusted reverse proxy, verify how it sanitizes forwarded addresses and set `TRUST_PROXY_HOPS` to the actual fixed hop count. The default uses the direct peer address, so visitors behind the same ingress can share a limit. Use the deployment ingress to limit aggregate public traffic when load requires it. [Express proxy guidance](https://expressjs.com/en/guide/behind-proxies.html).
+Enquiries submitted from a service page appear in **Enquiries** with the selected service, one reply method, the project description and a record of permission to reply. Use **Filter by service** to narrow the queue. Legacy enquiries retain the fields they originally contained. The public API returns a receipt without customer details. The PostgreSQL rate limit allows eight enquiries per client per 10 minutes and 600 across all clients in the same window. It applies across app replicas, as does the sign-in delay. If the API runs behind a trusted reverse proxy, verify how it sanitizes forwarded addresses and set `TRUST_PROXY_HOPS` to the actual fixed hop count. The default uses the direct peer address, so visitors behind the same ingress can share a limit. Use the deployment ingress to limit aggregate public traffic when load requires it. [Express proxy guidance](https://expressjs.com/en/guide/behind-proxies.html).
 
 In the owner workspace, open **Settings** to enter the approved legal name, address, public contact details, and a monitored privacy requests email. Add the approved grievance contact and email where applicable. The footer shows the reviewed business details after they are saved. See the [pre-launch privacy audit](PRIVACY-AUDIT.md) for open launch items.
 

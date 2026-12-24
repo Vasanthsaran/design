@@ -26,17 +26,12 @@
   overflow-wrap: anywhere;
 }
 
-.detail-related .project-card {
-  text-decoration: none;
-}
-
 .detail-related .project-card:hover h3,
 .detail-related .project-card:focus-visible h3 {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.detail-related .photo-box,
 .detail-media-grid .photo-box {
   height: auto;
   aspect-ratio: 4 / 3;
@@ -306,9 +301,10 @@ html:has(.detail-photo-preview[open]) {
   border: 1px solid var(--detail-rule);
   border-radius: 10px;
   padding: 6px;
+  text-decoration: none;
 }
 .detail-related .detail-related-text { grid-template-columns: minmax(0, 1fr); }
-.detail-related .photo-box { grid-row: span 2; aspect-ratio: 1.4 / 1; }
+.detail-related .photo-box { grid-row: span 2; height: auto; aspect-ratio: 1.4 / 1; }
 .detail-related .project-title { margin: 0; }
 .detail-related .project-loc { margin: 0; font-size: 13px; line-height: 1.35; }
 .detail-empty .chip-btn { margin-top: 16px; }

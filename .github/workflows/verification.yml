@@ -1,0 +1,53 @@
+name: Verification
+
+on:
+  pull_request:
+  merge_group:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: verification
+          POSTGRES_PASSWORD: verification
+          POSTGRES_DB: ghardone_verify
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U verification -d ghardone_verify"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix frontend
+      - run: npm exec --prefix frontend -- playwright install --with-deps chromium
+      - run: node scripts/verify.mjs 2>&1 | tee verification.log
+        shell: bash
+        env:
+          VERIFY_DATABASE_URL: postgres://verification:verification@127.0.0.1:${{ job.services.postgres.ports[5432] }}/ghardone_verify
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: verification-evidence
+          path: |
+            verification.log
+            frontend/playwright-report/
+            frontend/test-results/

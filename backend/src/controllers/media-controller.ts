@@ -11,6 +11,7 @@ import { recordChange } from '../services/workspace-data.ts'
 import { mediaStorage } from '../services/media-storage.ts'
 import { thumbnailWebp, uploadWebp, webpContentType } from '../services/media-image.ts'
 import { mediaQuery, publicMediaReferences } from '../services/public-media.ts'
+import { createSlotPool, SlotBusyError } from '../services/slot-pool.ts'
 import { validate } from './workspace-controller.ts'
 import { cachedData, cachedEndpoint } from '../services/cache.ts'
 
@@ -19,24 +20,20 @@ const supported = ['image/jpeg', 'image/png', webpContentType] as const
 // The version cache holds at most 128 entries. Limit each cached original
 // to 256 KiB so private image bytes cannot dominate server memory.
 const maxCachedImageBytes = 256 * 1024
-let activeImageJobs = 0
-const waitingThumbnails: Array<() => void> = []
+// Public thumbnails and admin uploads use separate slots, so anonymous thumbnail
+// requests cannot make an upload fail with MEDIA_BUSY.
+const uploadSlots = createSlotPool({ slots: 1, queue: 0 })
+const thumbnailSlots = createSlotPool({ slots: 2, queue: 24 })
 
 async function processImage<T>(job: () => Promise<T>, thumbnail = false): Promise<T> {
-  if (activeImageJobs < 2) {
-    activeImageJobs++
-  } else {
-    if (!thumbnail || waitingThumbnails.length >= 24) {
+  const pool = thumbnail ? thumbnailSlots : uploadSlots
+  try {
+    return await pool.run(job, thumbnail)
+  } catch (error) {
+    if (error instanceof SlotBusyError) {
       throw new HttpError(503, 'MEDIA_BUSY', 'Image processing is busy. Please try again shortly.')
     }
-    await new Promise<void>((resolve) => waitingThumbnails.push(resolve))
-  }
-  try {
-    return await job()
-  } finally {
-    const next = waitingThumbnails.shift()
-    if (next) next()
-    else activeImageJobs--
+    throw error
   }
 }
 

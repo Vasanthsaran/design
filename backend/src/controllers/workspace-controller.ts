@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express'
+import type { RequestHandler, Response } from 'express'
 import { z } from 'zod'
 import { db } from '../database/prisma-client.ts'
 import { HttpError, ok } from '../middleware/http.ts'
@@ -21,6 +21,7 @@ const project = z.strictObject({
   cover: cover.nullable(),
   serviceIds: z.array(uuid).max(100).refine((ids) => new Set(ids).size === ids.length).optional(),
 })
+const projectStatus = z.strictObject({ status: z.literal('draft') })
 export const phoneNumber = z.string().trim().max(35).regex(/^\+?[0-9(). -]+$/).refine((phone) => /^\d{7,15}$/.test(phone.replace(/\D/g, '')))
 const settings = z.strictObject({
   businessName: text(100),
@@ -80,6 +81,7 @@ export const getEnquiries = cachedEndpoint('admin', 'enquiries', () =>
 
 export const saveProject: RequestHandler = async (request, response) => {
   const id = request.params.id ? validate(uuid, request.params.id) : undefined
+  if (id && projectStatus.safeParse(request.body).success) return unpublishProject(id, response)
   const { status, cover, serviceIds, ...fields } = validate(project, request.body)
   const data = { ...fields, published: status === 'published', upcoming: status === 'upcoming' }
   const saved = await recordChange(id ? 'Updated project' : 'Created project', async (tx) => {
@@ -105,8 +107,7 @@ export const saveProject: RequestHandler = async (request, response) => {
   ok(response, saved)
 }
 
-export const unpublishProject: RequestHandler = async (request, response) => {
-  const id = validate(uuid, request.params.id)
+async function unpublishProject(id: string, response: Response) {
   ok(response, await recordChange('Unpublished project', (tx) => tx.project.update({
     where: { id }, data: { published: false, upcoming: false }, select: { id: true, title: true },
   }), (row) => row.title))

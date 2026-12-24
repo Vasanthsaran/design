@@ -1,0 +1,64 @@
+/* Shared design tokens for the Ghar One admin workspace. Edit values here, not in component styles. */
+@import '../site/shared/editorial-fonts.css';
+
+:root {
+  color-scheme: light;
+
+  /* Warm brown */
+  --brown-950: #24140d;
+  --brown-900: #2d1a11;
+  --brown-800: #4a2b1c;
+  --brown-700: #5c3522;
+  --brown-500: #87563a;
+  --brown-300: #c9a285;
+
+  /* Ivory and paper */
+  --ivory-0: #fffcf7;
+  --ivory-50: #fbf5ec;
+  --ivory-100: #f6eee2;
+  --ivory-200: #eee2d0;
+  --ivory-300: #ddc9b0;
+
+  /* Text and lines */
+  --ink: #2a1b13;
+  --muted: #6e5b4d;
+  --line: rgba(74, 43, 28, .14);
+  --line-strong: rgba(74, 43, 28, .3);
+  --on-brown: #fbf3e6;
+
+  /* Status */
+  --olive: #56612a;
+  --olive-wash: #e4e6c3;
+  --gold: #7a5a14;
+  --gold-wash: #f3e6c2;
+  --danger: #952f20;
+  --danger-wash: #f8e0d9;
+  --focus: #b5752f;
+
+  /* Shape and depth */
+  --radius-xl: 28px;
+  --radius-lg: 22px;
+  --radius-md: 16px;
+  --radius-sm: 12px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(42, 27, 19, .06), 0 12px 30px rgba(42, 27, 19, .07);
+  --shadow-float: 0 14px 36px rgba(36, 20, 13, .32);
+
+  /* Spacing and touch */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --touch: 46px;
+  --gutter: clamp(16px, 4vw, 28px);
+  --nav-height: 72px;
+
+  /* Type */
+  --font-heading: 'Cormorant Garamond', Georgia, serif;
+  --font-body: 'Inter', 'Arimo', system-ui, sans-serif;
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --hero-image: url('/admin-hero.webp');
+}

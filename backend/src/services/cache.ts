@@ -8,7 +8,7 @@ const scopes = new Map<Scope, Entries>()
 
 const requestVersions = new WeakMap<Response, Promise<Record<Scope, string>>>()
 
-async function version(response: Response, scope: Scope) {
+export async function getCacheVersion(response: Response, scope: Scope) {
   let versions = requestVersions.get(response)
   if (!versions) {
     versions = Promise.resolve(db.cacheVersion.findUniqueOrThrow({ where: { id: 1 } }))
@@ -20,12 +20,12 @@ async function version(response: Response, scope: Scope) {
 export function cacheVersion(scope: Scope): RequestHandler {
   return async (_request, response) => {
     response.set('Cache-Control', 'no-store')
-    ok(response, await version(response, scope))
+    ok(response, await getCacheVersion(response, scope))
   }
 }
 
 export async function cachedData<T>(response: Response, scope: Scope, key: string, load: () => Promise<T>): Promise<T> {
-  const current = await version(response, scope)
+  const current = await getCacheVersion(response, scope)
   let entries = scopes.get(scope)
   if (entries?.version !== current) {
     entries = { version: current, values: new Map() }

@@ -9,7 +9,7 @@ import { app } from '../src/app.ts'
 import { adminOrigin } from '../src/config/env.ts'
 import { db } from '../src/database/prisma-client.ts'
 import { mediaStorage } from '../src/services/media-storage.ts'
-import { sessionHash } from '../src/services/admin-sessions.ts'
+import { loginBucket, sessionHash } from '../src/services/admin-sessions.ts'
 
 test('admin endpoints require a live session and writes require the workspace origin', async (t) => {
   const { ADMIN_TEST_EMAIL: email, ADMIN_TEST_PASSWORD: password } = process.env
@@ -31,7 +31,7 @@ test('admin endpoints require a live session and writes require the workspace or
     body: JSON.stringify({ email, password: suppliedPassword }),
   })
 
-  for (const endpoint of ['session', 'cache-version', 'dashboard', 'projects', 'services', 'media', 'enquiries', 'settings']) {
+  for (const endpoint of ['session', 'dashboard', 'projects', 'services', 'media', 'enquiries', 'settings']) {
     const response = await fetch(`${base}/${endpoint}`)
     assert.equal(response.status, 401, endpoint)
     assert.equal(response.headers.get('cache-control'), 'no-store')
@@ -39,8 +39,8 @@ test('admin endpoints require a live session and writes require the workspace or
   const id = randomUUID()
   for (const [path, method] of [
     ['logout', 'POST'], ['projects', 'POST'], [`projects/${id}`, 'PUT'], [`projects/${id}`, 'DELETE'],
-    [`projects/${id}/unpublish`, 'PATCH'], ['services', 'POST'], ['services/order', 'PUT'], [`services/${id}`, 'PUT'],
-    [`services/${id}/status`, 'PATCH'], ['media', 'POST'], [`media/${id}`, 'GET'],
+    ['services', 'POST'], ['services/order', 'PUT'], [`services/${id}`, 'PUT'],
+    ['media', 'POST'], [`media/${id}`, 'GET'],
     [`enquiries/${id}`, 'PUT'], ['settings', 'PUT'],
   ]) {
     assert.equal((await fetch(`${base}/${path}`, { method, headers: { Origin: origin } })).status, 401)
@@ -79,12 +79,14 @@ test('admin endpoints require a live session and writes require the workspace or
   const { data } = await dashboard.json()
   assert.equal(dashboard.status, 200)
   const adminVersion = async () => {
-    const response = await fetch(`${base}/cache-version`, { headers: { Cookie: cookie } })
+    const response = await fetch(`${base}/session`, { headers: { Cookie: cookie } })
     assert.equal(response.headers.get('cache-control'), 'no-store')
-    return (await response.json()).data
+    return response.headers.get('x-cache-version')
   }
   const publicVersion = async () => (await (await fetch(`${base.replace(/\/admin$/, '')}/cache-version`)).json()).data
-  assert.equal(dashboard.headers.get('x-cache-version'), await adminVersion())
+  const version = await adminVersion()
+  assert.ok(version)
+  assert.equal(dashboard.headers.get('x-cache-version'), version)
   assert.equal(data.totalProjects, await db.project.count())
   assert.equal(data.activeServices, await db.service.count({ where: { published: true } }))
   assert.equal(data.totalProjects, data.publishedProjects + data.draftProjects + data.upcomingProjects)
@@ -191,10 +193,10 @@ test('admin endpoints require a live session and writes require the workspace or
     const catalogue = (await (await fetch(publicCatalogue)).json()).data
     assert.equal(catalogue[0].serviceId, service.id)
 
-    const statusPath = `/services/${service.id}/status`
+    const statusPath = `/services/${service.id}`
     const current = () => db.service.findUniqueOrThrow({ where: { id: service.id } })
     const status = async (action: string, clientOrigin = origin) => write(
-      statusPath, 'PATCH', { action, revision: (await current()).revision }, clientOrigin,
+      statusPath, 'PUT', { action, revision: (await current()).revision }, clientOrigin,
     )
     assert.equal((await status('archive', 'https://untrusted.invalid')).status, 403)
     assert.equal((await status('unpublish')).status, 200)
@@ -353,7 +355,7 @@ test('admin endpoints require a live session and writes require the workspace or
       assert.equal((await write(projectPath, 'PUT', { ...project, status: 'published', serviceIds: [] })).status, 200)
       assert.ok((await recentProjects()).some(({ id }: { id: string }) => id === saved.id))
       assert.deepEqual((await detailAt(otherSlug)).projects, [])
-      assert.equal((await write(projectPath + '/unpublish', 'PATCH', {})).status, 200)
+      assert.equal((await write(projectPath, 'PUT', { status: 'draft' })).status, 200)
       assert.ok(!(await recentProjects()).some(({ id }: { id: string }) => id === saved.id))
       assert.equal((await fetch(publicProjectUrl)).status, 404)
       assert.equal((await db.project.findUniqueOrThrow({ where: { id: saved.id } })).published, false)
@@ -426,7 +428,7 @@ test('admin endpoints require a live session and writes require the workspace or
       assert.ok(detailTag)
       await detail.body?.cancel()
       assert.equal((await conditional(detailUrl, detailTag)).status, 304)
-      assert.equal((await write(`/services/${service.id}/status`, 'PATCH', { action: 'archive', revision: service.revision + 1 })).status, 200)
+      assert.equal((await write(`/services/${service.id}`, 'PUT', { action: 'archive', revision: service.revision + 1 })).status, 200)
       assert.equal((await conditional(detailUrl, detailTag)).status, 404)
       assert.equal((await conditional(url, tag)).status, 404)
       const project = { slug, title: 'Standalone project', category: 'Interiors', description: '', position: 0, status: 'published', cover: { assetId: id, alt: 'Room' }, serviceIds: [] }
@@ -478,6 +480,38 @@ test('admin endpoints require a live session and writes require the workspace or
     }
   })
 
+  await t.test('project status and service references control public visibility', async () => {
+    const slug = `verification-${randomUUID()}`
+    const detail = `${base.replace(/\/admin$/, '')}/projects/${slug}`
+    const project = {
+      slug, title: 'Verification project', category: 'Test', description: '',
+      position: 0, status: 'draft', cover: null,
+    }
+
+    assert.equal((await write('/projects', 'POST', { ...project, position: -1 })).status, 400)
+    const rejected = await write('/projects', 'POST', { ...project, serviceIds: [randomUUID()] })
+    assert.equal(rejected.status, 400)
+    assert.equal((await rejected.json()).error.code, 'INVALID_REFERENCE')
+    assert.equal(await db.project.count({ where: { slug } }), 0)
+
+    const draft = await write('/projects', 'POST', project)
+    assert.equal(draft.status, 200)
+    const { data: { id } } = await draft.json()
+    try {
+      assert.equal((await fetch(detail)).status, 404)
+      assert.equal((await write(`/projects/${id}`, 'PUT', { ...project, status: 'upcoming' })).status, 200)
+      assert.equal((await fetch(detail)).status, 404)
+      assert.equal((await write(`/projects/${id}`, 'PUT', { ...project, status: 'published' })).status, 200)
+      const publicProject = await fetch(detail)
+      assert.equal(publicProject.status, 200)
+      assert.equal((await publicProject.json()).data.title, project.title)
+      assert.equal((await write(`/projects/${id}`, 'PUT', { status: 'draft' })).status, 200)
+      assert.equal((await fetch(detail)).status, 404)
+    } finally {
+      await db.project.delete({ where: { id } })
+    }
+  })
+
   await t.test('owner settings publish reviewed business details and leave legacy defaults private', async () => {
     const previous = await db.businessSettings.findUnique({ where: { id: 1 } })
     const publicUrl = base.replace(/\/admin$/, '') + '/settings'
@@ -520,35 +554,37 @@ test('admin endpoints require a live session and writes require the workspace or
   assert.match(signedOut.headers.get('set-cookie') ?? '', /Expires=Thu, 01 Jan 1970/i)
   assert.equal((await fetch(`${base}/session`, { headers: { Cookie: cookie } })).status, 401)
 
-  await t.test('independent backend processes share the login limit and retry interval', async () => {
+  await t.test('independent backend processes share one client\'s login delay, not the owner\'s sign-in', async () => {
     const appModule = new URL('../src/app.ts', import.meta.url)
     const worker = spawn(process.execPath, ['--input-type=module', '--eval', `
       import { app } from ${JSON.stringify(appModule.href)}
       const server = app.listen(0, '127.0.0.1', () => process.send(server.address().port))
     `], { stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })
     const exited = once(worker, 'exit')
-    await db.adminLoginLimit.deleteMany({ where: { id: 1 } })
+    const clientBucket = loginBucket('127.0.0.1')
+    await db.adminLoginLimit.deleteMany({ where: { id: clientBucket } })
     try {
       const [port] = await Promise.race([
         once(worker, 'message', { signal: AbortSignal.timeout(10000) }),
         exited.then(() => { throw new Error('Second backend exited before listening') }),
       ])
       const second = `http://127.0.0.1:${port}/api/admin`
-      const attempts = await Promise.all(Array.from({ length: 10 }, (_, index) =>
-        signIn(origin, password + 'wrong', index % 2 ? second : base)))
-      assert.equal(attempts.filter(({ status }) => status === 401).length, 8)
-      assert.equal(attempts.filter(({ status }) => status === 429).length, 2)
-      for (const endpoint of [base, second]) {
-        const limited = await signIn(origin, password, endpoint)
-        assert.equal(limited.status, 429)
-        assert.ok(Number(limited.headers.get('retry-after')) > 0)
+      for (const endpoint of [base, second, base]) {
+        assert.equal((await signIn(origin, password + 'wrong', endpoint)).status, 401)
       }
-      await db.adminLoginLimit.update({ where: { id: 1 }, data: { windowEndsAt: new Date(0) } })
-      assert.equal((await signIn(origin, password + 'wrong', second)).status, 401)
+      // The third failure starts a short delay. Keep it active long enough for the next checks.
+      await db.adminLoginLimit.update({ where: { id: clientBucket }, data: { windowEndsAt: new Date(Date.now() + 60_000) } })
+      for (const endpoint of [base, second]) {
+        const delayed = await signIn(origin, password, endpoint)
+        assert.equal(delayed.status, 429)
+        assert.ok(Number(delayed.headers.get('retry-after')) > 0)
+      }
+      await db.adminLoginLimit.deleteMany({ where: { id: clientBucket } })
+      assert.equal((await signIn(origin, password, second)).status, 200)
     } finally {
       worker.kill()
       await exited
-      await db.adminLoginLimit.deleteMany({ where: { id: 1 } })
+      await db.adminLoginLimit.deleteMany({ where: { id: clientBucket } })
     }
   })
 })

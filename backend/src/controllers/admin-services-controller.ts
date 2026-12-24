@@ -1,4 +1,4 @@
-import type { RequestHandler } from 'express'
+import type { RequestHandler, Response } from 'express'
 import { z } from 'zod'
 import { db } from '../database/prisma-client.ts'
 import { Prisma } from '../generated/prisma/client.ts'
@@ -94,6 +94,7 @@ export const getServices = cachedEndpoint('admin', 'services', async () => {
 
 export const saveService: RequestHandler = async (request, response) => {
   const id = request.params.id ? validate(uuid, request.params.id) : undefined
+  if (id && Object.hasOwn(request.body ?? {}, 'action')) return changeServiceStatus(id, request.body, response)
   const { cover, gallery: images, subServices: options, slug, revision, position, published, saveDraft, ...content } = validate(service, request.body)
   const publish = published && !saveDraft
   if (publish && (!content.summary || !content.intro)) {
@@ -183,9 +184,8 @@ export const saveService: RequestHandler = async (request, response) => {
   ok(response, record)
 }
 
-export const changeServiceStatus: RequestHandler = async (request, response) => {
-  const id = validate(uuid, request.params.id)
-  const { action, revision } = validate(status, request.body)
+async function changeServiceStatus(id: string, body: unknown, response: Response) {
+  const { action, revision } = validate(status, body)
   const actions = { unpublish: 'Unpublished service', archive: 'Archived service', restore: 'Restored service' }
   const saved = await recordChange(actions[action], async (tx) => {
     const { count } = await tx.service.updateMany({

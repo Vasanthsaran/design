@@ -69,8 +69,9 @@ function request(url, scope) {
   })
 }
 
-export function createResourceCache(scope) {
+export function createResourceCache(scope, { load } = {}) {
   const base = scope === 'public' ? '/api' : '/api/admin'
+  const loadResource = (path) => request(base + path, scope)
   const entries = new Map()
   const adminSnapshots = new Map()
   const pending = new Map()
@@ -118,16 +119,18 @@ export function createResourceCache(scope) {
   function checkVersion() {
     if (checking) return checking
     const started = generation
-    const task = request(base + '/cache-version', scope).then(({ data }) => {
+    const path = scope === 'admin' ? '/session' : '/cache-version'
+    const task = request(base + path, scope).then(({ data, version: headerVersion }) => {
+      const current = scope === 'admin' ? headerVersion : data
       if (started !== generation) throw new DOMException('Cache invalidated', 'AbortError')
-      if (typeof data !== 'string' || !data) throw new Error('Invalid cache version')
-      if (version !== data) {
+      if (typeof current !== 'string' || !current) throw new Error('Invalid cache version')
+      if (version !== current) {
         entries.clear()
         pending.clear()
-        version = data
+        version = current
         if (scope === 'public') removePublicEntries(version)
       }
-      return data
+      return current
     }).catch((error) => {
       if (scope === 'admin' && error.status === 401 && started === generation) clear()
       throw error
@@ -153,7 +156,7 @@ export function createResourceCache(scope) {
       }
       let task = pending.get(path)
       if (!task) {
-        task = request(base + path, scope)
+        task = load ? load(path, loadResource) : loadResource(path)
         pending.set(path, task)
       }
       try {

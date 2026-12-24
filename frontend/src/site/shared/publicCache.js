@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { createResourceCache } from '../../shared/resourceCache.js'
+import { createCatalogueLoader } from './catalogueRequests.js'
 
-const cache = createResourceCache('public')
+const cache = createResourceCache('public', { load: createCatalogueLoader() })
 const loading = { status: 'loading' }
 
 export const peekPublicData = cache.peek

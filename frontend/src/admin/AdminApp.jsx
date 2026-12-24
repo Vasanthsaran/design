@@ -3,10 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { adminApi, adminCache, prefetchAdminWorkspace } from './adminApi.js'
 import { watchCacheChanges } from '../shared/resourceCache.js'
 import { Failed, Feedback, Field, Loading, Notice, useSave } from './workspace-ui.jsx'
-import './admin-workspace.css'
-import './overview.css'
-import './services-admin.css'
-import { adminDisplayName, OverviewHeader, OverviewNav } from './overview-ui.jsx'
+import { adminDisplayName, AdminHeader, AdminIcon, AdminNav } from './admin-ui.jsx'
+import './admin-ui.css'
 import { useWebsiteStatus } from './useWebsiteStatus.js'
 
 const BusinessSettings = lazy(() => import('./screens/BusinessSettings.jsx').then((module) => ({ default: module.BusinessSettings })))
@@ -17,12 +15,15 @@ const ProjectEditor = lazy(() => import('./screens/ProjectEditor.jsx').then((mod
 const Services = lazy(() => import('./screens/Services.jsx').then((module) => ({ default: module.Services })))
 
 const pages = {
-  dashboard: ['Studio overview', 'Manage your projects, services and customer enquiries in one place.'],
-  projects: ['Projects', 'Manage project details, cover images and publication status.'],
-  services: ['Manage Services', 'Manage your construction, interiors, and home service offerings in one place.'],
-  media: ['Media Library', 'Store images for your projects and services.'],
-  enquiries: ['Enquiries', 'Review messages and track their status.'],
-  settings: ['Settings', 'Update the business details shown on your website.'],
+  dashboard: {
+    title: null,
+    description: 'Manage your projects, services and customer enquiries in one place.',
+  },
+  projects: { title: 'Projects', description: 'Showcase your recent work, completed projects, and portfolio entries.' },
+  services: { title: 'Manage Services', description: 'Organize your services, sub-services and visibility in one place.' },
+  media: { title: 'Media Library', description: 'Store images for your projects and services.' },
+  enquiries: { title: 'Enquiries', description: 'View and respond to customer requests for your services.' },
+  settings: { title: 'Settings', description: 'Update the business details shown on your website.' },
 }
 
 class ScreenBoundary extends Component {
@@ -49,13 +50,17 @@ function Login({ flash, onLogin }) {
   const [status, login] = useSave()
   return (
     <main className="login">
-      <div className="login-main">
-        <span className="wordmark">Ghar One</span>
-        <section className="login-panel">
-          <h1>Admin sign in</h1>
+      <section className="login-hero" aria-hidden="true">
+        <span className="admin-brand"><b>Ghar One</b></span>
+        <h1>Ghar One</h1>
+        <p>Admin workspace</p>
+      </section>
+      <div className="login-body">
+        <section className="panel login-panel">
+          <h2>Admin sign in</h2>
           <p className="muted">Sign in to manage the Ghar One website.</p>
           {flash && <Notice>{flash}</Notice>}
-          <form onSubmit={(event) => {
+          <form className="form" onSubmit={(event) => {
             event.preventDefault()
             const fields = new FormData(event.currentTarget)
             login(async () => onLogin(await adminApi('/login', { method: 'POST', data: Object.fromEntries(fields) })), '')
@@ -63,20 +68,20 @@ function Login({ flash, onLogin }) {
             <Field label="Email address"><input type="email" name="email" autoComplete="username" maxLength={254} required /></Field>
             <Field label="Password"><input type="password" name="password" autoComplete="current-password" maxLength={256} required /></Field>
             <Feedback state={status} />
-            <button className="button primary" disabled={status.busy}>{status.busy ? 'Signing in…' : 'Sign in'}</button>
+            <button className="button primary block" disabled={status.busy}>{status.busy ? 'Signing in…' : 'Sign in'}</button>
           </form>
         </section>
-        <a className="website-link" href="/">Back to Ghar One</a>
+        <a className="login-back" href="/">Back to Ghar One</a>
       </div>
-      <img className="login-photo" src="/service-photos/interior-designs.webp" alt="" />
     </main>
   )
 }
 
 function Workspace({ admin, onExpired, onLogout }) {
   const [route, setRoute] = useState(currentPage)
+  const [hero, setHero] = useState(null)
   const websiteStatus = useWebsiteStatus()
-  const [page, detail] = route.split('/')
+  const [page] = route.split('/')
   const [status, save] = useSave(onExpired)
   const heading = useRef()
   const focusOnNavigation = useRef(false)
@@ -132,8 +137,8 @@ function Workspace({ admin, onExpired, onLogout }) {
     heading.current?.focus()
   }, [route])
 
-  const [title, description] = pages[page]
-  const overviewLayout = page === 'dashboard' || page === 'services'
+  const config = hero ?? pages[page]
+  const title = page === 'dashboard' && !hero ? `Hai, ${adminDisplayName(admin)}` : config.title
   const logout = () => confirmLeave() && save(async () => {
     await adminApi('/logout', { method: 'POST' })
     onLogout()
@@ -144,47 +149,33 @@ function Workspace({ admin, onExpired, onLogout }) {
         event.preventDefault()
         heading.current?.focus()
       }}>Skip to content</a>
-      <div className={'workspace' + (overviewLayout ? ' overview-workspace' : '') + (page === 'services' ? ' services-workspace' : '')}>
-        {overviewLayout && <OverviewHeader websiteStatus={websiteStatus} admin={admin} busy={status.busy} logout={logout} utilities={page === 'services'} showAdminLabel={false} />}
-        <aside className="sidebar">
-          <div className="sidebar-brand">
-            <a href="#dashboard" className="wordmark">Ghar One</a>
-            <span>Admin workspace</span>
+      <div className="admin">
+        <section className="admin-hero" aria-label="Page header">
+          <div className="admin-hero-inner">
+            <AdminHeader admin={admin} busy={status.busy} logout={logout} websiteStatus={websiteStatus} />
+            <div className="admin-hero-copy">
+              <h1 ref={heading} tabIndex={-1}>{title}</h1>
+              {config.description && <p>{config.description}</p>}
+              {config.actions && <div className="admin-hero-actions">
+                {config.actions.map(([href, label, icon]) => <a key={href} href={href}><AdminIcon name={icon} />{label}</a>)}
+              </div>}
+            </div>
           </div>
-          <nav aria-label="Admin navigation">
-            {Object.entries(pages).map(([key, [label]]) => (
-              <a key={key} href={`#${key}`} aria-current={page === key ? 'page' : undefined}>{key === 'dashboard' ? 'Overview' : key === 'services' ? 'Services' : label}</a>
-            ))}
-          </nav>
-          <a href="/" className="website-link">View website</a>
-        </aside>
-        <main id="admin-content" className="workspace-main">
-          {!overviewLayout && <>
-            <div className="mobile-bar"><OverviewHeader websiteStatus={websiteStatus} admin={admin} busy={status.busy} logout={logout} utilities /></div>
-            <header className="account">
-              <span>{admin.email}</span>
-              <button className="button" disabled={status.busy} onClick={logout}>{status.busy ? 'Signing out…' : 'Sign out'}</button>
-            </header>
-          </>}
+        </section>
+        <main id="admin-content" className="admin-main">
           <Feedback state={status} />
-          <div className={page === 'dashboard' ? 'page-heading overview-hero' : page === 'services' ? 'page-heading services-hero overview-hero' : 'page-heading'}>
-            {page === 'dashboard' && <span className="overview-hero-label">Admin dashboard</span>}
-            {page === 'services' && <span className="overview-hero-label">Admin · Services</span>}
-            <h1 ref={heading} tabIndex={-1}>{page === 'dashboard' ? `Hai, ${adminDisplayName(admin)}` : title}</h1>
-            <p>{description}</p>
-          </div>
           <ScreenBoundary key={page}>
             <Suspense fallback={<Loading />}>
               {page === 'dashboard' && <Dashboard onExpired={onExpired} />}
-              {page === 'projects' && <ProjectEditor onExpired={onExpired} createNew={detail === 'new'} />}
-              {page === 'services' && <Services onExpired={onExpired} guard={serviceGuard} confirmLeave={confirmLeave} />}
+              {page === 'projects' && <ProjectEditor onExpired={onExpired} createNew={route === 'projects/new'} />}
+              {page === 'services' && <Services onExpired={onExpired} guard={serviceGuard} confirmLeave={confirmLeave} onHero={setHero} />}
               {page === 'media' && <MediaLibrary onExpired={onExpired} />}
-              {page === 'enquiries' && <Enquiries onExpired={onExpired} selectedId={detail} />}
+              {page === 'enquiries' && <Enquiries onExpired={onExpired} selectedId={route.split('/')[1]} />}
               {page === 'settings' && <BusinessSettings onExpired={onExpired} />}
             </Suspense>
           </ScreenBoundary>
         </main>
-        <OverviewNav page={page} route={route} />
+        <AdminNav page={page} route={route} />
       </div>
     </>
   )

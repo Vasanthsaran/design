@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import ServiceEnquiry from '../services/ServiceEnquiry.jsx'
 import { catalogueStatus, useServiceCatalogue } from '../services/useServiceCatalogue.js'
+import { telHref, whatsappHref } from '../../shared/phoneLinks.js'
 import SiteFooter from '../shared/SiteFooter.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import '../shared/site-theme.css'
@@ -17,7 +18,7 @@ const icons = {
 function ContactPage() {
   const business = useBusinessSettings()
   const { address, contactEmail, contactPhone } = business
-  const phoneUrl = contactPhone && `tel:${contactPhone.replace(/[^+0-9]/g, '')}`
+  const phoneUrl = contactPhone && telHref(contactPhone)
   const { services, status } = useServiceCatalogue()
 
   return <>
@@ -27,7 +28,7 @@ function ContactPage() {
         <p>{phoneUrl ? 'Call or WhatsApp for the quickest answer, or send the form and we’ll get back to you.' : 'Tell us what you’re planning and where the work will take place. We’ll get in touch to discuss your project.'}</p>
         {phoneUrl && <div className="contact-actions">
           <a className="contact-pill" href={phoneUrl}>{icons.phone}Call us</a>
-          <a className="contact-pill contact-pill--outline" href={`https://wa.me/${phoneUrl.slice(4).replace('+', '')}`}>{icons.chat}WhatsApp</a>
+          <a className="contact-pill contact-pill--outline" href={whatsappHref(contactPhone)}>{icons.chat}WhatsApp</a>
         </div>}
       </header>
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createResourceCache, notifyCacheChange } from '../src/shared/resourceCache.js'
+import { createCatalogueLoader } from '../src/site/shared/catalogueRequests.js'
 
 function browser(t) {
   const storage = Object.create(null)
@@ -72,7 +73,7 @@ test('admin cache is memory-only and checks server versions on reuse', async (t)
   let version = 'one'
   let reads = 0
   t.mock.method(globalThis, 'fetch', async (url) => {
-    if (url.endsWith('/cache-version')) return payload(version)
+    if (url.endsWith('/session')) return payload({ role: 'SUPER_ADMIN' }, version)
     reads++
     return payload({ private: version }, version)
   })
@@ -95,7 +96,7 @@ test('admin snapshots survive data invalidation until revalidated, but never sur
   const storage = browser(t)
   let version = 'first'
   t.mock.method(globalThis, 'fetch', async (url) => {
-    if (url.endsWith('/cache-version')) return payload(version)
+    if (url.endsWith('/session')) return payload({ role: 'SUPER_ADMIN' }, version)
     return payload({ version, url }, version)
   })
   const cache = createResourceCache('admin')
@@ -120,7 +121,7 @@ test('expired admin sessions discard every cached workspace resource', async (t)
   let authenticated = true
   t.mock.method(globalThis, 'fetch', async (url) => {
     if (!authenticated) return Response.json({ success: false }, { status: 401 })
-    if (url.endsWith('/cache-version')) return payload('session')
+    if (url.endsWith('/session')) return payload({ role: 'SUPER_ADMIN' }, 'session')
     return payload({ private: url }, 'session')
   })
   const cache = createResourceCache('admin')
@@ -200,4 +201,27 @@ test('visible tabs check every minute and refresh when notified or focused', (t)
   assert.equal(secondRefreshes, 4)
   stopSecond()
   assert.equal(clear.mock.callCount(), 1)
+})
+
+test('catalogue batches cold homepage lists and requests only missing lists', async (t) => {
+  browser(t)
+  let version = 'one'
+  const requests = []
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url === '/api/cache-version') return payload(version)
+    requests.push(url)
+    const include = new URL(url, 'https://site.example').searchParams.get('include').split(',')
+    return payload(Object.fromEntries(include.map((list) => [list, [list, version]])), version)
+  })
+  const openPage = () => createResourceCache('public', { load: createCatalogueLoader() })
+  const loadHome = (cache) => Promise.all([cache.read('/services'), cache.read('/projects')])
+  assert.deepEqual(await loadHome(openPage()), [['services', 'one'], ['projects', 'one']])
+  assert.deepEqual(requests.splice(0), ['/api/catalogue?include=projects,services'])
+  assert.deepEqual(await openPage().read('/services'), ['services', 'one'])
+  assert.deepEqual(requests, [])
+
+  version = 'two'
+  assert.deepEqual(await openPage().read('/projects'), ['projects', 'two'])
+  assert.deepEqual(await loadHome(openPage()), [['services', 'two'], ['projects', 'two']])
+  assert.deepEqual(requests, ['/api/catalogue?include=projects', '/api/catalogue?include=services'])
 })

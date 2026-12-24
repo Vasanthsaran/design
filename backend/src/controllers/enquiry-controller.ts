@@ -18,6 +18,10 @@ const submission = z.strictObject({
   website: z.literal('').optional(),
 })
 
+// Each client may send 8 enquiries per 10 minutes. All clients together may send 600 in the same window.
+const clientEnquiryLimit = 8
+const globalEnquiryLimit = 600
+
 export const limitEnquiry: RequestHandler = async (request, response, next) => {
   response.set('Cache-Control', 'no-store')
   if (!request.is('application/json')) throw new HttpError(415, 'INVALID_REQUEST', 'Send the enquiry as JSON.')
@@ -39,7 +43,7 @@ export const limitEnquiry: RequestHandler = async (request, response, next) => {
       SELECT 0, 1, now() + interval '10 minutes' FROM client WHERE "attempts" <= 8
       ON CONFLICT ("bucket") DO UPDATE SET
         "attempts" = CASE WHEN "EnquiryRateLimit"."windowEndsAt" <= now() THEN 1
-                          ELSE LEAST("EnquiryRateLimit"."attempts" + 1, 121) END,
+                          ELSE LEAST("EnquiryRateLimit"."attempts" + 1, 601) END,
         "windowEndsAt" = CASE WHEN "EnquiryRateLimit"."windowEndsAt" <= now() THEN now() + interval '10 minutes'
                               ELSE "EnquiryRateLimit"."windowEndsAt" END
       RETURNING "bucket", "attempts", "windowEndsAt"
@@ -47,7 +51,7 @@ export const limitEnquiry: RequestHandler = async (request, response, next) => {
     SELECT "bucket", "attempts", CEIL(EXTRACT(EPOCH FROM "windowEndsAt" - now()))::int AS retry
     FROM (SELECT * FROM client UNION ALL SELECT * FROM shared) AS limits
   `
-  const retry = Math.max(0, ...limits.filter((limit) => limit.attempts > (limit.bucket === 0 ? 120 : 8)).map((limit) => limit.retry))
+  const retry = Math.max(0, ...limits.filter((limit) => limit.attempts > (limit.bucket === 0 ? globalEnquiryLimit : clientEnquiryLimit)).map((limit) => limit.retry))
   if (retry) {
     response.set('Retry-After', String(retry))
     throw new HttpError(429, 'ENQUIRY_LIMIT', 'Too many attempts. Please wait a few minutes and try again.')

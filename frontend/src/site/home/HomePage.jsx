@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import ServicePhoto from '../services/ServicePhoto.jsx'
+import { ServiceIcon } from '../services/ServiceIcons.jsx'
 import { catalogueStatus, prefetchService, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
 import SiteFooter from '../shared/SiteFooter.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
@@ -129,12 +130,15 @@ export default function HomePage() {
         <section className="editorial-about" id="about" aria-labelledby="about-heading">
           <div className="editorial-frame editorial-about-inner">
             <div>
-              <p className="editorial-kicker">About {business.businessName}</p>
-              <p className="editorial-hero-description">Construction ,Interiors &amp; Renovation</p>
-              <h2 id="about-heading">Your partner for construction, interiors and renovation.</h2>
-              <p>{business.businessName} brings all your construction, renovation and home improvement services under one roof. From planning and design to construction, interiors and maintenance, we deliver reliable, quality solutions at affordable prices for residential and commercial spaces.</p>
+              <p className="editorial-kicker">About Ghar One</p>
+              <h2 id="about-heading">Construction, Interiors &amp; Renovation</h2>
+              <p className="editorial-about-tagline">
+                <ServiceIcon name="home" />
+                <span>All your home projects, under one roof.</span>
+              </p>
+              <p className="editorial-about-description">From planning and design to construction, interiors and maintenance, we deliver quality work at affordable prices.</p>
             </div>
-            <img src="/service-photos/interior-designs.webp" alt="" width="768" height="512" loading="lazy" decoding="async" />
+            <img src="/about-ghar-one.webp" alt="Modern home exterior with warm lighting and a landscaped patio" width="1052" height="445" loading="lazy" decoding="async" />
           </div>
         </section>
 

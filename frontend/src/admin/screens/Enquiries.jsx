@@ -1,18 +1,52 @@
 import { useEffect, useState } from 'react'
 import { subServicePrice } from '../../site/services/subServicePrice.js'
 import { adminApi } from '../adminApi.js'
+import { telHref, whatsappHref } from '../../shared/phoneLinks.js'
+import { AdminIcon, Badge, StatStrip } from '../admin-ui.jsx'
 import { DateTime, enquiryStatuses, Feedback, Field, Resource, useSave } from '../workspace-ui.jsx'
 
-function Enquiry({ entry, onExpired, hidden }) {
+const statusTone = { NEW: 'new', IN_PROGRESS: 'progress', CLOSED: 'closed' }
+
+function Contact({ entry }) {
+  if (!entry.phone) return null
+  return <div className="contact">
+    <a className="button" href={telHref(entry.phone)}><AdminIcon name="phone" />Call</a>
+    <a className="button" href={whatsappHref(entry.phone)} target="_blank" rel="noreferrer"><AdminIcon name="chat" />WhatsApp</a>
+  </div>
+}
+
+function EnquiryCard({ entry, cover }) {
+  return <li className="enquiry-card">
+    <div className="enquiry-card-top">
+      <div className="thumb">{cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : <AdminIcon name="services" />}</div>
+      <div className="enquiry-card-copy">
+        <div className="enquiry-card-meta"><Badge tone={statusTone[entry.status]}>{enquiryStatuses[entry.status] ?? entry.status}</Badge></div>
+        <h2>{entry.name ?? 'Service enquiry'}</h2>
+        <span className="meta-row"><span><AdminIcon name="services" />{entry.service?.title ?? 'Unspecified service'}</span></span>
+        <span className="meta-row"><span><AdminIcon name="calendar" /><DateTime value={entry.createdAt} /></span></span>
+      </div>
+    </div>
+    <p>{entry.message}</p>
+    <div className="enquiry-card-actions">
+      <a className="button primary block" href={`#enquiries/${entry.id}`}>View<AdminIcon name="arrow" /></a>
+      <Contact entry={entry} />
+    </div>
+  </li>
+}
+
+function EnquiryDetail({ entry, onExpired }) {
   const [state, save] = useSave(onExpired)
   const [draftStatus, setDraftStatus] = useState(null)
   useEffect(() => {
     if (draftStatus === entry.status) setDraftStatus(null)
   }, [draftStatus, entry.status])
-  return <li className="enquiry" hidden={hidden}>
-    <div className="section-heading"><h2>{entry.name ?? 'Service enquiry'}</h2><DateTime value={entry.createdAt} /></div>
-    <div className="enquiry-contact">{entry.email && <span>{entry.email}</span>}{entry.phone && <span>{entry.phone}</span>}</div>
+  return <li className="enquiry-card enquiry-detail">
+    <div className="section-heading"><Badge tone={statusTone[entry.status]}>{enquiryStatuses[entry.status] ?? entry.status}</Badge><DateTime value={entry.createdAt} /></div>
+    <h2>{entry.name ?? 'Service enquiry'}</h2>
+    <Contact entry={entry} />
     <dl className="enquiry-details">
+      {entry.email && <div><dt>Email</dt><dd>{entry.email}</dd></div>}
+      {entry.phone && <div><dt>Phone</dt><dd>{entry.phone}</dd></div>}
       <div><dt>Service</dt><dd>{entry.service?.title ?? 'Unspecified'}</dd></div>
       {entry.subService && <>
         <div><dt>Sub-service</dt><dd>{entry.subService.title}</dd></div>
@@ -24,8 +58,8 @@ function Enquiry({ entry, onExpired, hidden }) {
         <dt>Permission to reply</dt><dd><DateTime value={entry.consentAt} /> (notice {entry.consentNoticeVersion})</dd>
       </div>}
     </dl>
-    <p>{entry.message}</p>
-    <form className="actions" onSubmit={async (event) => {
+    <p className="enquiry-message">{entry.message}</p>
+    <form className="enquiry-status-form" onSubmit={async (event) => {
       event.preventDefault()
       const status = new FormData(event.currentTarget).get('status')
       await save(() => adminApi(`/enquiries/${entry.id}`, { method: 'PUT', data: { status } }), 'Enquiry updated.')
@@ -33,7 +67,7 @@ function Enquiry({ entry, onExpired, hidden }) {
       <Field label="Status"><select name="status" value={draftStatus ?? entry.status} onChange={(event) => setDraftStatus(event.target.value)}>
         {Object.entries(enquiryStatuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select></Field>
-      <button className="button" disabled={state.busy}>{state.busy ? 'Saving…' : 'Update status'}</button>
+      <button className="button primary block" disabled={state.busy}>{state.busy ? 'Saving…' : 'Update status'}</button>
     </form>
     <Feedback state={state} />
   </li>
@@ -45,15 +79,21 @@ export function Enquiries({ onExpired, selectedId }) {
   return <Resource path="/enquiries" onExpired={onExpired}>{(data) => {
     if (selectedId) {
       const entry = data.find((item) => item.id === selectedId)
-      return <>
-        <a href="#enquiries">View all enquiries</a>
-        {entry ? <ul className="enquiry-list"><Enquiry entry={entry} onExpired={onExpired} /></ul>
+      return <section className="stack">
+        <a href="#enquiries" className="section-heading"><span>← All enquiries</span></a>
+        {entry ? <ul className="enquiry-list"><EnquiryDetail entry={entry} onExpired={onExpired} /></ul>
           : <p className="empty">This enquiry could not be found.</p>}
-      </>
+      </section>
     }
     if (!data.length) return <p className="empty">No enquiries yet.</p>
     const services = new Map(data.flatMap(({ service }) => service ? [[service.id, service.title]] : []))
+    const counts = Object.fromEntries(Object.keys(enquiryStatuses).map((status) => [status, data.filter((entry) => entry.status === status).length]))
     return <>
+      <StatStrip items={[
+        { icon: 'enquiries', value: String(counts.NEW).padStart(2, '0'), label: 'New' },
+        { icon: 'clock', value: String(counts.IN_PROGRESS).padStart(2, '0'), label: 'In progress' },
+        { icon: 'check', value: String(counts.CLOSED).padStart(2, '0'), label: 'Closed' },
+      ]} />
       <Field label="Filter by service">
         <select value={filter} onChange={(event) => setFilter(event.target.value)}>
           <option value="">All services</option>
@@ -62,9 +102,20 @@ export function Enquiries({ onExpired, selectedId }) {
         </select>
       </Field>
       {!data.some(matches) && <p className="empty">No enquiries match this service.</p>}
-      <ul className="enquiry-list">{data.map((entry) => (
-        <Enquiry key={entry.id} entry={entry} hidden={!matches(entry)} onExpired={onExpired} />
-      ))}</ul>
+      <ServiceCovers onExpired={onExpired}>{(covers) => (
+        <ul className="enquiry-list">{data.filter(matches).map((entry) => (
+          <EnquiryCard key={entry.id} entry={entry} cover={covers.get(entry.service?.id)} />
+        ))}</ul>
+      )}</ServiceCovers>
     </>
   }}</Resource>
 }
+
+// Service thumbnails come from the cached service list.
+function ServiceCovers({ onExpired, children }) {
+  return <Resource path="/services" onExpired={onExpired}>{(services) => children(new Map(
+    services.map((service) => [service.id, service.coverImageUrl]).filter(([, url]) => url),
+  ))}</Resource>
+}
+
+export { EnquiryCard }

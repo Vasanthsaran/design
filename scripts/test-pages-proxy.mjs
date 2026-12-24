@@ -42,8 +42,9 @@ test('forwards requests and responses without changing browser origin or cookie 
 
 test('returns conditional responses and rejects upstream redirects and invalid origins', async (t) => {
   const log = t.mock.method(console, 'error', () => {})
-  const request = new Request('https://ghardone.example/api/services', { headers: { 'If-None-Match': '"test"' } })
+  const request = new Request('https://ghardone.example/api/catalogue?include=projects,services', { headers: { 'If-None-Match': '"test"' } })
   const fetch = t.mock.method(globalThis, 'fetch', async (forwarded) => {
+    assert.equal(forwarded.url, 'https://ghardone-origin.example/api/catalogue?include=projects,services')
     assert.equal(forwarded.headers.get('if-none-match'), '"test"')
     return new Response(null, { status: 304, headers: { ETag: '"test"', 'Cache-Control': 'private, no-cache' } })
   })

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { db } from '../database/prisma-client.ts'
 import { cookieName, cookieOptions, requestSessionHash } from '../middleware/admin-session.ts'
 import { HttpError, ok } from '../middleware/http.ts'
+import { getCacheVersion } from '../services/cache.ts'
 import { signIn } from '../services/admin-sessions.ts'
 import { adminEmail, loginPassword } from '../services/admin-passwords.ts'
 
@@ -12,7 +13,8 @@ export const login: RequestHandler = async (request, response) => {
   const input = credentials.safeParse(request.body)
   if (!input.success) throw new HttpError(400, 'INVALID_REQUEST', 'Enter a valid email and password.')
   const { email, password } = input.data
-  const result = await signIn(email, password, requestSessionHash(request))
+  const clientKey = response.locals.clientIp ?? request.ip ?? 'unknown'
+  const result = await signIn(email, password, requestSessionHash(request), clientKey)
   if ('retry' in result) {
     response.setHeader('Retry-After', String(result.retry))
     throw new HttpError(429, 'TOO_MANY_ATTEMPTS', 'Too many sign in attempts. Try again in a few minutes.')
@@ -21,7 +23,8 @@ export const login: RequestHandler = async (request, response) => {
   ok(response, result.admin)
 }
 
-export const session: RequestHandler = (_request, response) => {
+export const session: RequestHandler = async (_request, response) => {
+  response.set('X-Cache-Version', await getCacheVersion(response, 'admin'))
   ok(response, response.locals.admin)
 }
 

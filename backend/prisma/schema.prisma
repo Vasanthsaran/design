@@ -225,3 +225,13 @@ model CacheVersion {
   public  String @db.Uuid
   admin   String @db.Uuid
 }
+
+model ServerLog {
+  id        String   @id @db.Uuid
+  timestamp DateTime @db.Timestamptz(3)
+  level     String
+  event     String
+  metadata  Json
+
+  @@index([timestamp])
+}
