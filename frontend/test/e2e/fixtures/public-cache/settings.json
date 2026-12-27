@@ -1,0 +1,13 @@
+{
+  "success": true,
+  "data": {
+    "businessName": "Ghar One",
+    "legalName": null,
+    "contactEmail": "contact@example.invalid",
+    "contactPhone": "+91 00000 00000",
+    "address": "Example address, for tests only",
+    "privacyEmail": "privacy@example.invalid",
+    "grievanceName": "Grievance Officer",
+    "grievanceEmail": "grievance@example.invalid"
+  }
+}

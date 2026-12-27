@@ -1,7 +1,16 @@
 const interval = 60_000
+const defaultPublicFreshMs = 60_000
 const publicPrefix = 'gharone:public-cache:'
+const versionKey = 'gharone:public-version'
 const changeKey = 'gharone:cache-change'
 const entryLimit = 64
+const retryMs = 30_000
+
+// How long a checked public cache version is trusted before the next check. Configurable at build time.
+export function publicFreshMs() {
+  const configured = Number(import.meta.env?.VITE_PUBLIC_CACHE_FRESH_MS)
+  return Number.isFinite(configured) && configured >= 0 ? configured : defaultPublicFreshMs
+}
 
 function remember(entries, path, data) {
   entries.set(path, data)
@@ -15,11 +24,23 @@ function readPublicEntry(key, valid) {
   } catch { /* Ignore unavailable or corrupt storage. */ }
 }
 
+function readVersionRecord() {
+  try {
+    const record = JSON.parse(localStorage.getItem(versionKey))
+    if (typeof record?.version === 'string' && record.version && Number.isFinite(record.checkedAt)) return record
+  } catch { /* Ignore unavailable or corrupt storage. */ }
+}
+
+function writeVersionRecord(version, checkedAt) {
+  try { localStorage.setItem(versionKey, JSON.stringify({ version, checkedAt })) } catch { /* Memory state still works. */ }
+}
+
 function removePublicEntries(keepVersion) {
   try {
     for (const key of Object.keys(localStorage)) {
       if (key === 'business-settings' || key.startsWith('gharone:services') ||
-        (key.startsWith(publicPrefix) && (!keepVersion || !key.startsWith(publicPrefix + keepVersion + ':')))) {
+        (key.startsWith(publicPrefix) && (!keepVersion || !key.startsWith(publicPrefix + keepVersion + ':'))) ||
+        (!keepVersion && key === versionKey)) {
         localStorage.removeItem(key)
       }
     }
@@ -69,7 +90,7 @@ function request(url, scope) {
   })
 }
 
-export function createResourceCache(scope, { load } = {}) {
+export function createResourceCache(scope, { load, freshMs = publicFreshMs(), now = Date.now } = {}) {
   const base = scope === 'public' ? '/api' : '/api/admin'
   const loadResource = (path) => request(base + path, scope)
   const entries = new Map()
@@ -77,12 +98,28 @@ export function createResourceCache(scope, { load } = {}) {
   const pending = new Map()
   const listeners = new Set()
   let version, checking, stopWatching, generation = 0
+  // Public-only state: when the version was last confirmed, and how many times the version changed.
+  let verifiedAt = -Infinity, versionChanges = 0, failedAt = -Infinity, pendingRefresh = false
+
+  if (scope === 'public') {
+    const record = readVersionRecord()
+    if (record) {
+      version = record.version
+      verifiedAt = record.checkedAt
+    }
+  }
+
+  function isFresh() {
+    const age = now() - verifiedAt
+    return version !== undefined && age >= 0 && age < freshMs
+  }
 
   function invalidate() {
     generation++
     entries.clear()
     pending.clear()
     version = undefined
+    verifiedAt = -Infinity
     checking = undefined
   }
 
@@ -95,10 +132,36 @@ export function createResourceCache(scope, { load } = {}) {
     if (!scopes?.includes(scope)) return
     if (scope === 'admin' && !scopes.includes('admin-session')) invalidate()
     else clear()
+    if (scope === 'public') {
+      // Another tab may have stored entries or a version record before this notification arrived.
+      removePublicEntries()
+      // Hidden tabs re-read when they become visible instead of making requests now.
+      if (typeof document !== 'undefined' && document.hidden) { pendingRefresh = true; return }
+    }
     for (const refresh of listeners) refresh(scope === 'public')
   }
 
   watchCacheChanges(changed)
+
+  // Adopt a version the server has stated. Entries for other versions are removed, so nothing from an
+  // older generation can be read under the new one.
+  function adoptPublicVersion(next, checkedAt) {
+    const previous = version
+    version = next
+    verifiedAt = checkedAt
+    versionChanges++
+    entries.clear()
+    pending.clear()
+    removePublicEntries(next)
+    writeVersionRecord(next, checkedAt)
+    // Components showing data from the previous version re-read, which is served from the new version.
+    if (previous !== undefined) queueMicrotask(() => { for (const refresh of listeners) refresh() })
+  }
+
+  function confirmPublicVersion(checkedAt) {
+    verifiedAt = checkedAt
+    writeVersionRecord(version, checkedAt)
+  }
 
   function peek(path, valid = () => true) {
     const data = entries.get(path)
@@ -119,27 +182,103 @@ export function createResourceCache(scope, { load } = {}) {
   function checkVersion() {
     if (checking) return checking
     const started = generation
+    const startedAt = now()
     const path = scope === 'admin' ? '/session' : '/cache-version'
+    const versionAtStart = version
     const task = request(base + path, scope).then(({ data, version: headerVersion }) => {
       const current = scope === 'admin' ? headerVersion : data
       if (started !== generation) throw new DOMException('Cache invalidated', 'AbortError')
       if (typeof current !== 'string' || !current) throw new Error('Invalid cache version')
-      if (version !== current) {
+      if (scope === 'public') {
+        // A newer version was adopted while this check was in flight; this older answer is discarded, not adopted.
+        // The version moved while this check was in flight, and this answer differs from it: discard, do not adopt.
+        if (version !== versionAtStart && version !== current) throw new DOMException('Superseded check', 'AbortError')
+        if (version !== current) adoptPublicVersion(current, startedAt)
+        else confirmPublicVersion(startedAt)
+        failedAt = -Infinity
+      } else if (version !== current) {
         entries.clear()
         pending.clear()
         version = current
-        if (scope === 'public') removePublicEntries(version)
       }
       return current
     }).catch((error) => {
       if (scope === 'admin' && error.status === 401 && started === generation) clear()
+      if (scope === 'public' && error.name !== 'AbortError') failedAt = now()
       throw error
     }).finally(() => { if (checking === task) checking = undefined })
     checking = task
     return task
   }
 
+  // Background check for public data. Concurrent callers share one request, and fresh versions are not re-checked.
+  function revalidate() {
+    // Without a known version there is nothing to confirm: the next read fetches data, which carries its version.
+    if (version === undefined || isFresh()) return
+    if (typeof document !== 'undefined' && document.hidden) return
+    // After a failed check, wait before trying again so an offline visitor does not send a request per read.
+    if (now() - failedAt < retryMs) return
+    checkVersion().catch(() => {})
+  }
+
+  async function readPublic(path, { force, valid }) {
+    if (!force && version !== undefined) {
+      const memory = entries.get(path)
+      if (memory !== undefined && valid(memory)) {
+        revalidate()
+        return memory
+      }
+      const cached = readPublicEntry(publicPrefix + version + ':' + path, valid)
+      if (cached !== undefined) {
+        remember(entries, path, cached)
+        revalidate()
+        return cached
+      }
+    }
+    return fetchPublic(path, { valid })
+  }
+
+  // The data response carries the version the server used to produce it. That version is accepted without a
+  // separate request, so a cold load makes one request instead of two in sequence.
+  async function fetchPublic(path, { valid }) {
+    const started = generation
+    const startedAt = now()
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const changesBefore = versionChanges
+      let task = pending.get(path)
+      if (!task) {
+        task = load ? load(path, loadResource) : loadResource(path)
+        pending.set(path, task)
+      }
+      let result
+      try {
+        result = await task
+      } finally {
+        if (pending.get(path) === task) pending.delete(path)
+      }
+      if (started !== generation) throw new DOMException('Cache invalidated', 'AbortError')
+      if (!valid(result.data)) throw new Error('Invalid cached response')
+      const current = result.version
+      // Without a version on the response, the data cannot be labelled safely, so it is returned uncached.
+      if (typeof current !== 'string' || !current) return result.data
+      // A version was adopted while this request was in flight and differs from this response: this response may be
+      // older than the adopted version, so it is not stored. Try again.
+      if (version !== undefined && current !== version && versionChanges !== changesBefore) continue
+      if (current !== version) adoptPublicVersion(current, startedAt)
+      else confirmPublicVersion(startedAt)
+      remember(entries, path, result.data)
+      try {
+        localStorage.setItem(publicPrefix + current + ':' + path, JSON.stringify(result.data))
+        const keys = Object.keys(localStorage).filter((name) => name.startsWith(publicPrefix))
+        if (keys.length > entryLimit) localStorage.removeItem(keys[0])
+      } catch { /* The in-memory cache is still usable. */ }
+      return result.data
+    }
+    throw new Error('The data changed while loading. Try again.')
+  }
+
   async function read(path, { force = false, valid = () => true } = {}) {
+    if (scope === 'public') return readPublic(path, { force, valid })
     const started = generation
     // Retry once if a database write lands between the version and resource requests.
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -147,13 +286,6 @@ export function createResourceCache(scope, { load } = {}) {
       if (started !== generation) throw new DOMException('Cache invalidated', 'AbortError')
       const key = publicPrefix + current + ':' + path
       if (!force && entries.has(path) && valid(entries.get(path))) return entries.get(path)
-      if (!force && scope === 'public') {
-        const cached = readPublicEntry(key, valid)
-        if (cached !== undefined) {
-          entries.set(path, cached)
-          return cached
-        }
-      }
       let task = pending.get(path)
       if (!task) {
         task = load ? load(path, loadResource) : loadResource(path)
@@ -165,14 +297,7 @@ export function createResourceCache(scope, { load } = {}) {
         if (version !== current || result.version !== current) continue
         if (!valid(result.data)) throw new Error('Invalid cached response')
         remember(entries, path, result.data)
-        if (scope === 'admin') remember(adminSnapshots, path, result.data)
-        if (scope === 'public') {
-          try {
-            localStorage.setItem(key, JSON.stringify(result.data))
-            const keys = Object.keys(localStorage).filter((name) => name.startsWith(publicPrefix))
-            if (keys.length > entryLimit) localStorage.removeItem(keys[0])
-          } catch { /* The in-memory cache is still usable. */ }
-        }
+        remember(adminSnapshots, path, result.data)
         return result.data
       } catch (error) {
         if (started !== generation) throw new DOMException('Cache invalidated', 'AbortError')
@@ -188,25 +313,58 @@ export function createResourceCache(scope, { load } = {}) {
 
   function watch(refresh) {
     listeners.add(refresh)
-    if (!stopWatching) {
-      const visible = () => {
-        if (!document.hidden) for (const listener of listeners) listener()
-      }
-      const timer = setInterval(visible, interval)
-      window.addEventListener('focus', visible)
-      window.addEventListener('pageshow', visible)
-      document.addEventListener('visibilitychange', visible)
-      stopWatching = () => {
-        clearInterval(timer)
-        window.removeEventListener('focus', visible)
-        window.removeEventListener('pageshow', visible)
-        document.removeEventListener('visibilitychange', visible)
+    if (!stopWatching) stopWatching = scope === 'public' ? watchPublic() : watchAdmin()
+    return () => {
+      listeners.delete(refresh)
+      if (!listeners.size && stopWatching) {
+        stopWatching()
         stopWatching = undefined
       }
     }
+  }
+
+  // Admin: unchanged. Every listener re-reads on each tick, focus or page show, while the tab is visible.
+  function watchAdmin() {
+    const visible = () => {
+      if (!document.hidden) for (const listener of listeners) listener()
+    }
+    const timer = setInterval(visible, interval)
+    window.addEventListener('focus', visible)
+    window.addEventListener('pageshow', visible)
+    document.addEventListener('visibilitychange', visible)
     return () => {
-      listeners.delete(refresh)
-      if (!listeners.size) stopWatching?.()
+      clearInterval(timer)
+      window.removeEventListener('focus', visible)
+      window.removeEventListener('pageshow', visible)
+      document.removeEventListener('visibilitychange', visible)
+    }
+  }
+
+  // Public: one check for all components. The timer runs only while the tab is visible, and a check happens
+  // only when the version is no longer fresh.
+  function watchPublic() {
+    let timer
+    const check = () => { if (!document.hidden) revalidate() }
+    const start = () => { if (timer === undefined && !document.hidden) timer = setInterval(check, interval) }
+    const stop = () => { clearInterval(timer); timer = undefined }
+    const onVisibility = () => {
+      if (document.hidden) { stop(); return }
+      start()
+      check()
+      if (pendingRefresh) {
+        pendingRefresh = false
+        for (const listener of listeners) listener(false)
+      }
+    }
+    start()
+    window.addEventListener('focus', check)
+    window.addEventListener('pageshow', check)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      stop()
+      window.removeEventListener('focus', check)
+      window.removeEventListener('pageshow', check)
+      document.removeEventListener('visibilitychange', onVisibility)
     }
   }
 

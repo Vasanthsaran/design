@@ -21,6 +21,16 @@ function browser(t) {
   return storage
 }
 
+
+// Waits for background work (version checks) to settle without fixed sleeps.
+async function settle(done, timeout = 1000) {
+  const started = Date.now()
+  while (!done()) {
+    if (Date.now() - started > timeout) throw new Error('timed out waiting for background work')
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  }
+}
+
 const payload = (data, version) => Response.json({ success: true, data }, {
   headers: version ? { 'X-Cache-Version': version } : {},
 })
@@ -29,17 +39,23 @@ test('public cache reuses validated data across reloads and removes old generati
   const storage = browser(t)
   let version = 'first'
   let reads = 0
+  let checks = 0
   t.mock.method(globalThis, 'fetch', async (url) => {
-    if (url.endsWith('/cache-version')) return payload(version)
+    if (url.endsWith('/cache-version')) { checks++; return payload(version) }
     reads++
     return payload([version], version)
   })
-  const cache = createResourceCache('public')
+  const cache = createResourceCache('public', { freshMs: 0 })
   assert.deepEqual(await cache.read('/services'), ['first'])
   assert.deepEqual(await cache.read('/services'), ['first'])
+  await settle(() => checks === 1)
+  await new Promise((resolve) => setTimeout(resolve, 0))
   assert.deepEqual(await createResourceCache('public').read('/services'), ['first'])
   assert.equal(reads, 1)
   version = 'second'
+  // The stored copy is shown at once; the version change is confirmed in the background.
+  assert.deepEqual(await cache.read('/services'), ['first'])
+  await settle(() => cache.currentVersion() === 'second')
   assert.deepEqual(await cache.read('/services'), ['second'])
   assert.equal(reads, 2)
   assert.ok(Object.keys(storage).every((key) => !key.includes(':first:')))
@@ -221,7 +237,252 @@ test('catalogue batches cold homepage lists and requests only missing lists', as
   assert.deepEqual(requests, [])
 
   version = 'two'
-  assert.deepEqual(await openPage().read('/projects'), ['projects', 'two'])
+  const stale = createResourceCache('public', { load: createCatalogueLoader(), freshMs: 0 })
+  assert.deepEqual(await stale.read('/projects'), ['projects', 'one'])
+  await settle(() => stale.currentVersion() === 'two')
   assert.deepEqual(await loadHome(openPage()), [['services', 'two'], ['projects', 'two']])
-  assert.deepEqual(requests, ['/api/catalogue?include=projects', '/api/catalogue?include=services'])
+  // Both lists are missing for the new version, so they are requested together.
+  assert.deepEqual(requests, ['/api/catalogue?include=projects,services'])
+})
+
+function deferred() {
+  let resolve
+  const promise = new Promise((done) => { resolve = done })
+  return { promise, resolve }
+}
+
+test('stored public data is shown without waiting for the version check', async (t) => {
+  const storage = browser(t)
+  storage.setItem('gharone:public-version', JSON.stringify({ version: 'v1', checkedAt: Date.now() - 120_000 }))
+  storage.setItem('gharone:public-cache:v1:/settings', JSON.stringify({ businessName: 'Stored' }))
+  const hanging = deferred()
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) return hanging.promise
+    throw new Error('no data request expected')
+  })
+  const cache = createResourceCache('public')
+  // The stored copy is stale (checked two minutes ago), so it is returned at once and the check runs in the background.
+  assert.deepEqual(await cache.read('/settings'), { businessName: 'Stored' })
+  assert.equal(cache.peek('/settings', (value) => typeof value?.businessName === 'string').businessName, 'Stored')
+  hanging.resolve(payload('v1'))
+})
+
+test('fresh versions are trusted for the window, and stale ones are checked once for concurrent readers', async (t) => {
+  browser(t)
+  let clock = 1_000_000
+  let checks = 0, reads = 0
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) { checks++; return payload('v1') }
+    reads++
+    return payload({ businessName: 'Ghar' }, 'v1')
+  })
+  const cache = createResourceCache('public', { freshMs: 60_000, now: () => clock })
+  assert.deepEqual(await cache.read('/settings'), { businessName: 'Ghar' })
+  assert.deepEqual(await cache.read('/settings'), { businessName: 'Ghar' })
+  clock += 59_999
+  await cache.read('/settings')
+  assert.equal(checks, 0)
+  assert.equal(reads, 1)
+  clock += 2
+  await Promise.all([1, 2, 3, 4, 5].map(() => cache.read('/settings')))
+  await settle(() => checks === 1)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(checks, 1)
+  assert.equal(reads, 1)
+  // The check refreshed the window, so the next reads are free again.
+  await cache.read('/settings')
+  assert.equal(checks, 1)
+})
+
+test('a cold public load makes one request and stores it under the version the response carries', async (t) => {
+  const storage = browser(t)
+  const urls = []
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    urls.push(url)
+    return payload({ businessName: 'Cold' }, 'v9')
+  })
+  const cache = createResourceCache('public')
+  assert.deepEqual(await cache.read('/settings'), { businessName: 'Cold' })
+  assert.deepEqual(urls, ['/api/settings'])
+  assert.equal(cache.currentVersion(), 'v9')
+  assert.deepEqual(JSON.parse(storage.getItem('gharone:public-cache:v9:/settings')), { businessName: 'Cold' })
+  assert.equal(JSON.parse(storage.getItem('gharone:public-version')).version, 'v9')
+})
+
+test('a response without a version header is returned but never stored', async (t) => {
+  const storage = browser(t)
+  t.mock.method(globalThis, 'fetch', async () => payload({ businessName: 'Unlabelled' }))
+  const cache = createResourceCache('public')
+  assert.deepEqual(await cache.read('/settings'), { businessName: 'Unlabelled' })
+  assert.equal(cache.currentVersion(), undefined)
+  assert.deepEqual(Object.keys(storage).filter((key) => key.startsWith('gharone:public-cache:')), [])
+})
+
+test('an older response that arrives after a newer version is adopted is not stored under that version', async (t) => {
+  const storage = browser(t)
+  let version = 'v1'
+  const slow = deferred()
+  let settingsCalls = 0
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) return payload(version)
+    if (url === '/api/settings') {
+      settingsCalls++
+      if (settingsCalls === 1) return slow.promise
+      return payload({ businessName: 'Fresh' }, 'v2')
+    }
+    return payload({ businessName: 'Home' }, 'v1')
+  })
+  const cache = createResourceCache('public', { freshMs: 0 })
+  assert.deepEqual(await cache.read('/services'), { businessName: 'Home' })
+  version = 'v2'
+  const pendingSettings = cache.read('/settings')
+  // The background check confirms v2 while the settings response for v1 is still in flight.
+  await cache.read('/services')
+  await settle(() => cache.currentVersion() === 'v2')
+  slow.resolve(payload({ businessName: 'Old' }, 'v1'))
+  assert.deepEqual(await pendingSettings, { businessName: 'Fresh' })
+  assert.equal(storage.getItem('gharone:public-cache:v1:/settings'), null)
+  assert.deepEqual(JSON.parse(storage.getItem('gharone:public-cache:v2:/settings')), { businessName: 'Fresh' })
+})
+
+test('hidden tabs stop the version timer and do not check the version', async (t) => {
+  browser(t)
+  globalThis.document = Object.assign(new EventTarget(), { hidden: false })
+  t.after(() => { delete globalThis.document })
+  let tick
+  let checks = 0
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) { checks++; return payload('v1') }
+    return payload({ businessName: 'Ghar' }, 'v1')
+  })
+  t.mock.method(globalThis, 'setInterval', (callback) => { tick = callback; return 7 })
+  const clear = t.mock.method(globalThis, 'clearInterval', () => {})
+  const cache = createResourceCache('public', { freshMs: 0 })
+  // A version must be known before a check has anything to confirm.
+  await cache.read('/settings')
+  const unwatch = cache.watch(() => {})
+  document.hidden = true
+  document.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(clear.mock.callCount(), 1)
+  tick()
+  window.dispatchEvent(new Event('focus'))
+  assert.equal(checks, 0)
+  document.hidden = false
+  document.dispatchEvent(new Event('visibilitychange'))
+  await settle(() => checks === 1)
+  // Let the first check finish; a tick during it would share that request rather than start another.
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  tick()
+  await settle(() => checks === 2)
+  assert.equal(checks, 2)
+  unwatch()
+})
+
+test('invalidation is immediate even inside the freshness window', async (t) => {
+  const storage = browser(t)
+  let reads = 0
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) return payload('v1')
+    reads++
+    return payload({ businessName: `Read ${reads}` }, 'v1')
+  })
+  const cache = createResourceCache('public', { freshMs: 60_000 })
+  assert.deepEqual(await cache.read('/settings'), { businessName: 'Read 1' })
+  notifyCacheChange(['public'])
+  assert.equal(storage.getItem('gharone:public-version'), null)
+  assert.deepEqual(await cache.read('/settings'), { businessName: 'Read 2' })
+})
+
+test('a listener that unwatches and watches again re-attaches the timer and events', (t) => {
+  browser(t)
+  globalThis.document = Object.assign(new EventTarget(), { hidden: false })
+  t.after(() => { delete globalThis.document })
+  const timers = []
+  t.mock.method(globalThis, 'setInterval', () => { timers.push(1); return timers.length })
+  t.mock.method(globalThis, 'clearInterval', () => {})
+  const cache = createResourceCache('public', { freshMs: 0 })
+  const first = cache.watch(() => {})
+  first()
+  assert.equal(timers.length, 1)
+  const second = cache.watch(() => {})
+  assert.equal(timers.length, 2)
+  second()
+})
+
+test('a version check that started before a newer adoption cannot roll the version back', async (t) => {
+  browser(t)
+  let version = 'v1'
+  const slowCheck = deferred()
+  let checks = 0
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) {
+      checks++
+      if (checks === 1) return slowCheck.promise
+      return payload(version)
+    }
+    // Settings are v1; projects, read later, are v2.
+    if (url === '/api/projects') return payload({ projects: [] }, 'v2')
+    return payload({ businessName: 'Data' }, 'v1')
+  })
+  const cache = createResourceCache('public', { freshMs: 0 })
+  await cache.read('/settings')
+  // A stored entry makes the next read start a background check, which stays slow while v1 is known.
+  await cache.read('/settings')
+  await settle(() => checks === 1)
+  // Meanwhile a data response adopts v2.
+  await cache.read('/projects')
+  assert.equal(cache.currentVersion(), 'v2')
+  slowCheck.resolve(payload('v1'))
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  assert.equal(cache.currentVersion(), 'v2')
+})
+
+test('hidden tabs defer listener refreshes until they become visible', async (t) => {
+  browser(t)
+  globalThis.document = Object.assign(new EventTarget(), { hidden: false })
+  t.after(() => { delete globalThis.document })
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) return payload('v1')
+    return payload({ businessName: 'Ghar' }, 'v1')
+  })
+  const cache = createResourceCache('public', { freshMs: 60_000 })
+  await cache.read('/settings')
+  let refreshes = 0
+  const unwatch = cache.watch(() => { refreshes++ })
+  document.hidden = true
+  notifyCacheChange(['public'])
+  assert.equal(refreshes, 0)
+  document.hidden = false
+  document.dispatchEvent(new Event('visibilitychange'))
+  assert.equal(refreshes, 1)
+  unwatch()
+})
+
+test('a failed version check is not retried on every read', async (t) => {
+  browser(t)
+  let clock = 1_000_000
+  let checks = 0
+  let fail = false
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) {
+      checks++
+      if (fail) return Response.json({ success: false }, { status: 503 })
+      return payload('v1')
+    }
+    return payload({ businessName: 'Ghar' }, 'v1')
+  })
+  const cache = createResourceCache('public', { freshMs: 0, now: () => clock })
+  await cache.read('/settings')
+  fail = true
+  await cache.read('/settings')
+  await settle(() => checks === 1)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  // Reads inside the retry window do not send another check.
+  await cache.read('/settings')
+  await cache.read('/settings')
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(checks, 1)
+  clock += 31_000
+  await cache.read('/settings')
+  await settle(() => checks === 2)
 })
