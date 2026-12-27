@@ -1,0 +1,11 @@
+node_modules
+dist
+src/generated
+workers/generated
+.wrangler
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+test

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ScrollCue } from './ScrollCue.jsx'
 import ServicePhoto from '../services/ServicePhoto.jsx'
 import { ServiceIcon } from '../services/ServiceIcons.jsx'
 import { catalogueStatus, prefetchService, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
@@ -25,6 +26,8 @@ export default function HomePage() {
   const recentProjects = useRecentProjects(publishedProjects)
   const [menuOpen, setMenuOpen] = useState(false)
   const [heroImageLoaded, setHeroImageLoaded] = useState(false)
+  const heroRef = useRef(null)
+  const [heroInView, setHeroInView] = useState(true)
 
   useLayoutEffect(() => {
     // Keep the jump in view when content above the target changes height.
@@ -46,6 +49,15 @@ export default function HomePage() {
   }, [])
 
   useEffect(() => {
+    // Hide the scroll cue once the hero has fully left the viewport.
+    const hero = heroRef.current
+    if (!hero || !('IntersectionObserver' in window)) return
+    const observer = new IntersectionObserver(([entry]) => setHeroInView(entry.isIntersecting))
+    observer.observe(hero)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
     if (window.location.hash || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     const interactions = ['scroll', 'wheel', 'touchstart', 'pointerdown', 'keydown', 'hashchange']
@@ -54,7 +66,7 @@ export default function HomePage() {
       if (!document.hidden && !window.location.hash && window.scrollY === 0) {
         mainContent.current?.scrollIntoView({ behavior: 'smooth' })
       }
-    }, 5000)
+    }, 2000)
 
     function cancelAutoScroll() {
       window.clearTimeout(timer)
@@ -71,7 +83,7 @@ export default function HomePage() {
 
   return (
     <>
-      <header className="editorial-hero" id="top">
+      <header className="editorial-hero" id="top" ref={heroRef}>
         <picture className="editorial-hero-photo">
           <source media="(max-width: 650px)" srcSet="/editorial-hero-home-mobile.webp" />
           <img src="/editorial-hero.webp" alt="" width="1600" height="1066" fetchPriority="high"
@@ -93,7 +105,7 @@ export default function HomePage() {
           <div className="editorial-hero-copy">
             <p className="editorial-kicker">All your 🏠 needs at one place.</p>
             <h1>Beautiful Spaces. Exceptional Craftsmanship.</h1>
-            <p className="editorial-hero-description">Construction ,Interiors &amp; Renovation</p>
+            <p className="editorial-hero-description">Construction ,Interiors &amp; Home solutions</p>
             <div className="editorial-actions">
               <a className="editorial-button editorial-button--primary" href="#services">
                 Explore services <span aria-hidden="true">→</span>
@@ -101,6 +113,7 @@ export default function HomePage() {
             </div>
           </div>
         </div>
+        <ScrollCue hidden={!heroInView} />
       </header>
 
       <main ref={mainContent}>
@@ -137,6 +150,7 @@ export default function HomePage() {
                 <span>All your home projects, under one roof.</span>
               </p>
               <p className="editorial-about-description">From planning and design to construction, interiors and maintenance, we deliver quality work at affordable prices.</p>
+              <p className="editorial-about-statement">Our skilled and experienced workforce delivers quality work you can trust.</p>
             </div>
             <img src="/about-ghar-one.webp" alt="Modern home exterior with warm lighting and a landscaped patio" width="1052" height="445" loading="lazy" decoding="async" />
           </div>

@@ -1,0 +1,25 @@
+# Lambda container image for the API (AWS Lambda Web Adapter).
+# Recovered from the layout of the deployed image localhost/ghar-one-lambda:local (ECR gharone-backend).
+# Build from the backend directory: podman build -f Dockerfile.lambda -t <tag> .
+
+FROM docker.io/library/node:24-bookworm-slim AS build
+WORKDIR /app/backend
+COPY package.json package-lock.json ./
+RUN npm ci --include=dev
+COPY tsconfig.json prisma.config.ts ./
+COPY prisma ./prisma
+COPY src ./src
+RUN npm run build && npm prune --omit=dev
+
+FROM docker.io/library/node:24-bookworm-slim
+COPY --from=public.ecr.aws/awsguru/aws-lambda-adapter:0.9.1 /lambda-adapter /opt/extensions/lambda-adapter
+WORKDIR /app/backend
+COPY package.json ./
+COPY --from=build /app/backend/node_modules ./node_modules
+COPY --from=build /app/backend/dist ./dist
+COPY prisma/*.json ./prisma/
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 TRUST_PROXY_HOPS=0 DATABASE_POOL_MAX=2 \
+    AWS_LWA_PORT=8080 AWS_LWA_READINESS_CHECK_PATH=/api/health AWS_LWA_READINESS_CHECK_MIN_UNHEALTHY_STATUS=400
+EXPOSE 8080
+HEALTHCHECK --interval=15s --timeout=5s CMD ["node", "-e", "fetch('http://127.0.0.1:8080/api/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+CMD ["sh", "-c", ": \"${APP_ORIGIN:?Set the canonical browser origin}\" \"${PAGES_PROXY_SECRET:?Set the Cloudflare proxy secret}\"; exec node dist/server.js"]
