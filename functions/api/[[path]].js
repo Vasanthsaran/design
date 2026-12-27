@@ -1,3 +1,5 @@
+import { PREVIEW_UPSTREAM_ORIGIN, isPreviewReadOnly, isPublicReadOnlyRequest } from '../../shared/preview-public-api.js'
+
 const requestHeaders = new Set([
   'accept', 'authorization', 'cache-control', 'content-type', 'content-encoding', 'cookie', 'origin', 'pragma',
   'if-match', 'if-none-match', 'if-modified-since', 'if-unmodified-since', 'if-range', 'range',
@@ -13,14 +15,6 @@ function unavailable(reason, upstreamStatus) {
   }, { status: 502, headers: { 'Cache-Control': 'no-store' } })
 }
 
-// Public, read-only API paths. Preview deployments set PREVIEW_READ_ONLY=true and may reach only these.
-const publicReadOnlyPaths = [
-  /^\/api\/(cache-version|catalogue|services|localities|projects|settings)$/,
-  /^\/api\/services\/[^/]+$/,
-  /^\/api\/projects\/[^/]+$/,
-  /^\/api\/media\/[^/]+$/,
-]
-
 function previewBlocked() {
   console.error(JSON.stringify({ event: 'pages_preview_read_only_blocked' }))
   return Response.json({
@@ -29,13 +23,38 @@ function previewBlocked() {
   }, { status: 403, headers: { 'Cache-Control': 'no-store' } })
 }
 
+// Preview deployments forward public reads to the production site, with no credentials of their own.
+async function previewRequest(request, incoming) {
+  const upstream = new URL(PREVIEW_UPSTREAM_ORIGIN + incoming.pathname + incoming.search)
+  const forwarded = new Request(upstream, { method: request.method })
+  for (const header of ['accept', 'if-none-match', 'if-modified-since']) {
+    const value = request.headers.get(header)
+    if (value !== null) forwarded.headers.set(header, value)
+  }
+  const response = await fetch(forwarded, {
+    cf: { cacheTtlByStatus: { '200-599': -1 } },
+    redirect: 'manual',
+  })
+  if (response.status >= 300 && response.status < 400 && response.status !== 304) {
+    return unavailable('upstream_redirect', response.status)
+  }
+  const headers = new Headers(response.headers)
+  headers.delete('set-cookie')
+  headers.set('Cache-Control', headers.get('cache-control') === 'private, no-cache' ? 'private, no-cache' : 'no-store')
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
+
 export async function onRequest({ request, env }) {
   const incoming = new URL(request.url)
   let reason = 'public_media_fetch_failed'
 
-  if (env.PREVIEW_READ_ONLY === 'true') {
-    const readOnly = ['GET', 'HEAD'].includes(request.method)
-    if (!readOnly || !publicReadOnlyPaths.some((path) => path.test(incoming.pathname))) return previewBlocked()
+  if (isPreviewReadOnly(env)) {
+    if (!isPublicReadOnlyRequest(request.method, incoming.pathname)) return previewBlocked()
+    try {
+      return await previewRequest(request, incoming)
+    } catch {
+      return unavailable('preview_upstream_failed')
+    }
   }
 
   try {

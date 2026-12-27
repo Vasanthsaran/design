@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { onRequest } from '../functions/api/[[path]].js'
+import { fetchPublicJson } from '../shared/seo-pages.js'
 
 const env = {
   RENDER_API_ORIGIN: 'https://ghardone-origin.example',
@@ -189,4 +190,55 @@ test('the read-only guard applies only when PREVIEW_READ_ONLY is exactly "true"'
     assert.notEqual(response.status, 403, `PREVIEW_READ_ONLY=${value} must not block`)
   }
   assert.equal(fetch.mock.callCount(), 4)
+})
+
+test('preview reads go to the public site with no secret, cookie or authorization header', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  const fetch = t.mock.method(globalThis, 'fetch', async (forwarded) => {
+    assert.equal(forwarded.url, 'https://gharone.in/api/services/plumbing?locale=en')
+    assert.equal(forwarded.headers.get('x-gharone-proxy-secret'), null)
+    assert.equal(forwarded.headers.get('cookie'), null)
+    assert.equal(forwarded.headers.get('authorization'), null)
+    assert.equal(forwarded.headers.get('x-gharone-client-ip'), null)
+    assert.equal(forwarded.headers.get('accept'), 'application/json')
+    return new Response('{"success":true}', { headers: { 'Set-Cookie': 'x=1', 'X-Cache-Version': 'v9', 'Cache-Control': 'private, no-cache' } })
+  })
+  const response = await onRequest({
+    // Even if a preview were given the production secret, it is never sent.
+    env: { ...previewEnv, PAGES_PROXY_SECRET: 'a'.repeat(64), RENDER_API_ORIGIN: 'https://ghardone-origin.example' },
+    request: new Request('https://preview.example/api/services/plumbing?locale=en', {
+      headers: { accept: 'application/json', cookie: 'session=admin', authorization: 'Bearer x', 'cf-connecting-ip': '203.0.113.9', 'x-gharone-proxy-secret': 'spoof' },
+    }),
+  })
+  assert.equal(fetch.mock.callCount(), 1)
+  assert.equal(response.status, 200)
+  assert.equal(response.headers.get('set-cookie'), null)
+  assert.equal(response.headers.get('x-cache-version'), 'v9')
+  assert.equal(response.headers.get('cache-control'), 'private, no-cache')
+})
+
+test('preview redirects and upstream failures are contained', async (t) => {
+  const log = t.mock.method(console, 'error', () => {})
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.redirect('https://evil.example/x'))
+  const redirect = await onRequest({ env: previewEnv, request: new Request('https://preview.example/api/settings') })
+  assert.equal(redirect.status, 502)
+  assert.equal(redirect.headers.get('location'), null)
+  fetch.mock.mockImplementation(async () => { throw new Error('network down') })
+  const failed = await onRequest({ env: previewEnv, request: new Request('https://preview.example/api/settings') })
+  assert.equal(failed.status, 502)
+  assert.equal(JSON.parse(log.mock.calls.at(-1).arguments[0]).reason, 'preview_upstream_failed')
+})
+
+test('the SEO renderer in preview reads only public paths, through the public site without the secret', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url.toString(), 'https://gharone.in/api/services/plumbing')
+    assert.equal(options.headers['X-Gharone-Proxy-Secret'], undefined)
+    return Response.json({ success: true, data: { title: 'Plumbing' } }, { headers: { 'X-Cache-Version': 'v1' } })
+  })
+  const result = await fetchPublicJson(previewEnv, '/api/services/plumbing')
+  assert.equal(result.found, true)
+  assert.equal(result.version, 'v1')
+  await assert.rejects(() => fetchPublicJson(previewEnv, '/api/admin/dashboard'), { message: 'preview_path_blocked' })
+  await assert.rejects(() => fetchPublicJson(previewEnv, '/api/services/x/enquiries'), { message: 'preview_path_blocked' })
+  assert.equal(fetch.mock.callCount(), 1, 'blocked paths never reach the network')
 })

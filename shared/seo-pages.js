@@ -1,6 +1,7 @@
 // Request handlers for crawlable service, project, localized and sitemap responses on Cloudflare Pages.
 // They read public catalogue data from the Render API through the same proxy secret as functions/api.
 import { LOCALES, localeEnabled, strings } from './i18n.js'
+import { PREVIEW_UPSTREAM_ORIGIN, isPreviewReadOnly, isPublicReadOnlyRequest } from './preview-public-api.js'
 import {
   BRAND_FALLBACK, DEFAULT_SITE_ORIGIN, applyShell, breadcrumbs, clean, escapeHtml, indexablePages, isServiceSlug,
   jsonForScript, normaliseService, pageHead, projectTitle, serviceAlternates, serviceBody, serviceDescription,
@@ -18,6 +19,8 @@ const CACHE_SECONDS = 300
 const NOT_FOUND_CACHE_SECONDS = 60
 
 function upstreamConfig(env) {
+  // Preview deployments read through the public site, with no proxy secret and no direct backend origin.
+  if (isPreviewReadOnly(env)) return { origin: PREVIEW_UPSTREAM_ORIGIN, secret: undefined }
   const origin = env.RENDER_API_ORIGIN
   const secret = env.PAGES_PROXY_SECRET
   if (!origin || !secret || !/^[a-f0-9]{64}$/.test(secret)) throw new ConfigError('proxy_not_configured')
@@ -32,10 +35,13 @@ function upstreamConfig(env) {
 // Returns { found: false } for a 404 and { found: true, data } for a successful envelope.
 export async function fetchPublicJson(env, path, { cacheSeconds = CACHE_SECONDS } = {}) {
   const { origin, secret } = upstreamConfig(env)
+  if (isPreviewReadOnly(env) && !isPublicReadOnlyRequest('GET', new URL(path, origin).pathname)) throw new UpstreamError('preview_path_blocked')
+  const headers = { Accept: 'application/json' }
+  if (secret) headers['X-Gharone-Proxy-Secret'] = secret
   let response
   try {
     response = await fetch(new URL(path, origin), {
-      headers: { Accept: 'application/json', 'X-Gharone-Proxy-Secret': secret },
+      headers,
       redirect: 'manual',
       cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': cacheSeconds, 404: NOT_FOUND_CACHE_SECONDS, '400-599': 0 } },
     })
