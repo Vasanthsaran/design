@@ -155,7 +155,7 @@ test('preview deployments forward only public read-only API paths', async (t) =>
   const base = 'https://preview.example'
   const allowed = [
     ['GET', '/api/services'], ['GET', '/api/services/plumbing'], ['HEAD', '/api/settings'], ['GET', '/api/catalogue?include=services'],
-    ['GET', '/api/projects/some-project'], ['GET', '/api/cache-version'], ['GET', '/api/media/abc123'],
+    ['GET', '/api/projects/some-project'], ['GET', '/api/cache-version'], ['GET', '/api/media/3f1c2b4e-9a8d-4c7e-b5f6-1a2b3c4d5e6f'],
   ]
   for (const [method, path] of allowed) {
     const response = await onRequest({ env: previewEnv, request: new Request(base + path, { method }) })
@@ -241,4 +241,33 @@ test('the SEO renderer in preview reads only public paths, through the public si
   await assert.rejects(() => fetchPublicJson(previewEnv, '/api/admin/dashboard'), { message: 'preview_path_blocked' })
   await assert.rejects(() => fetchPublicJson(previewEnv, '/api/services/x/enquiries'), { message: 'preview_path_blocked' })
   assert.equal(fetch.mock.callCount(), 1, 'blocked paths never reach the network')
+})
+
+// Regression: an encoded traversal such as /api/services/..%2F..%2Fadmin was forwarded to the backend, because the
+// preview allowlist accepted any text in the slug position. Slugs and ids are now matched to the backend's own rules.
+test('preview rejects malformed, encoded and traversal paths before any request is sent', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ success: true, data: {} }))
+  const base = 'https://preview.example'
+  const malformed = [
+    '/api/services/..%2F..%2Fadmin', '/api/services/..%2fadmin', '/api/services/%2e%2e%2fadmin',
+    '/api/services/plumbing%2Fadmin', '/api/services/%70lumbing', '/api/services/Plumbing',
+    '/api/services/plumbing/', '/api/services/-plumbing', '/api/services/plumbing--tank', `/api/services/${'a'.repeat(121)}`,
+    '/api/projects/..%2Fadmin', '/api/projects/Some_Project', '/api/media/..%2F..%2Fsecret', '/api/media/not-a-uuid',
+  ]
+  for (const path of malformed) {
+    const response = await onRequest({ env: previewEnv, request: new Request(base + path) })
+    assert.equal(response.status, 403, `GET ${path} must be refused`)
+  }
+  assert.equal(fetch.mock.callCount(), 0, 'refused paths never reach the backend')
+
+  const valid = [
+    '/api/services/plumbing', '/api/services/water-tank-cleaning-2', `/api/services/${'a'.repeat(120)}`,
+    '/api/projects/some-project', '/api/media/3f1c2b4e-9a8d-4c7e-b5f6-1a2b3c4d5e6f',
+  ]
+  for (const path of valid) {
+    const response = await onRequest({ env: previewEnv, request: new Request(base + path) })
+    assert.notEqual(response.status, 403, `GET ${path} must be allowed`)
+  }
+  assert.equal(fetch.mock.callCount(), valid.length)
 })
