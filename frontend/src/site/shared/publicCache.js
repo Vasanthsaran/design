@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { createResourceCache } from '../../shared/resourceCache.js'
 import { createCatalogueLoader } from './catalogueRequests.js'
 
@@ -42,6 +42,8 @@ export function usePublicData(path, valid, { fallback } = {}) {
   }
 
   const [result, setResult] = useState(initialResult)
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt((count) => count + 1), [])
 
   useEffect(() => {
     if (path === null) return
@@ -68,7 +70,7 @@ export function usePublicData(path, valid, { fallback } = {}) {
     refresh()
     const unwatch = cache.watch(refresh)
     return () => { sequence++; unwatch() }
-  }, [path, valid, fallback])
+  }, [path, valid, fallback, attempt])
 
-  return path === null ? { status: 'missing' } : result
+  return path === null ? { status: 'missing', retry } : { ...result, retry }
 }

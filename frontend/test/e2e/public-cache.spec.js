@@ -16,6 +16,7 @@ function mockApi(page, state) {
     const url = new URL(route.request().url())
     const path = url.pathname
     requests.push(path)
+    if (state.failData) return route.abort('failed')
     if (path === '/api/cache-version') {
       if (state.failCheck) return route.abort('failed')
       if (state.hold) await state.hold
@@ -223,5 +224,43 @@ test.describe('public cache on homepage-to-service navigation', () => {
     await first.waitForTimeout(300)
     expect(apiCalls(requestsFirst, '/api/cache-version')).toBe(0)
     expect(await first.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('gharone:public-cache:v-one:')).length)).toBe(0)
+  })
+})
+
+test.describe('outage after the two-hour window', () => {
+  test.use({ reducedMotion: 'reduce' })
+
+  test('the service list offers a retry instead of an empty section, and retry recovers', async ({ page }) => {
+    const state = { version: 'v-one' }
+    mockApi(page, state)
+    await openServiceFromHome(page)
+    await page.evaluate(() => {
+      const record = JSON.parse(localStorage.getItem('gharone:public-version'))
+      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - (2 * 60 * 60 + 60) * 1000 }))
+    })
+    state.failData = true
+    await page.goto('/')
+    await expect(page.getByRole('status').filter({ hasText: 'Services are temporarily unavailable' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Try again' }).first()).toBeVisible()
+    state.failData = false
+    await page.getByRole('button', { name: 'Try again' }).first().click()
+    await expect(page.locator('#services a[href="/services/plumbing"]').first()).toBeVisible()
+  })
+
+  test('the service page offers a retry when stored content has expired and the backend is down', async ({ page }) => {
+    const state = { version: 'v-one' }
+    mockApi(page, state)
+    await openServiceFromHome(page)
+    await page.evaluate(() => {
+      const record = JSON.parse(localStorage.getItem('gharone:public-version'))
+      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - (2 * 60 * 60 + 60) * 1000 }))
+    })
+    state.failData = true
+    await page.goto('/services/plumbing')
+    await expect(page.getByText('This service could not be loaded.')).toBeVisible()
+    await expect(page.locator('.detail-empty').getByRole('button', { name: 'Try again' })).toBeVisible()
+    state.failData = false
+    await page.locator('.detail-empty').getByRole('button', { name: 'Try again' }).click()
+    await page.waitForFunction(() => document.body.innerText.includes('Water Tank Cleaning'))
   })
 })
