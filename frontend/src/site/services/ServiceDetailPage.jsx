@@ -11,9 +11,8 @@ import { prefetchService, serviceUrl, useServiceCatalogue, useServiceDetail } fr
 import { prefetchProject, projectUrl } from '../projects/projectData.js'
 import DetailTopbar from '../shared/DetailTopbar.jsx'
 import { serviceTitle } from '../../../../shared/seo-text.js'
+import { additionalOfferings } from './offeringCoverage.js'
 
-const offeringHeadings = { 'construction-works': 'Our Construction Services', 'interior-designs': 'Our Interior Services', 'doors-and-windows': 'What We Install', electrical: 'What We Install', plumbing: 'What We Handle', 'fabrication-works': 'What We Fabricate', 'plans-and-design': 'Our Planning Services', 'services-and-material-supply': 'What We Supply' }
-const offeringHeading = (slug) => offeringHeadings[slug] ?? 'What’s Included'
 const benefits = {
   'construction-works': ['Quality Work', 'Durable Materials', 'Timely Delivery'],
   'interior-designs': ['Custom Design', 'Quality Materials', 'End-to-End Support'],
@@ -90,6 +89,7 @@ function ServiceDetail({ service, preview, loading, tabs }) {
   const [photo, setPhoto] = useState(null)
   const [missing, setMissing] = useState([])
   const photos = gallery.filter(({ imageUrl }) => !missing.includes(imageUrl))
+  const additional = additionalOfferings(service)
 
   useEffect(() => {
     // On direct fragment URLs the target may render after the browser looks for it.
@@ -118,13 +118,6 @@ function ServiceDetail({ service, preview, loading, tabs }) {
           )}
         </div>
       </section>}
-      {service.items?.length > 0 && (
-        <ServiceSection title={offeringHeading(service.slug)}>
-          <ul className="detail-includes">
-            {service.items.map((item, index) => <li key={index}><ServiceIcon name={itemIcon(item, service.slug)} />{item}</li>)}
-          </ul>
-        </ServiceSection>
-      )}
       <div className="detail-benefits"><ServiceIcon name="shield" />{(benefits[service.slug] ?? ['Quality Work', 'Reliable Support', 'Careful Planning']).map((label) => <span key={label}>{label}</span>)}</div>
 
       {photos.length > 0 && (
@@ -139,6 +132,14 @@ function ServiceDetail({ service, preview, loading, tabs }) {
       {subServices.length > 0 && (
         <ServiceSection title="Service options" eyebrow="Sub-services">
           <SubServiceBrowser service={service} subServices={subServices} subCategories={subCategories} />
+        </ServiceSection>
+      )}
+
+      {additional.length > 0 && (
+        <ServiceSection title="Additional Services">
+          <ul className="detail-additional">
+            {additional.map((item) => <li key={item}><ServiceIcon name={itemIcon(item, service.slug)} />{item}</li>)}
+          </ul>
         </ServiceSection>
       )}
 
