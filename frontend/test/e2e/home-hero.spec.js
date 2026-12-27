@@ -46,6 +46,14 @@ test.describe('home scroll cue', () => {
 
   test('clicking the cue scrolls to the services section', async ({ page }) => {
     await gotoHome(page)
+    // Wait for the homepage data to finish loading, since it can move the services section after the click.
+    await page.waitForLoadState('networkidle')
+    const servicesTop = () => page.evaluate(() => document.getElementById('services').getBoundingClientRect().top)
+    await expect.poll(async () => {
+      const first = await servicesTop()
+      await page.waitForTimeout(250)
+      return (await servicesTop()) === first
+    }, { timeout: 10_000 }).toBe(true)
     await page.locator('.home-scroll-cue').click()
     await expect.poll(async () => Math.round(await page.evaluate(() => document.getElementById('services').getBoundingClientRect().top)))
       .toBeLessThan(120)
