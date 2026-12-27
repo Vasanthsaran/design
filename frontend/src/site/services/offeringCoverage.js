@@ -8,10 +8,8 @@ export const offeringCoverage = {
   },
   'interior-designs': {
     'Modular kitchens': ['Modular Kitchen'],
-    'Wardrobes & storage': ['Wardrobe Design'],
     'Living room design': ['Living Hall Interior'],
     'Bedroom interiors': ['Master Bedroom Interior'],
-    'False ceilings & lighting': ['False Ceiling'],
     'TV units & pooja rooms': ['TV Unit Design', 'Pooja Room Design'],
   },
   'doors-and-windows': {
@@ -21,14 +19,11 @@ export const offeringCoverage = {
   'paint-works': {
     'Interior painting': ['Interior and Exterior Painting'],
     'Exterior painting': ['Interior and Exterior Painting'],
-    'Putty & surface prep': ['Wall Putty'],
-    'Texture & accent walls': ['Texture Painting'],
   },
   'fabrication-works': {
     'Gates & grills': ['Main Gates', 'Stainless Steel Gates'],
     'Balcony railings': ['Balcony Railing'],
     'Stair handrails': ['Staircase Railing'],
-    'Window safety frames': ['Window Grills'],
   },
   electrical: {
     'Wiring & rewiring': ['Electrical Wiring'],
@@ -47,9 +42,6 @@ export const offeringCoverage = {
   'plans-and-design': {
     '2D house plans': ['AutoCAD Plans (2D & 3D)'],
     '3D home designs': ['AutoCAD Plans (2D & 3D)'],
-  },
-  'services-and-material-supply': {
-    'Building materials': ['Sand', 'Aggregate', 'Bricks', 'Silt & Fly Ash'],
   },
 }
 

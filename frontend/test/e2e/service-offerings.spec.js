@@ -4,15 +4,15 @@ import { expect, test } from '@playwright/test'
 // Written out by hand from the reviewed mapping, so the page is checked against an independent list.
 const additional = {
   'construction-works': ['Masonry & plaster', 'Flooring & finishes', 'Site supervision', 'New construction'],
-  'interior-designs': ['Space planning', 'Dining interiors'],
+  'interior-designs': ['Wardrobes & storage', 'False ceilings & lighting', 'Space planning', 'Dining interiors'],
   'doors-and-windows': ['Main doors', 'Internal doors', 'Frames & hardware', 'Repair & replacement'],
-  'paint-works': ['Colour consultation', 'Wood polish & touch-ups'],
-  'fabrication-works': ['Structural steel work', 'Custom fabrication'],
+  'paint-works': ['Putty & surface prep', 'Colour consultation', 'Texture & accent walls', 'Wood polish & touch-ups'],
+  'fabrication-works': ['Window safety frames', 'Structural steel work', 'Custom fabrication'],
   electrical: ['Switchboards & fittings', 'Fault finding & repair'],
   plumbing: ['Water supply lines', 'Drainage systems', 'Kitchen fixtures', 'Leak repair support'],
   'tiles-and-granites': ['Wall tiles', 'Material selection'],
   'plans-and-design': ['Interior layout planning', 'Design consultation'],
-  'services-and-material-supply': ['Interior finishing materials', 'Cement & aggregates', 'Steel & blocks', 'Material selection', 'Supply coordination'],
+  'services-and-material-supply': ['Building materials', 'Interior finishing materials', 'Cement & aggregates', 'Steel & blocks', 'Material selection', 'Supply coordination'],
 }
 
 async function screenshot(page, info, name) {
@@ -58,3 +58,20 @@ async function expectNoOverflow(page, label) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(overflow, `${label} overflows horizontally`).toBeLessThanOrEqual(0)
 }
+
+test('Additional Services is hidden when every offering has an image card', async ({ page, isMobile }, info) => {
+  // Every electrical offering that has a live card; the rest of the response is unchanged.
+  await page.route('**/api/services/electrical', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    body.data.items = ['Wiring & rewiring', 'Switches & sockets', 'Lighting installation', 'Fan & appliance points']
+    await route.fulfill({ response, json: body })
+  })
+  await page.goto('/services/electrical')
+  await expect(page.getByRole('heading', { name: 'Service options' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Additional Services' })).toHaveCount(0)
+  await expect(page.locator('.detail-additional')).toHaveCount(0)
+  await expect(page.locator('.detail-includes')).toHaveCount(0)
+  await expectNoOverflow(page, 'electrical with no additional offerings')
+  await screenshot(page, info, `offerings-electrical-none-${isMobile ? 'mobile' : 'desktop'}`)
+})
