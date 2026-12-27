@@ -258,3 +258,59 @@ test('owner sees the services and materials tabs and their sub-services in admin
   await expectNoOverflow(page, 'admin services and materials')
   await screenshot(page, info, isMobile ? 'admin-services-materials-mobile' : 'admin-services-materials-desktop')
 })
+
+test('category filters are large with icons, olive when selected and outlined otherwise, and each tab shows only its own tiles', async ({ page, isMobile }, info) => {
+  const parents = ['doors-and-windows', 'fabrication-works', 'tiles-and-granites', 'services-and-material-supply']
+  const olive = 'rgb(86, 99, 46)'
+  for (const slug of parents) {
+    await page.goto(`/services/${slug}`)
+    const tabs = page.getByRole('tablist', { name: 'Sub-service categories' })
+    const panel = page.getByRole('tabpanel')
+    await expect(tabs).toBeVisible()
+    const total = await tabs.getByRole('tab').count()
+    expect(total, `${slug} has category tabs`).toBeGreaterThanOrEqual(2)
+    const viewport = page.viewportSize()
+    for (let index = 0; index < total; index += 1) {
+      const box = await tabs.getByRole('tab').nth(index).boundingBox()
+      expect(box.x >= 0 && box.x + box.width <= viewport.width, `${slug} tab ${index} is fully visible without scrolling`).toBe(true)
+    }
+
+    for (let index = 0; index < total; index += 1) {
+      const tab = tabs.getByRole('tab').nth(index)
+      await tab.click()
+      await expect(tab).toHaveAttribute('aria-selected', 'true')
+      const box = await tab.boundingBox()
+      expect(box.height, `${slug} tab ${index} is large`).toBeGreaterThanOrEqual(52)
+      expect(await tab.locator('svg').count(), `${slug} tab ${index} has an icon`).toBe(1)
+      await expect(tab, `${slug} selected tab is olive`).toHaveCSS('background-color', olive)
+      for (let other = 0; other < total; other += 1) {
+        if (other === index) continue
+        const sibling = tabs.getByRole('tab').nth(other)
+        await expect(sibling, `${slug} inactive tab is outlined, not filled`).not.toHaveCSS('background-color', olive)
+      }
+      const count = Number(await tab.locator('.sub-tab-count').textContent())
+      await expect(panel.locator('.sub-tile'), `${slug} tab ${index} shows exactly its own tiles`).toHaveCount(count)
+      const clipped = await panel.locator('.sub-tile-name').evaluateAll((nodes) => nodes.filter((node) => node.scrollHeight > node.clientHeight + 1).length)
+      expect(clipped, `${slug} tab ${index} names are not truncated`).toBe(0)
+    }
+
+    const columns = await page.locator('.sub-tile-grid').evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(' ').length)
+    const photoWidth = await panel.locator('.sub-tile-photo').first().evaluate((node) => node.getBoundingClientRect().width)
+    if (isMobile) {
+      expect(columns, `${slug} mobile uses two columns`).toBe(2)
+      expect(photoWidth, `${slug} mobile cards are large`).toBeGreaterThanOrEqual(150)
+    } else {
+      expect(columns, `${slug} desktop grid is responsive`).toBeGreaterThanOrEqual(3)
+      expect(photoWidth, `${slug} desktop cards are large`).toBeGreaterThanOrEqual(180)
+    }
+    if (slug === 'fabrication-works') {
+      const iconOf = (name) => tabs.getByRole('tab', { name: new RegExp(`^${name}`) }).locator('svg').innerHTML()
+      const steel = await iconOf('Stainless Steel')
+      expect(await iconOf('Glass'), 'Glass has its own icon, not the steel icon').not.toBe(steel)
+      expect(await iconOf('Aluminium'), 'Aluminium has its own icon, not the steel icon').not.toBe(steel)
+    }
+    await expectNoOverflow(page, `${slug} filters`)
+    await tabs.scrollIntoViewIfNeeded()
+    await screenshot(page, info, `sub-filters-${slug}-${isMobile ? 'mobile' : 'desktop'}`)
+  }
+})

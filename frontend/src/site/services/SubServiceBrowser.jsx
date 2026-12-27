@@ -1,5 +1,10 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import { subServicePrice } from './subServicePrice.js'
+import { ServiceIcon, itemIcon } from './ServiceIcons.jsx'
+
+// Category-specific icons where the name alone would match an unrelated icon (e.g. Glass falling back to the steel icon).
+const categoryIcons = { Glass: 'window', Aluminium: 'layers' }
+const tabIcon = (name, slug) => categoryIcons[name] ?? itemIcon(name, slug)
 
 // Groups the options by category in the admin's order. Options without a live category, and categories with no options, are not shown as tabs.
 export function groupSubServices(subServices, subCategories = []) {
@@ -46,7 +51,7 @@ export default function SubServiceBrowser({ service, subServices, subCategories 
         return <button key={group.key} ref={(node) => { tabRefs.current[index] = node }} id={`${baseId}-tab-${index}`}
           className="sub-tab" type="button" role="tab" aria-selected={selected} aria-controls={`${baseId}-panel`}
           tabIndex={selected ? 0 : -1} onClick={() => choose(index)} onKeyDown={(event) => onTabKey(event, index)}>
-          <span>{group.name}</span><span className="sub-tab-count" aria-hidden="true">{group.items.length}</span>
+          <ServiceIcon name={tabIcon(group.name, service.slug)} /><span>{group.name}</span><span className="sub-tab-count" aria-hidden="true">{group.items.length}</span>
         </button>
       })}
     </div>}
