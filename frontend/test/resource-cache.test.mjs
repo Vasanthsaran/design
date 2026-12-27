@@ -45,18 +45,18 @@ test('public cache reuses validated data across reloads and removes old generati
     reads++
     return payload([version], version)
   })
-  const cache = createResourceCache('public', { freshMs: 0 })
-  assert.deepEqual(await cache.read('/services'), ['first'])
-  assert.deepEqual(await cache.read('/services'), ['first'])
+  const cache = createResourceCache('public', { contactMs: 0 })
+  assert.deepEqual(await cache.read('/settings'), ['first'])
+  assert.deepEqual(await cache.read('/settings'), ['first'])
   await settle(() => checks === 1)
   await new Promise((resolve) => setTimeout(resolve, 0))
-  assert.deepEqual(await createResourceCache('public').read('/services'), ['first'])
+  assert.deepEqual(await createResourceCache('public').read('/settings'), ['first'])
   assert.equal(reads, 1)
   version = 'second'
   // The stored copy is shown at once; the version change is confirmed in the background.
-  assert.deepEqual(await cache.read('/services'), ['first'])
+  assert.deepEqual(await cache.read('/settings'), ['first'])
   await settle(() => cache.currentVersion() === 'second')
-  assert.deepEqual(await cache.read('/services'), ['second'])
+  assert.deepEqual(await cache.read('/settings'), ['second'])
   assert.equal(reads, 2)
   assert.ok(Object.keys(storage).every((key) => !key.includes(':first:')))
   notifyCacheChange(['public'])
@@ -239,12 +239,12 @@ test('catalogue batches cold homepage lists and requests only missing lists', as
   assert.deepEqual(requests, [])
 
   version = 'two'
-  const stale = createResourceCache('public', { load: createCatalogueLoader(), freshMs: 0 })
-  assert.deepEqual(await stale.read('/projects'), ['projects', 'one'])
-  await settle(() => stale.currentVersion() === 'two')
+  // Two hours later the stored lists have expired. Both are fetched together, and the new version comes with them.
+  const later = createResourceCache('public', { load: createCatalogueLoader(), now: () => Date.now() + 3 * 60 * 60 * 1000 })
+  assert.deepEqual(await loadHome(later), [['services', 'two'], ['projects', 'two']])
+  assert.deepEqual(requests.splice(0), ['/api/catalogue?include=projects,services'])
   assert.deepEqual(await loadHome(openPage()), [['services', 'two'], ['projects', 'two']])
-  // Both lists are missing for the new version, so they are requested together.
-  assert.deepEqual(requests, ['/api/catalogue?include=projects,services'])
+  assert.deepEqual(requests, [])
 })
 
 function deferred() {
@@ -278,7 +278,7 @@ test('fresh versions are trusted for the window, and stale ones are checked once
     reads++
     return payload({ businessName: 'Ghar' }, 'v1')
   })
-  const cache = createResourceCache('public', { freshMs: 60_000, now: () => clock })
+  const cache = createResourceCache('public', { contactMs: 60_000, now: () => clock })
   assert.deepEqual(await cache.read('/settings'), { businessName: 'Ghar' })
   assert.deepEqual(await cache.read('/settings'), { businessName: 'Ghar' })
   clock += 59_999
@@ -329,17 +329,18 @@ test('an older response that arrives after a newer version is adopted is not sto
     if (url.endsWith('/cache-version')) return payload(version)
     if (url === '/api/settings') {
       settingsCalls++
-      if (settingsCalls === 1) return slow.promise
+      if (settingsCalls === 1) return payload({ businessName: 'Home' }, 'v1')
+      if (settingsCalls === 2) return slow.promise
       return payload({ businessName: 'Fresh' }, 'v2')
     }
-    return payload({ businessName: 'Home' }, 'v1')
+    return payload([], 'v1')
   })
-  const cache = createResourceCache('public', { freshMs: 0 })
-  assert.deepEqual(await cache.read('/services'), { businessName: 'Home' })
+  const cache = createResourceCache('public', { contactMs: 0 })
+  assert.deepEqual(await cache.read('/settings'), { businessName: 'Home' })
   version = 'v2'
-  const pendingSettings = cache.read('/settings')
-  // The background check confirms v2 while the settings response for v1 is still in flight.
-  await cache.read('/services')
+  const pendingSettings = cache.read('/settings', { force: true })
+  // A settings read from memory starts a check, which confirms v2 while the v1 response is still in flight.
+  assert.deepEqual(await cache.read('/settings'), { businessName: 'Home' })
   await settle(() => cache.currentVersion() === 'v2')
   slow.resolve(payload({ businessName: 'Old' }, 'v1'))
   assert.deepEqual(await pendingSettings, { businessName: 'Fresh' })
@@ -382,7 +383,7 @@ test('invalidation is immediate even inside the freshness window', async (t) => 
     reads++
     return payload({ businessName: `Read ${reads}` }, 'v1')
   })
-  const cache = createResourceCache('public', { freshMs: 60_000 })
+  const cache = createResourceCache('public', { contactMs: 60_000 })
   assert.deepEqual(await cache.read('/settings'), { businessName: 'Read 1' })
   notifyCacheChange(['public'])
   assert.equal(storage.getItem('gharone:public-version'), null)
@@ -420,7 +421,7 @@ test('a version check that started before a newer adoption cannot roll the versi
     if (url === '/api/projects') return payload({ projects: [] }, 'v2')
     return payload({ businessName: 'Data' }, 'v1')
   })
-  const cache = createResourceCache('public', { freshMs: 0 })
+  const cache = createResourceCache('public', { contactMs: 0 })
   await cache.read('/settings')
   // A stored entry makes the next read start a background check, which stays slow while v1 is known.
   await cache.read('/settings')
@@ -441,7 +442,7 @@ test('hidden tabs defer listener refreshes until they become visible', async (t)
     if (url.endsWith('/cache-version')) return payload('v1')
     return payload({ businessName: 'Ghar' }, 'v1')
   })
-  const cache = createResourceCache('public', { freshMs: 60_000 })
+  const cache = createResourceCache('public', { contactMs: 60_000 })
   await cache.read('/settings')
   let refreshes = 0
   const unwatch = cache.watch(() => { refreshes++ })
@@ -467,7 +468,7 @@ test('a failed version check is not retried on every read', async (t) => {
     }
     return payload({ businessName: 'Ghar' }, 'v1')
   })
-  const cache = createResourceCache('public', { freshMs: 0, now: () => clock })
+  const cache = createResourceCache('public', { contactMs: 0, now: () => clock })
   await cache.read('/settings')
   fail = true
   await cache.read('/settings')
@@ -483,9 +484,10 @@ test('a failed version check is not retried on every read', async (t) => {
   await settle(() => checks === 2)
 })
 
-// Embedded server-rendered data: seeding follows the same version and freshness rules as a fetched response.
-test('embedded data with the confirmed version is shown without a data request, and a stale copy is confirmed once', async (t) => {
-  const storage = browser(t)
+// Embedded server-rendered data: seeding follows the same version rules as a fetched response. Catalogue copies are
+// confirmed only by data responses, so a seeded copy is replaced by a data request when its window ends.
+test('an embedded copy on a cold visit is shown without a request, then replaced by a data request', async (t) => {
+  browser(t)
   let clock = 1_000_000
   const calls = []
   t.mock.method(globalThis, 'fetch', async (url) => {
@@ -493,19 +495,13 @@ test('embedded data with the confirmed version is shown without a data request, 
     if (url.endsWith('/cache-version')) return payload('v1')
     return payload({ title: 'Plumbing' }, 'v1')
   })
-  const cache = createResourceCache('public', { freshMs: 60_000, now: () => clock })
-  await cache.read('/settings')
-  calls.length = 0
+  const cache = createResourceCache('public', { now: () => clock })
   assert.equal(cache.seed('/services/plumbing', { title: 'Embedded plumbing' }, { version: 'v1', ageSeconds: 0, valid: (d) => typeof d.title === 'string' }), true)
   assert.deepEqual(await cache.read('/services/plumbing'), { title: 'Embedded plumbing' })
-  assert.deepEqual(calls.filter((path) => path.includes('/services/plumbing')), [])
-  assert.equal(calls.filter((path) => path === '/api/cache-version').length, 0)
-  // Past the window, the copy is still shown at once, and only the version is checked, in the background.
-  clock += 120_000
-  assert.deepEqual(await cache.read('/services/plumbing'), { title: 'Embedded plumbing' })
-  await settle(() => calls.filter((path) => path === '/api/cache-version').length === 1)
-  assert.equal(calls.filter((path) => path.includes('/services/plumbing')).length, 0)
-  assert.ok(storage['gharone:public-cache:v1:/services/plumbing'])
+  assert.deepEqual(calls, [], 'no request at all while the copy is inside its window')
+  clock += 6 * minute
+  assert.deepEqual(await cache.read('/services/plumbing'), { title: 'Plumbing' })
+  assert.deepEqual(calls, ['/api/services/plumbing'], 'only the detail is fetched, never a version check')
 })
 
 test('embedded data for a version other than the one this browser confirmed is not used', async (t) => {
@@ -514,7 +510,7 @@ test('embedded data for a version other than the one this browser confirmed is n
     if (url.endsWith('/cache-version')) return payload('v1')
     return payload({ title: 'Network plumbing' }, 'v1')
   })
-  const cache = createResourceCache('public', { freshMs: 60_000, now: () => 1_000_000 })
+  const cache = createResourceCache('public', { contactMs: 60_000, now: () => 1_000_000 })
   await cache.read('/settings')
   assert.equal(cache.seed('/services/plumbing', { title: 'Old embedded' }, { version: 'v0', ageSeconds: 0 }), false)
   assert.equal(cache.peek('/services/plumbing'), undefined)
@@ -525,34 +521,40 @@ test('embedded data on a browser with no version is adopted with a bounded confi
   const storage = browser(t)
   let clock = 5_000_000
   let checks = 0
+  const requests = []
   t.mock.method(globalThis, 'fetch', async (url) => {
     if (url.endsWith('/cache-version')) { checks++; return payload('v1') }
-    throw new Error('no data request expected')
+    requests.push(url)
+    return payload({ title: 'Fresh' }, 'v1')
   })
-  const cache = createResourceCache('public', { freshMs: 60_000, now: () => clock })
+  const cache = createResourceCache('public', { contactMs: 60_000, now: () => clock })
   assert.equal(cache.seed('/services/plumbing', { title: 'Embedded' }, { version: 'v1', ageSeconds: 200 }), true)
   const record = JSON.parse(storage['gharone:public-version'])
   assert.equal(record.checkedAt, clock - (2 * 60 * 60 * 1000 - 5 * 60 * 1000), 'an adopted copy can outlive the ceiling by at most the embedded page window')
   assert.deepEqual(await cache.read('/services/plumbing'), { title: 'Embedded' })
-  await settle(() => checks === 1)
+  clock += 6 * minute
+  assert.deepEqual(await cache.read('/services/plumbing'), { title: 'Fresh' })
+  assert.equal(checks, 0, 'a catalogue copy is never confirmed by a version check')
+  assert.deepEqual(requests, ['/api/services/plumbing'])
 })
 
-test('embedded data with no known age is shown but treated as stale', async (t) => {
+test('embedded data with no known age is shown at once, with no version check', async (t) => {
   browser(t)
   let checks = 0
   t.mock.method(globalThis, 'fetch', async (url) => {
     if (url.endsWith('/cache-version')) { checks++; return payload('v1') }
     throw new Error('no data request expected')
   })
-  const cache = createResourceCache('public', { freshMs: 60_000, now: () => 9_000_000 })
+  const cache = createResourceCache('public', { contactMs: 60_000, now: () => 9_000_000 })
   assert.equal(cache.seed('/services/plumbing', { title: 'Embedded' }, { version: 'v1' }), true)
   assert.deepEqual(await cache.read('/services/plumbing'), { title: 'Embedded' })
-  await settle(() => checks === 1)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(checks, 0)
 })
 
 test('embedded data that fails validation is ignored', async (t) => {
   browser(t)
-  const cache = createResourceCache('public', { freshMs: 60_000, now: () => 1 })
+  const cache = createResourceCache('public', { contactMs: 60_000, now: () => 1 })
   assert.equal(cache.seed('/services/plumbing', { nope: true }, { version: 'v1', valid: (d) => typeof d.title === 'string' }), false)
   assert.equal(cache.currentVersion(), undefined)
 })
@@ -576,7 +578,7 @@ test('stored public data disappears at the two-hour ceiling even when every back
     reads++
     return payload({ title: 'Fresh' }, 'v1')
   })
-  const cache = createResourceCache('public', { freshMs: 0, now: () => clock })
+  const cache = createResourceCache('public', { contactMs: 0, now: () => clock })
   await cache.read('/settings').catch(() => {})
   online = false
   const before = reads
@@ -600,7 +602,7 @@ test('an embedded copy never moves the confirmation time forward', async (t) => 
   let clock = 10_000_000
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('no request expected') })
   storage.setItem('gharone:public-version', JSON.stringify({ version: 'v1', checkedAt: clock - 500_000 }))
-  const cache = createResourceCache('public', { freshMs: 60_000, now: () => clock })
+  const cache = createResourceCache('public', { contactMs: 60_000, now: () => clock })
   // A copy claiming to be 10 s old must not confirm the version for the 500 s since the last real check.
   assert.equal(cache.seed('/services/plumbing', { title: 'Embedded' }, { version: 'v1', ageSeconds: 10 }), true)
   assert.equal(JSON.parse(storage.getItem('gharone:public-version')).checkedAt, clock - 500_000)
@@ -612,7 +614,7 @@ test('stored public data is not shown past the two-hour ceiling, even before a r
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('no request expected') })
   storage.setItem('gharone:public-version', JSON.stringify({ version: 'v1', checkedAt: clock - (2 * 60 * 60 * 1000 + 60 * 1000) }))
   storage.setItem('gharone:public-cache:v1:/services/plumbing', JSON.stringify({ title: 'Stale' }))
-  const cache = createResourceCache('public', { freshMs: 60_000, now: () => clock })
+  const cache = createResourceCache('public', { contactMs: 60_000, now: () => clock })
   assert.equal(cache.peek('/services/plumbing'), undefined)
 })
 
@@ -660,7 +662,7 @@ test('tabs share one confirmation: a tab does not check what another tab has jus
   clock += 16 * minute
   await tabA.read('/settings')
   // Wait until tab A has written its confirmation, as a real tab would before another tab reads it.
-  await settle(() => JSON.parse(storage.getItem('gharone:public-version')).checkedAt === clock)
+  await settle(() => JSON.parse(storage.getItem('gharone:public-version')).contactCheckedAt === clock)
   clock += minute
   await tabB.read('/settings')
   await new Promise((resolve) => setTimeout(resolve, 0))
@@ -685,4 +687,50 @@ test('a version change reaches the page at the next settings check, and old data
   assert.equal((await cache.read('/settings')).contactPhone, 'old phone')
   await settle(() => cache.currentVersion() === 'v2')
   assert.equal((await cache.read('/settings')).contactPhone, 'new phone')
+})
+
+// Regression: a settings check at 119 minutes used to reset the catalogue's two-hour clock, so catalogue data read at
+// 121 minutes was served without a request, although it was two hours old.
+test('a settings check does not extend the catalogue two-hour window', async (t) => {
+  const storage = browser(t)
+  let clock = 13_000_000
+  let checks = 0
+  let catalogueRequests = 0
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) { checks++; return payload('v1') }
+    if (url.endsWith('/settings')) return payload({ businessName: 'Ghar' }, 'v1')
+    catalogueRequests++
+    return payload([{ title: 'Service' }], 'v1')
+  })
+  const cache = createResourceCache('public', { now: () => clock })
+  await cache.read('/settings')
+  await cache.read('/services')
+  clock += 119 * minute
+  await cache.read('/settings')
+  // Wait until the 119-minute check is recorded, as it would be before the next visit in the same browser.
+  await settle(() => JSON.parse(storage.getItem('gharone:public-version'))?.contactCheckedAt === clock)
+  assert.equal(checks, 1)
+  clock += 2 * minute
+  await cache.read('/services')
+  assert.equal(catalogueRequests, 2, 'catalogue data read at 121 minutes is fetched again, not served from the window')
+})
+
+test('catalogue data without any settings check expires two hours after its data request', async (t) => {
+  browser(t)
+  let clock = 14_000_000
+  let catalogueRequests = 0
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) return payload('v1')
+    if (url.endsWith('/settings')) return payload({ businessName: 'Ghar' }, 'v1')
+    catalogueRequests++
+    return payload([{ title: 'Service' }], 'v1')
+  })
+  const cache = createResourceCache('public', { now: () => clock })
+  await cache.read('/services')
+  clock += 119 * minute
+  await cache.read('/services')
+  assert.equal(catalogueRequests, 1, 'inside two hours the cached catalogue is used')
+  clock += 2 * minute
+  await cache.read('/services')
+  assert.equal(catalogueRequests, 2, 'after two hours the catalogue is fetched again')
 })

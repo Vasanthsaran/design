@@ -74,7 +74,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     // Age the stored version record past the 15-minute settings window; catalogue data is still inside its two hours.
     await page.evaluate(() => {
       const record = JSON.parse(localStorage.getItem('gharone:public-version'))
-      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - 16 * 60 * 1000 }))
+      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, contactCheckedAt: Date.now() - 16 * 60 * 1000 }))
     })
     let release
     state.hold = new Promise((resolve) => { release = resolve })
@@ -155,7 +155,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     await openServiceFromHome(page)
     await page.evaluate(() => {
       const record = JSON.parse(localStorage.getItem('gharone:public-version'))
-      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - 16 * 60 * 1000 }))
+      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, contactCheckedAt: Date.now() - 16 * 60 * 1000 }))
     })
     state.failCheck = true
     requests.length = 0
@@ -171,6 +171,27 @@ test.describe('public cache on homepage-to-service navigation', () => {
     await page.locator('a[href="/services/plumbing"]').first().click()
     await page.waitForFunction(() => document.body.innerText.includes('Water Tank Cleaning'))
     expect(pageErrors).toEqual([])
+  })
+
+  // Regression: a settings check used to move the catalogue's confirmation time forward, extending its two hours.
+  test('a settings check leaves the catalogue confirmation time where it was', async ({ page }) => {
+    const state = { version: 'v-one' }
+    const requests = mockApi(page, state)
+    await openServiceFromHome(page)
+    const catalogueAt = Date.now() - 119 * 60 * 1000
+    await page.evaluate((at) => {
+      const record = JSON.parse(localStorage.getItem('gharone:public-version'))
+      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: at, contactCheckedAt: Date.now() - 16 * 60 * 1000 }))
+    }, catalogueAt)
+    requests.length = 0
+    await page.goto('/')
+    await page.locator('#services a[href="/services/plumbing"]').first().waitFor()
+    await page.waitForLoadState('networkidle')
+    expect(apiCalls(requests, '/api/cache-version')).toBe(1)
+    expect(apiCalls(requests, '/api/catalogue')).toBe(0)
+    const record = await page.evaluate(() => JSON.parse(localStorage.getItem('gharone:public-version')))
+    expect(record.contactCheckedAt).toBeGreaterThan(catalogueAt)
+    expect(record.checkedAt).toBe(catalogueAt)
   })
 
   test('a record confirmed 119 minutes ago is still fresh, and one past two hours is no longer shown', async ({ page }) => {
