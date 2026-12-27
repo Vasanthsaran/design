@@ -566,3 +566,25 @@ test('embedded data never reaches the admin cache', (t) => {
   const cache = createResourceCache('admin', { now: () => 1 })
   assert.equal(cache.seed('/services', [], { version: 'v1' }), false)
 })
+
+test('stored public data is not shown after an hour without a successful version check', async (t) => {
+  browser(t)
+  let clock = 1_000_000
+  let reads = 0
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) throw new Error('offline')
+    reads++
+    return payload({ title: 'Fresh' }, 'v1')
+  })
+  const cache = createResourceCache('public', { freshMs: 0, now: () => clock })
+  await cache.read('/settings').catch(() => {})
+  // The first read succeeded; later checks keep failing. Within the hour the stored copy is still shown.
+  const before = reads
+  clock += 59 * 60 * 1000
+  assert.deepEqual(await cache.read('/settings'), { title: 'Fresh' })
+  assert.equal(reads, before, 'within the hour the stored copy is shown without a data request')
+  // After the hour the copy is no longer shown; the page fetches the data instead.
+  clock += 2 * 60 * 1000
+  await cache.read('/settings').catch(() => {})
+  assert.equal(reads, before + 1)
+})

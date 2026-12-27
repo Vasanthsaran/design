@@ -7,6 +7,9 @@ const entryLimit = 64
 const retryMs = 30_000
 // Extra seconds subtracted from an embedded copy's age, covering the time its page took to arrive.
 const seedMarginSeconds = 1
+// Hard ceiling for showing stored public data: after this long without a successful version check, stored copies are
+// not shown, so a failed background check can never keep outdated content on screen indefinitely.
+const maxStaleMs = 60 * 60 * 1000
 
 // How long a checked public cache version is trusted before the next check. Configurable at build time.
 export function publicFreshMs() {
@@ -224,7 +227,8 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
   }
 
   async function readPublic(path, { force, valid }) {
-    if (!force && version !== undefined) {
+    const confirmedRecently = now() - verifiedAt < maxStaleMs
+    if (!force && version !== undefined && confirmedRecently) {
       const memory = entries.get(path)
       if (memory !== undefined && valid(memory)) {
         revalidate()
@@ -285,7 +289,8 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
   // Without an age, the data is treated as stale and is confirmed in the background.
   function seedPublic(path, data, { version: seeded, ageSeconds, valid = () => true }) {
     if (scope !== 'public' || typeof seeded !== 'string' || !seeded || !valid(data)) return false
-    const checkedAt = Number.isFinite(ageSeconds) ? now() - (ageSeconds + seedMarginSeconds) * 1000 : 0
+    // With no known age, the copy is dated just past the freshness window: shown at once, then checked.
+    const checkedAt = Number.isFinite(ageSeconds) ? now() - (ageSeconds + seedMarginSeconds) * 1000 : now() - freshMs - 1000
     if (version === undefined) adoptPublicVersion(seeded, checkedAt)
     else if (seeded !== version) return false
     else if (checkedAt > verifiedAt) confirmPublicVersion(checkedAt)
