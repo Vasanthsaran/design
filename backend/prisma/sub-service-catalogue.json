@@ -434,28 +434,28 @@
       "subServices": [
         {
           "name": "Electrical Wiring",
-          "image": null,
-          "alt": ""
+          "image": "08-electrical/01-electrical-wiring.webp",
+          "alt": "Illustrative image: Electrical Wiring"
         },
         {
           "name": "Lighting Works",
-          "image": null,
-          "alt": ""
+          "image": "08-electrical/02-lighting-works.webp",
+          "alt": "Illustrative image: Lighting Works"
         },
         {
           "name": "Switches and Sockets",
-          "image": null,
-          "alt": ""
+          "image": "08-electrical/03-switches-and-sockets.webp",
+          "alt": "Illustrative image: Switches and Sockets"
         },
         {
           "name": "Fan, AC, Washing Machine & Geyser Works",
-          "image": null,
-          "alt": ""
+          "image": "08-electrical/04-fan-ac-washing-machine-geyser-works.webp",
+          "alt": "Illustrative image: Fan, AC, Washing Machine & Geyser Works"
         },
         {
           "name": "TV & CCTV Applications",
-          "image": null,
-          "alt": ""
+          "image": "08-electrical/05-tv-and-cctv-applications.webp",
+          "alt": "Illustrative image: TV & CCTV Applications"
         }
       ]
     },
@@ -463,28 +463,28 @@
       "subServices": [
         {
           "name": "Borewell",
-          "image": null,
-          "alt": ""
+          "image": "09-plumbing/01-bore-well.webp",
+          "alt": "Illustrative image: Borewell"
         },
         {
           "name": "Fitting and Installation",
-          "image": null,
-          "alt": ""
+          "image": "09-plumbing/02-fitting-and-installation.webp",
+          "alt": "Illustrative image: Fitting and Installation"
         },
         {
           "name": "Sanitary Works",
-          "image": null,
-          "alt": ""
+          "image": "09-plumbing/03-sanitary-works.webp",
+          "alt": "Illustrative image: Sanitary Works"
         },
         {
           "name": "Water Pressure Works",
-          "image": null,
-          "alt": ""
+          "image": "09-plumbing/04-water-pressure-works.webp",
+          "alt": "Illustrative image: Water Pressure Works"
         },
         {
           "name": "Water Tank Cleaning",
-          "image": null,
-          "alt": ""
+          "image": "09-plumbing/05-water-tank-cleaning.webp",
+          "alt": "Illustrative image: Water Tank Cleaning"
         }
       ]
     },
@@ -492,18 +492,18 @@
       "subServices": [
         {
           "name": "Land Survey",
-          "image": null,
-          "alt": ""
+          "image": "10-plans-and-design/01-land-survey.webp",
+          "alt": "Illustrative image: Land Survey"
         },
         {
           "name": "AutoCAD Plans (2D & 3D)",
-          "image": null,
-          "alt": ""
+          "image": "10-plans-and-design/02-autocad-plan-2d-and-3d.webp",
+          "alt": "Illustrative image: AutoCAD Plans (2D & 3D)"
         },
         {
           "name": "GVMC Approvals",
-          "image": null,
-          "alt": ""
+          "image": "10-plans-and-design/03-gvmc-approvals.webp",
+          "alt": "Illustrative image: GVMC Approvals"
         }
       ]
     },

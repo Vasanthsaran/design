@@ -172,28 +172,32 @@ const newSubServices = {
   'plans-and-design': ['Land Survey', 'AutoCAD Plans (2D & 3D)', 'GVMC Approvals'],
 }
 
-test('visitor sees the new electrical, plumbing and plans sub-services as square placeholders under their parent', async ({ page, isMobile }, info) => {
+test('visitor sees the new electrical, plumbing and plans sub-services with their images under their parent', async ({ page, isMobile }, info) => {
   for (const [slug, names] of Object.entries(newSubServices)) {
     await page.goto(`/services/${slug}`)
     const panel = page.locator('.sub-browser')
     await expect(page.getByRole('heading', { name: 'Service options' })).toBeVisible()
     await expect(panel.locator('.sub-tile')).toHaveCount(names.length)
     expect(await tileNames(panel)).toEqual(names)
-    // No tabs: these parents have no categories, and each tile shows the placeholder because no image is supplied yet.
+    // No tabs: these parents have no categories. Every tile shows its supplied image, with no placeholder.
     await expect(page.getByRole('tablist', { name: 'Sub-service categories' })).toHaveCount(0)
-    await expect(panel.locator('.sub-tile-placeholder')).toHaveCount(names.length)
+    await expect(panel.locator('.sub-tile-placeholder')).toHaveCount(0)
+    await expect(panel.locator('.sub-tile-photo img')).toHaveCount(names.length)
+    await expect(panel.locator('.sub-tile-photo img').first()).toHaveJSProperty('complete', true)
+    const loaded = await panel.locator('.sub-tile-photo img').evaluateAll((nodes) => nodes.every((node) => node.naturalWidth > 0))
+    expect(loaded, `${slug} images loaded`).toBe(true)
     const sizes = await panel.locator('.sub-tile-photo').evaluateAll((nodes) => nodes.map((node) => {
       const box = node.getBoundingClientRect()
       return Math.abs(box.width - box.height) <= 1
     }))
-    expect(sizes.every(Boolean), `${slug} placeholders are square`).toBe(true)
+    expect(sizes.every(Boolean), `${slug} tiles are square`).toBe(true)
     await expectNoOverflow(page, `${slug} page`)
     await panel.scrollIntoViewIfNeeded()
     await screenshot(page, info, `new-subservices-${slug}-${isMobile ? 'mobile' : 'desktop'}`)
   }
 })
 
-test('owner sees the new sub-services in the admin, flagged for a missing image', async ({ page, isMobile }, info) => {
+test('owner sees the new electrical sub-services in the admin with their images', async ({ page, isMobile }, info) => {
   await signIn(page)
   await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name: 'Services', exact: true }).click()
   await page.getByRole('button', { name: 'Manage Electrical', exact: true }).click()
@@ -201,9 +205,11 @@ test('owner sees the new sub-services in the admin, flagged for a missing image'
   await expect(page.getByRole('heading', { name: 'Manage Sub-services' })).toBeVisible()
   const list = page.getByRole('list', { name: 'Sub-services' })
   for (const name of newSubServices.electrical) {
-    await expect(list.getByRole('listitem').filter({ hasText: name }).getByText('No image · placeholder shown')).toBeVisible()
+    const row = list.getByRole('listitem').filter({ hasText: name })
+    await expect(row).toBeVisible()
+    await expect(row.getByText('No image · placeholder shown')).toHaveCount(0)
   }
-  await expect(page.getByText('5 sub-services have no image.')).toBeVisible()
+  await expect(page.getByText(/sub-services? have no image/)).toHaveCount(0)
   await expectNoOverflow(page, 'admin electrical sub-services')
   await screenshot(page, info, isMobile ? 'admin-new-subservices-mobile' : 'admin-new-subservices-desktop')
 })
