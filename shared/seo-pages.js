@@ -3,7 +3,7 @@
 import { LOCALES, localeEnabled, strings } from './i18n.js'
 import {
   BRAND_FALLBACK, DEFAULT_SITE_ORIGIN, applyShell, breadcrumbs, clean, escapeHtml, indexablePages, isServiceSlug,
-  normaliseService, pageHead, projectTitle, serviceAlternates, serviceBody, serviceDescription,
+  jsonForScript, normaliseService, pageHead, projectTitle, serviceAlternates, serviceBody, serviceDescription,
   serviceStructuredData, serviceTitle, siteOrigin, sitemapXml, truncate,
 } from './seo.js'
 
@@ -51,7 +51,10 @@ export async function fetchPublicJson(env, path, { cacheSeconds = CACHE_SECONDS 
     throw new UpstreamError('invalid_json')
   }
   if (body?.success !== true || body.data === undefined) throw new UpstreamError('bad_envelope')
-  return { found: true, data: body.data }
+  // The version the data was produced under, and how long the proxy has held this copy, when the origin reports them.
+  const version = response.headers.get('X-Cache-Version') || undefined
+  const age = Number(response.headers.get('Age'))
+  return { found: true, data: body.data, version, ageSeconds: Number.isFinite(age) && age >= 0 ? age : undefined }
 }
 
 async function loadSettings(env) {
@@ -206,8 +209,16 @@ export const renderServicePage = guarded(async ({ request, env }) => {
     alternates: serviceAlternates(site, slug, enabledLocales(service.locales)),
   })
   const body = serviceBody({ service, origin: site, brand, canonical, description, localities })
-  return renderShell({ request, env, shellPath: SERVICE_SHELL, status: 200, head, body, robots })
+  // The same public detail the browser would request next, labelled with its version and age, so the page can show
+  // it at once and check the version in the background. Only what this endpoint already makes public is included.
+  const embedded = detail.version ? serviceDataScript({ path: `/services/${slug}`, version: detail.version, ageSeconds: detail.ageSeconds, data: detail.data }) : ''
+  return renderShell({ request, env, shellPath: SERVICE_SHELL, status: 200, head: head + embedded, body, robots })
 })
+
+export const SERVICE_DATA_ID = 'gharone-service-data'
+export function serviceDataScript(payload) {
+  return `<script type="application/json" id="${SERVICE_DATA_ID}">${jsonForScript(payload)}</script>`
+}
 
 // Localized service page, e.g. /te/services/plumbing. It is published only while the locale is approved
 // and the translation is published and matches the current English revision; otherwise it is a 404.

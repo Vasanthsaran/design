@@ -31,6 +31,7 @@ export function escapeHtml(value) {
 // JSON placed inside a <script> element must not be able to close it.
 export function jsonForScript(value) {
   return JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
 }
 
 const joinNames = (names, and = 'and') => names.length <= 1 ? names.join('') :

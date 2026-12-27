@@ -5,6 +5,8 @@ const versionKey = 'gharone:public-version'
 const changeKey = 'gharone:cache-change'
 const entryLimit = 64
 const retryMs = 30_000
+// Extra seconds subtracted from an embedded copy's age, covering the time its page took to arrive.
+const seedMarginSeconds = 1
 
 // How long a checked public cache version is trusted before the next check. Configurable at build time.
 export function publicFreshMs() {
@@ -277,6 +279,23 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
     throw new Error('The data changed while loading. Try again.')
   }
 
+  // Seeds a public entry from data embedded in the server-rendered page. It is used only when its version is the one
+  // this browser has confirmed, or when the browser has no version yet. Its freshness is the time it was produced
+  // (its age, plus a safety margin for transfer), so embedding never extends how long the data can be trusted.
+  // Without an age, the data is treated as stale and is confirmed in the background.
+  function seedPublic(path, data, { version: seeded, ageSeconds, valid = () => true }) {
+    if (scope !== 'public' || typeof seeded !== 'string' || !seeded || !valid(data)) return false
+    const checkedAt = Number.isFinite(ageSeconds) ? now() - (ageSeconds + seedMarginSeconds) * 1000 : 0
+    if (version === undefined) adoptPublicVersion(seeded, checkedAt)
+    else if (seeded !== version) return false
+    else if (checkedAt > verifiedAt) confirmPublicVersion(checkedAt)
+    remember(entries, path, data)
+    try {
+      localStorage.setItem(publicPrefix + seeded + ':' + path, JSON.stringify(data))
+    } catch { /* The in-memory copy is still usable. */ }
+    return true
+  }
+
   async function read(path, { force = false, valid = () => true } = {}) {
     if (scope === 'public') return readPublic(path, { force, valid })
     const started = generation
@@ -368,5 +387,5 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
     }
   }
 
-  return { read, peek, watch, clear, currentVersion: () => version }
+  return { read, peek, watch, clear, seed: seedPublic, currentVersion: () => version }
 }

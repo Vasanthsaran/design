@@ -486,3 +486,83 @@ test('a failed version check is not retried on every read', async (t) => {
   await cache.read('/settings')
   await settle(() => checks === 2)
 })
+
+// Embedded server-rendered data: seeding follows the same version and freshness rules as a fetched response.
+test('embedded data with the confirmed version is shown without a data request, and a stale copy is confirmed once', async (t) => {
+  const storage = browser(t)
+  let clock = 1_000_000
+  const calls = []
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    calls.push(new URL(url, 'https://x.test').pathname)
+    if (url.endsWith('/cache-version')) return payload('v1')
+    return payload({ title: 'Plumbing' }, 'v1')
+  })
+  const cache = createResourceCache('public', { freshMs: 60_000, now: () => clock })
+  await cache.read('/settings')
+  calls.length = 0
+  assert.equal(cache.seed('/services/plumbing', { title: 'Embedded plumbing' }, { version: 'v1', ageSeconds: 0, valid: (d) => typeof d.title === 'string' }), true)
+  assert.deepEqual(await cache.read('/services/plumbing'), { title: 'Embedded plumbing' })
+  assert.deepEqual(calls.filter((path) => path.includes('/services/plumbing')), [])
+  assert.equal(calls.filter((path) => path === '/api/cache-version').length, 0)
+  // Past the window, the copy is still shown at once, and only the version is checked, in the background.
+  clock += 120_000
+  assert.deepEqual(await cache.read('/services/plumbing'), { title: 'Embedded plumbing' })
+  await settle(() => calls.filter((path) => path === '/api/cache-version').length === 1)
+  assert.equal(calls.filter((path) => path.includes('/services/plumbing')).length, 0)
+  assert.ok(storage['gharone:public-cache:v1:/services/plumbing'])
+})
+
+test('embedded data for a version other than the one this browser confirmed is not used', async (t) => {
+  browser(t)
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) return payload('v1')
+    return payload({ title: 'Network plumbing' }, 'v1')
+  })
+  const cache = createResourceCache('public', { freshMs: 60_000, now: () => 1_000_000 })
+  await cache.read('/settings')
+  assert.equal(cache.seed('/services/plumbing', { title: 'Old embedded' }, { version: 'v0', ageSeconds: 0 }), false)
+  assert.equal(cache.peek('/services/plumbing'), undefined)
+  assert.deepEqual(await cache.read('/services/plumbing'), { title: 'Network plumbing' })
+})
+
+test('embedded data on a browser with no version adopts it, dated from its age, so it is not treated as fresh', async (t) => {
+  const storage = browser(t)
+  let clock = 5_000_000
+  let checks = 0
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) { checks++; return payload('v1') }
+    throw new Error('no data request expected')
+  })
+  const cache = createResourceCache('public', { freshMs: 60_000, now: () => clock })
+  assert.equal(cache.seed('/services/plumbing', { title: 'Embedded' }, { version: 'v1', ageSeconds: 200 }), true)
+  const record = JSON.parse(storage['gharone:public-version'])
+  assert.equal(record.checkedAt, clock - 201_000, 'age plus the margin is subtracted, never added')
+  assert.deepEqual(await cache.read('/services/plumbing'), { title: 'Embedded' })
+  await settle(() => checks === 1)
+})
+
+test('embedded data with no known age is shown but treated as stale', async (t) => {
+  browser(t)
+  let checks = 0
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    if (url.endsWith('/cache-version')) { checks++; return payload('v1') }
+    throw new Error('no data request expected')
+  })
+  const cache = createResourceCache('public', { freshMs: 60_000, now: () => 9_000_000 })
+  assert.equal(cache.seed('/services/plumbing', { title: 'Embedded' }, { version: 'v1' }), true)
+  assert.deepEqual(await cache.read('/services/plumbing'), { title: 'Embedded' })
+  await settle(() => checks === 1)
+})
+
+test('embedded data that fails validation is ignored', async (t) => {
+  browser(t)
+  const cache = createResourceCache('public', { freshMs: 60_000, now: () => 1 })
+  assert.equal(cache.seed('/services/plumbing', { nope: true }, { version: 'v1', valid: (d) => typeof d.title === 'string' }), false)
+  assert.equal(cache.currentVersion(), undefined)
+})
+
+test('embedded data never reaches the admin cache', (t) => {
+  browser(t)
+  const cache = createResourceCache('admin', { now: () => 1 })
+  assert.equal(cache.seed('/services', [], { version: 'v1' }), false)
+})

@@ -5,6 +5,28 @@ import { createCatalogueLoader } from './catalogueRequests.js'
 const cache = createResourceCache('public', { load: createCatalogueLoader() })
 const loading = { status: 'loading' }
 
+// The server-rendered service page carries the same public detail the page would request. Seed it before the first
+// render, so the page can show it at once; the cache then confirms its version in the background as usual.
+export function seedEmbeddedData(doc = globalThis.document, pathname = globalThis.location?.pathname) {
+  const element = doc?.getElementById?.('gharone-service-data')
+  if (!element) return false
+  let payload
+  try {
+    payload = JSON.parse(element.textContent)
+  } catch {
+    return false
+  }
+  const path = payload?.path
+  if (typeof path !== 'string' || !path.startsWith('/services/') || typeof payload.version !== 'string' || !payload.data) return false
+  if (pathname?.replace(/\/$/, '') !== path) return false
+  return cache.seed(path, payload.data, {
+    version: payload.version,
+    ageSeconds: Number.isFinite(payload.ageSeconds) ? payload.ageSeconds : undefined,
+    valid: (data) => typeof data?.title === 'string',
+  })
+}
+seedEmbeddedData()
+
 export const peekPublicData = cache.peek
 
 export function prefetchPublicData(path, valid) {
