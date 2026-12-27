@@ -13,9 +13,30 @@ function unavailable(reason, upstreamStatus) {
   }, { status: 502, headers: { 'Cache-Control': 'no-store' } })
 }
 
+// Public, read-only API paths. Preview deployments set PREVIEW_READ_ONLY=true and may reach only these.
+const publicReadOnlyPaths = [
+  /^\/api\/(cache-version|catalogue|services|localities|projects|settings)$/,
+  /^\/api\/services\/[^/]+$/,
+  /^\/api\/projects\/[^/]+$/,
+  /^\/api\/media\/[^/]+$/,
+]
+
+function previewBlocked() {
+  console.error(JSON.stringify({ event: 'pages_preview_read_only_blocked' }))
+  return Response.json({
+    success: false,
+    error: { code: 'PREVIEW_READ_ONLY', message: 'This preview only serves public read-only API data.' },
+  }, { status: 403, headers: { 'Cache-Control': 'no-store' } })
+}
+
 export async function onRequest({ request, env }) {
   const incoming = new URL(request.url)
   let reason = 'public_media_fetch_failed'
+
+  if (env.PREVIEW_READ_ONLY === 'true') {
+    const readOnly = ['GET', 'HEAD'].includes(request.method)
+    if (!readOnly || !publicReadOnlyPaths.some((path) => path.test(incoming.pathname))) return previewBlocked()
+  }
 
   try {
     if (env.PUBLIC_MEDIA && ['GET', 'HEAD'].includes(request.method)

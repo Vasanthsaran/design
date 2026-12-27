@@ -145,3 +145,48 @@ test('routes only public media reads to the Worker and falls back on a missing t
   assert.equal((await read('/api/media/test?width=480')).status, 404)
   assert.equal(fetch.mock.callCount(), 2)
 })
+
+const previewEnv = { ...env, PREVIEW_READ_ONLY: 'true' }
+
+test('preview deployments forward only public read-only API paths', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ success: true, data: {} }, { headers: { 'Cache-Control': 'private, no-cache' } }))
+  const base = 'https://preview.example'
+  const allowed = [
+    ['GET', '/api/services'], ['GET', '/api/services/plumbing'], ['HEAD', '/api/settings'], ['GET', '/api/catalogue?include=services'],
+    ['GET', '/api/projects/some-project'], ['GET', '/api/cache-version'], ['GET', '/api/media/abc123'],
+  ]
+  for (const [method, path] of allowed) {
+    const response = await onRequest({ env: previewEnv, request: new Request(base + path, { method }) })
+    assert.notEqual(response.status, 403, `${method} ${path} should be allowed`)
+  }
+  assert.equal(fetch.mock.callCount(), allowed.length)
+
+  const blocked = [
+    ['POST', '/api/services/plumbing/enquiries'], ['PUT', '/api/settings'], ['DELETE', '/api/projects/x'],
+    ['GET', '/api/admin/session'], ['GET', '/api/admin/dashboard'], ['GET', '/api/enquiries'], ['GET', '/api/seo'],
+  ]
+  const before = fetch.mock.callCount()
+  for (const [method, path] of blocked) {
+    const response = await onRequest({
+      env: previewEnv,
+      request: new Request(base + path, { method, headers: method === 'POST' || method === 'PUT' ? { 'content-type': 'application/json' } : {}, body: method === 'POST' || method === 'PUT' ? '{}' : undefined }),
+    })
+    assert.equal(response.status, 403, `${method} ${path} should be blocked`)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    assert.equal((await response.json()).error.code, 'PREVIEW_READ_ONLY')
+  }
+  assert.equal(fetch.mock.callCount(), before, 'blocked requests never reach the backend')
+})
+
+test('the read-only guard applies only when PREVIEW_READ_ONLY is exactly "true"', async (t) => {
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ success: true }))
+  for (const value of [undefined, 'false', 'TRUE', '1']) {
+    const response = await onRequest({
+      env: { ...env, PREVIEW_READ_ONLY: value },
+      request: new Request('https://ghardone.example/api/admin/dashboard', { method: 'GET' }),
+    })
+    assert.notEqual(response.status, 403, `PREVIEW_READ_ONLY=${value} must not block`)
+  }
+  assert.equal(fetch.mock.callCount(), 4)
+})
