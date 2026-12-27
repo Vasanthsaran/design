@@ -191,7 +191,7 @@ function ServiceDetail({ service, preview, loading, tabs }) {
   )
 }
 
-function DetailLayout({ service, status, retry, preview = false, businessName = 'Ghar One', services = [] }) {
+function DetailLayout({ service, status, preview = false, businessName = 'Ghar One', services = [] }) {
   const uniqueServices = service ? new Map() : null
   if (uniqueServices) {
     for (const item of [service, ...services, ...(service.relatedServices ?? [])]) {
@@ -225,8 +225,6 @@ function DetailLayout({ service, status, retry, preview = false, businessName = 
         </nav>} /> : (
           <div className="detail-empty" role="status">
             <h1 className="section-heading">{title}</h1>
-            {status === 'error' && <p>This service could not be loaded. Check your connection, then try again.</p>}
-            {status === 'error' && !preview && <button type="button" className="chip-btn" onClick={retry}>Try again</button>}
             {!preview && status !== 'loading' && <a className="chip-btn" href="/services.html">Browse services</a>}
           </div>
         )}
@@ -237,11 +235,11 @@ function DetailLayout({ service, status, retry, preview = false, businessName = 
 
 function ServiceDetailPage() {
   const requestedSlug = slug?.length <= 120 ? slug : null
-  const { service, status, retry } = useServiceDetail(requestedSlug)
+  const { service, status } = useServiceDetail(requestedSlug)
   const business = useBusinessSettings()
   const { services } = useServiceCatalogue()
   return <>
-    <DetailLayout service={service} status={status} retry={retry} businessName={business.businessName} services={services} />
+    <DetailLayout service={service} status={status} businessName={business.businessName} services={services} />
     <SiteFooter business={business} responsive />
     <StickyEstimateBar business={business} serviceSlug={service?.slug ?? (status === 'loading' ? requestedSlug : undefined)} />
   </>
