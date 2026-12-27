@@ -70,10 +70,10 @@ test.describe('public cache on homepage-to-service navigation', () => {
     const state = { version: 'v-one' }
     const requests = mockApi(page, state)
     await openServiceFromHome(page)
-    // Age the stored version record past the one-minute window.
+    // Age the stored version record past the 15-minute settings window; catalogue data is still inside its two hours.
     await page.evaluate(() => {
       const record = JSON.parse(localStorage.getItem('gharone:public-version'))
-      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - 120_000 }))
+      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - 16 * 60 * 1000 }))
     })
     let release
     state.hold = new Promise((resolve) => { release = resolve })
@@ -96,7 +96,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     await openServiceFromHome(page)
     await page.evaluate(() => {
       const record = JSON.parse(localStorage.getItem('gharone:public-version'))
-      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - 120_000 }))
+      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - (2 * 60 * 60 + 60) * 1000 }))
     })
     state.version = 'v-two'
     await page.goto('/')
@@ -117,7 +117,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     await openServiceFromHome(page)
     await page.evaluate(() => {
       const record = JSON.parse(localStorage.getItem('gharone:public-version'))
-      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - 120_000 }))
+      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - (2 * 60 * 60 + 60) * 1000 }))
     })
     state.version = 'v-two'
     state.gone = true
@@ -135,7 +135,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     await openServiceFromHome(page)
     await page.evaluate(() => {
       const record = JSON.parse(localStorage.getItem('gharone:public-version'))
-      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - 120_000 }))
+      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - (2 * 60 * 60 + 60) * 1000 }))
     })
     state.version = 'v-two'
     state.title = 'Gutter Cleaning Revised'
@@ -154,7 +154,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     await openServiceFromHome(page)
     await page.evaluate(() => {
       const record = JSON.parse(localStorage.getItem('gharone:public-version'))
-      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - 120_000 }))
+      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - 16 * 60 * 1000 }))
     })
     state.failCheck = true
     requests.length = 0
@@ -172,13 +172,25 @@ test.describe('public cache on homepage-to-service navigation', () => {
     expect(pageErrors).toEqual([])
   })
 
-  test('a record checked 59 seconds ago is still fresh and one checked 61 seconds ago is not', async ({ page }) => {
+  test('a record confirmed 119 minutes ago is still fresh, and one past two hours is no longer shown', async ({ page }) => {
     const state = { version: 'v-one' }
     const requests = mockApi(page, state)
     await openServiceFromHome(page)
     await page.evaluate(() => {
       const record = JSON.parse(localStorage.getItem('gharone:public-version'))
-      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - 59_000 }))
+      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - 119 * 60 * 1000 }))
+    })
+    requests.length = 0
+    await page.goto('/')
+    await page.locator('#services a[href="/services/plumbing"]').first().waitFor()
+    await page.locator('a[href="/services/plumbing"]').first().click()
+    await page.waitForFunction(() => document.body.innerText.includes('Water Tank Cleaning'))
+    await page.waitForLoadState('networkidle')
+    // Inside the two-hour window the service list and detail are not requested again; projects were never stored in this test.
+    expect(requests.filter((path) => path === '/api/services' || path.startsWith('/api/services/')).length).toBe(0)
+    await page.evaluate(() => {
+      const record = JSON.parse(localStorage.getItem('gharone:public-version'))
+      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - (2 * 60 + 1) * 60 * 1000 }))
     })
     requests.length = 0
     await page.goto('/')
@@ -187,17 +199,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     await page.waitForFunction(() => document.body.innerText.includes('Water Tank Cleaning'))
     await page.waitForLoadState('networkidle')
     expect(apiCalls(requests, '/api/cache-version')).toBe(0)
-    await page.evaluate(() => {
-      const record = JSON.parse(localStorage.getItem('gharone:public-version'))
-      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - 61_000 }))
-    })
-    requests.length = 0
-    await page.goto('/')
-    await page.locator('#services a[href="/services/plumbing"]').first().waitFor()
-    await page.locator('a[href="/services/plumbing"]').first().click()
-    await page.waitForFunction(() => document.body.innerText.includes('Water Tank Cleaning'))
-    await page.waitForLoadState('networkidle')
-    expect(apiCalls(requests, '/api/cache-version')).toBe(1)
+    expect(requests.some((path) => path.startsWith('/api/catalogue'))).toBe(true)
   })
 
   test('a version adopted in one tab is visible to another open tab, which drops its old entries on focus', async ({ context }) => {
@@ -209,7 +211,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     await openServiceFromHome(first)
     await first.evaluate(() => {
       const record = JSON.parse(localStorage.getItem('gharone:public-version'))
-      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - 120_000 }))
+      localStorage.setItem('gharone:public-version', JSON.stringify({ ...record, checkedAt: Date.now() - (2 * 60 * 60 + 60) * 1000 }))
     })
     state.version = 'v-two'
     // The second tab revalidates and adopts the new version in the shared storage.

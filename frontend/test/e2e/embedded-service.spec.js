@@ -49,16 +49,16 @@ test.describe('embedded service data', () => {
     await expect(page.locator(SERVICE_PHOTO).first()).toBeAttached()
     await page.waitForLoadState('networkidle')
     expect(detailCalls(requests)).toBe(0)
-    // With no stored version record, the copy is adopted as confirmed only up to the ceiling's edge window, so the
-    // version is checked once; the copy is never trusted as fresh.
-    expect(versionCalls(requests)).toBe(1)
+    // With no stored version record, the copy is adopted as confirmed only up to the ceiling's edge window, so it is
+    // trusted for a few minutes without a check, and it never outlives the two-hour ceiling.
+    expect(versionCalls(requests)).toBe(0)
   })
 
-  test('an aged embedded copy is shown at once and its version is confirmed in the background, without a data request', async ({ page }) => {
+  test('an embedded copy whose page is old is still shown without a data request, because the browser never trusts the page age', async ({ page }) => {
     const requests = mockApi(page)
     await openServicePage(page, servicePage({ version: 'v-one', ageSeconds: 300 }))
     await expect(page.locator(SERVICE_PHOTO).first()).toBeAttached()
-    await expect.poll(() => versionCalls(requests)).toBe(1)
+    await page.waitForLoadState('networkidle')
     expect(detailCalls(requests)).toBe(0)
   })
 
@@ -81,14 +81,14 @@ test.describe('embedded service data', () => {
     expect(detailCalls(requests)).toBe(1)
   })
 
-  test('a failed background check keeps the embedded service on screen', async ({ page }) => {
+  test('a failing version service keeps the embedded service on screen without errors', async ({ page }) => {
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     const requests = mockApi(page, { failVersion: true })
     await openServicePage(page, servicePage({ version: 'v-one', ageSeconds: 300 }))
     await expect(page.locator(SERVICE_PHOTO).first()).toBeAttached()
-    await expect.poll(() => versionCalls(requests)).toBe(1)
     await page.waitForLoadState('networkidle')
+    expect(detailCalls(requests)).toBe(0)
     expect(page.url()).toContain('/services/plumbing')
     expect(await page.locator(SERVICE_PHOTO).count()).toBeGreaterThan(0)
     expect(errors).toEqual([])

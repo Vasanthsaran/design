@@ -1,13 +1,17 @@
 const interval = 60_000
-const defaultPublicFreshMs = 60_000
+// Catalogue data is trusted for two hours after its version was last confirmed. Nothing polls during that time.
+const defaultPublicFreshMs = 2 * 60 * 60 * 1000
+// Business settings (contact details) are confirmed at most every 15 minutes, on use.
+const contactFreshMs = 15 * 60 * 1000
+const contactPath = '/settings'
 const publicPrefix = 'gharone:public-cache:'
 const versionKey = 'gharone:public-version'
 const changeKey = 'gharone:cache-change'
 const entryLimit = 64
 const retryMs = 30_000
 // Hard ceiling for showing stored public data: after this long without a successful version check, stored copies are
-// not shown, so a failed background check can never keep outdated content on screen indefinitely.
-const maxStaleMs = 60 * 60 * 1000
+// not shown, so repeated failures can never keep outdated content on screen longer than the accepted two hours.
+const maxStaleMs = 2 * 60 * 60 * 1000
 // Embedded pages may sit in the edge cache this long (s-maxage=300), which the browser cannot see.
 const embeddedEdgeMs = 5 * 60 * 1000
 
@@ -114,9 +118,23 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
     }
   }
 
-  function isFresh() {
+  function isFresh(windowMs = freshMs) {
     const age = now() - verifiedAt
-    return version !== undefined && age >= 0 && age < freshMs
+    return version !== undefined && age >= 0 && age < windowMs
+  }
+
+  // Settings are confirmed on a shorter window than catalogue data; the version record is shared by every component.
+  function windowFor(path) {
+    return path === contactPath ? Math.min(contactFreshMs, freshMs) : freshMs
+  }
+
+  // Another tab may have confirmed or adopted a version since this one last looked. Its newer record is used here, so
+  // tabs share one confirmation instead of each checking.
+  function syncRecord() {
+    const record = readVersionRecord()
+    if (!record || record.checkedAt <= verifiedAt) return
+    if (record.version === version) verifiedAt = record.checkedAt
+    else adoptPublicVersion(record.version, record.checkedAt)
   }
 
   function invalidate() {
@@ -169,7 +187,7 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
   }
 
   function peek(path, valid = () => true) {
-    // Past the one-hour ceiling nothing is shown, not even on first paint.
+    // Past the ceiling nothing is shown, not even on first paint.
     if (scope === 'public' && now() - verifiedAt >= maxStaleMs) return undefined
     const data = entries.get(path)
     if (data !== undefined && valid(data)) return data
@@ -219,9 +237,10 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
   }
 
   // Background check for public data. Concurrent callers share one request, and fresh versions are not re-checked.
-  function revalidate() {
+  function revalidate(path = '') {
+    syncRecord()
     // Without a known version there is nothing to confirm: the next read fetches data, which carries its version.
-    if (version === undefined || isFresh()) return
+    if (version === undefined || isFresh(windowFor(path))) return
     if (typeof document !== 'undefined' && document.hidden) return
     // After a failed check, wait before trying again so an offline visitor does not send a request per read.
     if (now() - failedAt < retryMs) return
@@ -229,17 +248,18 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
   }
 
   async function readPublic(path, { force, valid }) {
+    syncRecord()
     const confirmedRecently = now() - verifiedAt < maxStaleMs
     if (!force && version !== undefined && confirmedRecently) {
       const memory = entries.get(path)
       if (memory !== undefined && valid(memory)) {
-        revalidate()
+        revalidate(path)
         return memory
       }
       const cached = readPublicEntry(publicPrefix + version + ':' + path, valid)
       if (cached !== undefined) {
         remember(entries, path, cached)
-        revalidate()
+        revalidate(path)
         return cached
       }
     }
@@ -365,28 +385,22 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
     }
   }
 
-  // Public: one check for all components. The timer runs only while the tab is visible, and a check happens
-  // only when the version is no longer fresh.
+  // Public: no timer. A check happens only when a visitor uses the page (focus, page show, or the tab becoming
+  // visible), and only when the stored version is no longer fresh for that data.
   function watchPublic() {
-    let timer
     const check = () => { if (!document.hidden) revalidate() }
-    const start = () => { if (timer === undefined && !document.hidden) timer = setInterval(check, interval) }
-    const stop = () => { clearInterval(timer); timer = undefined }
     const onVisibility = () => {
-      if (document.hidden) { stop(); return }
-      start()
+      if (document.hidden) return
       check()
       if (pendingRefresh) {
         pendingRefresh = false
         for (const listener of listeners) listener(false)
       }
     }
-    start()
     window.addEventListener('focus', check)
     window.addEventListener('pageshow', check)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
-      stop()
       window.removeEventListener('focus', check)
       window.removeEventListener('pageshow', check)
       document.removeEventListener('visibilitychange', onVisibility)
