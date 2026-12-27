@@ -43,13 +43,15 @@ async function openServicePage(page, html) {
 test.describe('embedded service data', () => {
   test.use({ reducedMotion: 'reduce' })
 
-  test('a fresh embedded copy shows the service with no data or version request', async ({ page }) => {
+  test('a first visit shows the embedded service with no data request, and confirms its version once in the background', async ({ page }) => {
     const requests = mockApi(page)
     await openServicePage(page, servicePage({ version: 'v-one', ageSeconds: 10 }))
     await expect(page.locator(SERVICE_PHOTO).first()).toBeAttached()
     await page.waitForLoadState('networkidle')
     expect(detailCalls(requests)).toBe(0)
-    expect(versionCalls(requests)).toBe(0)
+    // With no stored version record, the copy is adopted as confirmed only up to the ceiling's edge window, so the
+    // version is checked once; the copy is never trusted as fresh.
+    expect(versionCalls(requests)).toBe(1)
   })
 
   test('an aged embedded copy is shown at once and its version is confirmed in the background, without a data request', async ({ page }) => {

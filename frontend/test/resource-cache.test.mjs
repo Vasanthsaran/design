@@ -67,6 +67,8 @@ test('public snapshots are available before revalidation and removed on invalida
   const storage = browser(t)
   const key = 'gharone:public-cache:old:/services'
   storage.setItem(key, JSON.stringify([{ title: 'Old service' }]))
+  // Confirmed 30 minutes ago: within the one-hour ceiling, so the stored copy is shown before revalidation.
+  storage.setItem('gharone:public-version', JSON.stringify({ version: 'old', checkedAt: Date.now() - 30 * 60 * 1000 }))
   const cache = createResourceCache('public')
   const fetch = t.mock.method(globalThis, 'fetch', async (url) => {
     if (url.endsWith('/cache-version')) return payload('new')
@@ -75,8 +77,9 @@ test('public snapshots are available before revalidation and removed on invalida
   assert.deepEqual(cache.peek('/services', Array.isArray), [{ title: 'Old service' }])
   assert.equal(fetch.mock.callCount(), 0)
   assert.equal(createResourceCache('admin').peek('/services', Array.isArray), undefined)
+  assert.deepEqual(await cache.read('/services'), [{ title: 'Old service' }], 'the stored copy is shown before revalidation')
+  await settle(() => storage.getItem(key) === null)
   assert.deepEqual(await cache.read('/services'), [{ title: 'Current service' }])
-  assert.equal(storage.getItem(key), null)
   assert.deepEqual(cache.peek('/services', Array.isArray), [{ title: 'Current service' }])
   notifyCacheChange(['public'])
   assert.equal(cache.peek('/services', Array.isArray), undefined)
@@ -525,7 +528,7 @@ test('embedded data for a version other than the one this browser confirmed is n
   assert.deepEqual(await cache.read('/services/plumbing'), { title: 'Network plumbing' })
 })
 
-test('embedded data on a browser with no version adopts it, dated from its age, so it is not treated as fresh', async (t) => {
+test('embedded data on a browser with no version is adopted with a bounded confirmation time', async (t) => {
   const storage = browser(t)
   let clock = 5_000_000
   let checks = 0
@@ -536,7 +539,7 @@ test('embedded data on a browser with no version adopts it, dated from its age, 
   const cache = createResourceCache('public', { freshMs: 60_000, now: () => clock })
   assert.equal(cache.seed('/services/plumbing', { title: 'Embedded' }, { version: 'v1', ageSeconds: 200 }), true)
   const record = JSON.parse(storage['gharone:public-version'])
-  assert.equal(record.checkedAt, clock - 201_000, 'age plus the margin is subtracted, never added')
+  assert.equal(record.checkedAt, clock - (60 * 60 * 1000 - 5 * 60 * 1000), 'an adopted copy can outlive the ceiling by at most the embedded page window')
   assert.deepEqual(await cache.read('/services/plumbing'), { title: 'Embedded' })
   await settle(() => checks === 1)
 })
@@ -587,4 +590,25 @@ test('stored public data is not shown after an hour without a successful version
   clock += 2 * 60 * 1000
   await cache.read('/settings').catch(() => {})
   assert.equal(reads, before + 1)
+})
+
+test('an embedded copy never moves the confirmation time forward', async (t) => {
+  const storage = browser(t)
+  let clock = 10_000_000
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('no request expected') })
+  storage.setItem('gharone:public-version', JSON.stringify({ version: 'v1', checkedAt: clock - 500_000 }))
+  const cache = createResourceCache('public', { freshMs: 60_000, now: () => clock })
+  // A copy claiming to be 10 s old must not confirm the version for the 500 s since the last real check.
+  assert.equal(cache.seed('/services/plumbing', { title: 'Embedded' }, { version: 'v1', ageSeconds: 10 }), true)
+  assert.equal(JSON.parse(storage.getItem('gharone:public-version')).checkedAt, clock - 500_000)
+})
+
+test('stored public data is not shown past the one-hour ceiling, even before a read', async (t) => {
+  const storage = browser(t)
+  const clock = 20_000_000
+  t.mock.method(globalThis, 'fetch', async () => { throw new Error('no request expected') })
+  storage.setItem('gharone:public-version', JSON.stringify({ version: 'v1', checkedAt: clock - 2 * 60 * 60 * 1000 }))
+  storage.setItem('gharone:public-cache:v1:/services/plumbing', JSON.stringify({ title: 'Stale' }))
+  const cache = createResourceCache('public', { freshMs: 60_000, now: () => clock })
+  assert.equal(cache.peek('/services/plumbing'), undefined)
 })

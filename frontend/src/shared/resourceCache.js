@@ -5,11 +5,11 @@ const versionKey = 'gharone:public-version'
 const changeKey = 'gharone:cache-change'
 const entryLimit = 64
 const retryMs = 30_000
-// Extra seconds subtracted from an embedded copy's age, covering the time its page took to arrive.
-const seedMarginSeconds = 1
 // Hard ceiling for showing stored public data: after this long without a successful version check, stored copies are
 // not shown, so a failed background check can never keep outdated content on screen indefinitely.
 const maxStaleMs = 60 * 60 * 1000
+// Embedded pages may sit in the edge cache this long (s-maxage=300), which the browser cannot see.
+const embeddedEdgeMs = 5 * 60 * 1000
 
 // How long a checked public cache version is trusted before the next check. Configurable at build time.
 export function publicFreshMs() {
@@ -169,6 +169,8 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
   }
 
   function peek(path, valid = () => true) {
+    // Past the one-hour ceiling nothing is shown, not even on first paint.
+    if (scope === 'public' && now() - verifiedAt >= maxStaleMs) return undefined
     const data = entries.get(path)
     if (data !== undefined && valid(data)) return data
     if (scope === 'admin') {
@@ -283,17 +285,16 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
     throw new Error('The data changed while loading. Try again.')
   }
 
-  // Seeds a public entry from data embedded in the server-rendered page. It is used only when its version is the one
-  // this browser has confirmed, or when the browser has no version yet. Its freshness is the time it was produced
-  // (its age, plus a safety margin for transfer), so embedding never extends how long the data can be trusted.
-  // Without an age, the data is treated as stale and is confirmed in the background.
-  function seedPublic(path, data, { version: seeded, ageSeconds, valid = () => true }) {
+  // Seeds a public entry from data embedded in the server-rendered page. The copy is always shown at once and always
+  // confirmed in the background: the page's own age cannot be trusted, because the HTML can sit in an edge cache after
+  // the data was read. A seed never extends a confirmation, and it is used only when its version is the one this
+  // browser has confirmed, or when the browser has no version yet.
+  function seedPublic(path, data, { version: seeded, valid = () => true }) {
     if (scope !== 'public' || typeof seeded !== 'string' || !seeded || !valid(data)) return false
-    // With no known age, the copy is dated just past the freshness window: shown at once, then checked.
-    const checkedAt = Number.isFinite(ageSeconds) ? now() - (ageSeconds + seedMarginSeconds) * 1000 : now() - freshMs - 1000
-    if (version === undefined) adoptPublicVersion(seeded, checkedAt)
+    // With no confirmed version, the copy is adopted as confirmed no earlier than the edge window before the ceiling,
+    // so a failing check can keep it on screen for at most the embedded-page window beyond the normal freshness.
+    if (version === undefined) adoptPublicVersion(seeded, now() - maxStaleMs + embeddedEdgeMs)
     else if (seeded !== version) return false
-    else if (checkedAt > verifiedAt) confirmPublicVersion(checkedAt)
     remember(entries, path, data)
     try {
       localStorage.setItem(publicPrefix + seeded + ':' + path, JSON.stringify(data))
