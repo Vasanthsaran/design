@@ -1,7 +1,7 @@
 // Request handlers for crawlable service, project, localized and sitemap responses on Cloudflare Pages.
 // They read public catalogue data from the Render API through the same proxy secret as functions/api.
 import { LOCALES, localeEnabled, strings } from './i18n.js'
-import { PREVIEW_UPSTREAM_ORIGIN, isPreviewReadOnly, isPublicReadOnlyRequest } from './preview-public-api.js'
+import { PREVIEW_UPSTREAM_ORIGIN, isPreviewReadOnly, isPublicReadOnlyRequest, serverEnvFor } from './preview-public-api.js'
 import {
   BRAND_FALLBACK, DEFAULT_SITE_ORIGIN, applyShell, breadcrumbs, clean, escapeHtml, indexablePages, isServiceSlug,
   jsonForScript, normaliseService, pageHead, projectTitle, serviceAlternates, serviceBody, serviceDescription,
@@ -166,7 +166,7 @@ async function unavailableDetail({ request, env, shellPath, label, brand, site }
 // Wrap every handler so a missing shell or bad configuration becomes a 503 rather than an uncaught error.
 const guarded = (handler) => async (context) => {
   try {
-    return await handler(context)
+    return await handler({ ...context, env: serverEnvFor(context.env, context.request) })
   } catch {
     return unavailableResponse()
   }

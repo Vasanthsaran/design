@@ -1,4 +1,4 @@
-import { PREVIEW_UPSTREAM_ORIGIN, isPreviewReadOnly, isPublicReadOnlyRequest } from '../../shared/preview-public-api.js'
+import { PREVIEW_UPSTREAM_ORIGIN, isPreviewReadOnly, isPublicReadOnlyRequest, serverEnvFor } from '../../shared/preview-public-api.js'
 
 const requestHeaders = new Set([
   'accept', 'authorization', 'cache-control', 'content-type', 'content-encoding', 'cookie', 'origin', 'pragma',
@@ -44,7 +44,8 @@ async function previewRequest(request, incoming) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export async function onRequest({ request, env }) {
+export async function onRequest({ request, env: bindings }) {
+  const env = serverEnvFor(bindings, request)
   const incoming = new URL(request.url)
   let reason = 'public_media_fetch_failed'
 
