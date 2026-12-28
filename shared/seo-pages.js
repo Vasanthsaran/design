@@ -1,6 +1,7 @@
 // Request handlers for crawlable service, project, localized and sitemap responses on Cloudflare Pages.
 // They read public catalogue data from the Render API through the same proxy secret as functions/api.
 import { LOCALES, localeEnabled, strings } from './i18n.js'
+import { sortServices } from './service-order.js'
 import { PREVIEW_UPSTREAM_ORIGIN, isPreviewReadOnly, isPublicReadOnlyRequest, serverEnvFor } from './preview-public-api.js'
 import {
   BRAND_FALLBACK, DEFAULT_SITE_ORIGIN, applyShell, breadcrumbs, clean, escapeHtml, indexablePages, isServiceSlug,
@@ -280,9 +281,9 @@ async function renderLocalizedListing({ request, env, locale, kind, site, brand 
   const t = strings(locale)
   const prefix = `/${locale}`
   const result = await fetchPublicJson(env, '/api/services')
-  const services = (result.found && Array.isArray(result.data) ? result.data : [])
+  const services = sortServices((result.found && Array.isArray(result.data) ? result.data : [])
     .map(normaliseService)
-    .filter((item) => isServiceSlug(item.slug) && item.seo.indexable)
+    .filter((item) => isServiceSlug(item.slug) && item.seo.indexable))
   const cards = services.filter((item) => item.locales.includes(locale))
   const canonical = kind === 'home' ? `${site}${prefix}/` : `${site}${prefix}/services`
   const list = cards.length

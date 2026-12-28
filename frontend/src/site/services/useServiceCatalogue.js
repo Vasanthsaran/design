@@ -1,3 +1,5 @@
+import { useMemo } from 'react'
+import { sortServices } from '../../../../shared/service-order.js'
 import { peekPublicData, prefetchPublicData, usePublicData } from '../shared/publicCache.js'
 
 const emptyCatalogue = []
@@ -15,7 +17,8 @@ export function prefetchService(event) {
 }
 
 export function useServiceCatalogue() {
-  const { data: services = emptyCatalogue, status, retry } = usePublicData('/services', Array.isArray)
+  const { data, status, retry } = usePublicData('/services', Array.isArray)
+  const services = useMemo(() => (data ? sortServices(data) : emptyCatalogue), [data])
   return { services, status, retry }
 }
 
