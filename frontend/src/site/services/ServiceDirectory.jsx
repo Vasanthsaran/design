@@ -9,6 +9,8 @@ import SiteFooter from '../shared/SiteFooter.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
 import DetailTopbar from '../shared/DetailTopbar.jsx'
 import './premium-directory.css'
+import './service-card-loading.css'
+import { openServiceCard } from './serviceCardNavigation.js'
 
 function ServiceDirectory() {
   const { services, status, retry } = useServiceCatalogue()
@@ -35,7 +37,7 @@ function ServiceDirectory() {
           {services.map((s) => <a key={s.serviceId} href={`#${s.slug}`}><ServiceIcon name={serviceIcon(s.slug)} />{s.title}</a>)}
         </nav>
         <div className="premium-directory-grid">
-          {services.map((s) => <a key={s.serviceId} id={s.slug} className="premium-directory-card" href={serviceUrl(s.slug)} onPointerEnter={prefetchService} onFocus={prefetchService}>
+          {services.map((s) => <a key={s.serviceId} id={s.slug} className="premium-directory-card" href={serviceUrl(s.slug)} onClick={openServiceCard} onPointerEnter={prefetchService} onFocus={prefetchService}>
             <ServicePhoto service={s} />
             <div className="directory-card-copy"><ServiceIcon name={serviceIcon(s.slug)} /><h2>{s.title}</h2><p>{s.summary}</p><span>Explore service <span aria-hidden="true">→</span></span></div>
           </a>)}

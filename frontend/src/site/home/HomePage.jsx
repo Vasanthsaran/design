@@ -12,6 +12,8 @@ import { useScrollReveal } from '../shared/useScrollReveal.js'
 import { ProjectProcess, RecentWork, useRecentProjects } from './HomeProjectSections.jsx'
 import '../shared/site-theme.css'
 import '../services/service-catalogue.css'
+import '../services/service-card-loading.css'
+import { openServiceCard } from '../services/serviceCardNavigation.js'
 import './home-page.css'
 import './home-editorial.css'
 import './home-project-sections.css'
@@ -104,7 +106,7 @@ export default function HomePage() {
         </nav>
         <div className="editorial-hero-inner editorial-frame">
           <div className="editorial-hero-copy">
-            <p className="editorial-kicker">All your 🏠 needs at one place.</p>
+            <p className="editorial-kicker">One solution for your 🏠 needs at one place.</p>
             <h1>Beautiful Spaces. Exceptional Craftsmanship.</h1>
             <p className="editorial-hero-description">Construction ,Interiors &amp; Home solutions</p>
             <div className="editorial-actions">
@@ -125,7 +127,7 @@ export default function HomePage() {
             {status === 'error' ? <RetryNotice message="Services are temporarily unavailable. Check your connection, then try again." onRetry={retry} /> : message && <p role="status">{message}</p>}
             <div className="recent-grid" aria-busy={status === 'loading'}>
               {services.map((service) => (
-                <a key={service.serviceId} href={serviceUrl(service.slug)} onPointerEnter={prefetchService} onFocus={prefetchService} className="project-card reveal-card" data-reveal>
+                <a key={service.serviceId} href={serviceUrl(service.slug)} onClick={openServiceCard} onPointerEnter={prefetchService} onFocus={prefetchService} className="project-card reveal-card" data-reveal>
                   <ServicePhoto service={service} />
                   <div className="home-service-caption">
                     <h3 className="home-service-title">

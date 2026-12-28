@@ -1,0 +1,37 @@
+/* Service card loading: a small olive ring centred on the card that was opened. Pointer clicks are ignored while it shows. */
+.project-card.is-opening,
+.premium-directory-card.is-opening {
+  position: relative;
+  pointer-events: none;
+}
+
+.project-card.is-opening::after,
+.premium-directory-card.is-opening::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  box-sizing: border-box;
+  border: 3px solid rgba(86, 99, 46, 0.2);
+  border-top-color: #56632e;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 10px rgba(41, 34, 27, 0.16);
+  animation: service-card-spin 0.8s linear infinite;
+}
+
+@keyframes service-card-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-card.is-opening::after,
+  .premium-directory-card.is-opening::after {
+    animation: none;
+    border-right-color: #56632e;
+  }
+}
