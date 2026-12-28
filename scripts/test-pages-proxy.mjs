@@ -271,3 +271,76 @@ test('preview rejects malformed, encoded and traversal paths before any request 
   }
   assert.equal(fetch.mock.callCount(), valid.length)
 })
+
+// Regression: PREVIEW_READ_ONLY=true on the production hostname sent production requests to gharone.in, which runs the
+// same flag. Requests looped (Cloudflare error 1019) and writes returned 403. The flag is now ignored on production hostnames.
+test('the preview flag is ignored on production hostnames, which keep their own origin and secret', async (t) => {
+  const log = t.mock.method(console, 'error', () => {})
+  const fetch = t.mock.method(globalThis, 'fetch', async (forwarded) => {
+    assert.equal(forwarded.url, 'https://ghardone-origin.example/api/services/plumbing/enquiries')
+    assert.equal(forwarded.headers.get('x-gharone-proxy-secret'), env.PAGES_PROXY_SECRET)
+    return Response.json({ success: true, data: {} })
+  })
+  const hosts = ['gharone.in', 'www.gharone.in', 'gharone.pages.dev', 'GHARONE.IN', 'gharone.in.']
+  for (const host of hosts) {
+    const response = await onRequest({
+      env: previewEnv,
+      request: new Request(`https://${host}/api/services/plumbing/enquiries`, {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}',
+      }),
+    })
+    assert.equal(response.status, 200, `${host} must ignore PREVIEW_READ_ONLY`)
+  }
+  assert.equal(fetch.mock.callCount(), hosts.length)
+  assert.equal(JSON.parse(log.mock.calls[0].arguments[0]).event, 'pages_preview_flag_ignored')
+})
+
+test('the preview flag stays active on every other hostname, including lookalikes', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ success: true, data: {} }))
+  const hosts = ['abc123.gharone.pages.dev', 'prototype-embedded-service-data.gharone.pages.dev', 'staging.gharone.in', 'gharone.in.evil.example', 'preview.example']
+  for (const host of hosts) {
+    const response = await onRequest({ env: previewEnv, request: new Request(`https://${host}/api/admin/dashboard`, { method: 'POST', body: '{}' }) })
+    assert.equal(response.status, 403, `${host} must stay read-only`)
+    assert.equal((await response.json()).error.code, 'PREVIEW_READ_ONLY')
+  }
+  assert.equal(fetch.mock.callCount(), 0, 'blocked requests never reach the backend')
+})
+
+// A production hostname with the flag and no secret reports the production configuration error, and never falls back to preview.
+test('a misconfigured production hostname reports its own configuration error and never enters preview mode', async (t) => {
+  const log = t.mock.method(console, 'error', () => {})
+  const fetch = t.mock.method(globalThis, 'fetch', async () => new Response('{}'))
+  const response = await onRequest({
+    env: { RENDER_API_ORIGIN: env.RENDER_API_ORIGIN, PREVIEW_READ_ONLY: 'true' },
+    request: new Request('https://gharone.in/api/services'),
+  })
+  assert.equal(response.status, 502)
+  assert.equal((await response.json()).error.code, 'API_UNAVAILABLE')
+  assert.deepEqual(JSON.parse(log.mock.calls.at(-1).arguments[0]), { event: 'pages_api_unavailable', reason: 'proxy_secret_missing' })
+  assert.equal(fetch.mock.callCount(), 0)
+})
+
+test('the SEO renderer on a production hostname uses the Render origin and secret, not the public site', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url.toString(), 'https://ghardone-origin.example/api/catalogue?include=services,projects')
+    assert.equal(options.headers['X-Gharone-Proxy-Secret'], env.PAGES_PROXY_SECRET)
+    return Response.json({ success: true, data: { services: [], projects: [] } }, { headers: { 'X-Cache-Version': 'v1' } })
+  })
+  const { renderSitemap } = await import('../shared/seo-pages.js')
+  const response = await renderSitemap({ request: new Request('https://gharone.in/sitemap.xml'), env: previewEnv })
+  assert.equal(response.status, 200)
+  assert.equal(fetch.mock.callCount(), 1)
+})
+
+test('serverEnvFor removes the flag only for production hostnames', async (t) => {
+  t.mock.method(console, 'error', () => {})
+  const { serverEnvFor } = await import('../shared/preview-public-api.js')
+  const production = serverEnvFor(previewEnv, new Request('https://gharone.in/'))
+  assert.equal(production.PREVIEW_READ_ONLY, undefined)
+  assert.equal(production.PAGES_PROXY_SECRET, previewEnv.PAGES_PROXY_SECRET)
+  assert.equal(serverEnvFor(previewEnv, new Request('https://abc.gharone.pages.dev/')).PREVIEW_READ_ONLY, 'true')
+  assert.equal(serverEnvFor(previewEnv, undefined).PREVIEW_READ_ONLY, 'true')
+  assert.equal(serverEnvFor(env, new Request('https://gharone.in/')), env, 'environments without the flag are returned unchanged')
+})
