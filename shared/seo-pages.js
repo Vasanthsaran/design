@@ -1,9 +1,10 @@
 // Request handlers for crawlable service, project, localized and sitemap responses on Cloudflare Pages.
 // They read public catalogue data from the Render API through the same proxy secret as functions/api.
 import { LOCALES, localeEnabled, strings } from './i18n.js'
+import { PREVIEW_UPSTREAM_ORIGIN, isPreviewReadOnly, isPublicReadOnlyRequest } from './preview-public-api.js'
 import {
   BRAND_FALLBACK, DEFAULT_SITE_ORIGIN, applyShell, breadcrumbs, clean, escapeHtml, indexablePages, isServiceSlug,
-  normaliseService, pageHead, projectTitle, serviceAlternates, serviceBody, serviceDescription,
+  jsonForScript, normaliseService, pageHead, projectTitle, serviceAlternates, serviceBody, serviceDescription,
   serviceStructuredData, serviceTitle, siteOrigin, sitemapXml, truncate,
 } from './seo.js'
 
@@ -18,6 +19,8 @@ const CACHE_SECONDS = 300
 const NOT_FOUND_CACHE_SECONDS = 60
 
 function upstreamConfig(env) {
+  // Preview deployments read through the public site, with no proxy secret and no direct backend origin.
+  if (isPreviewReadOnly(env)) return { origin: PREVIEW_UPSTREAM_ORIGIN, secret: undefined }
   const origin = env.RENDER_API_ORIGIN
   const secret = env.PAGES_PROXY_SECRET
   if (!origin || !secret || !/^[a-f0-9]{64}$/.test(secret)) throw new ConfigError('proxy_not_configured')
@@ -32,10 +35,13 @@ function upstreamConfig(env) {
 // Returns { found: false } for a 404 and { found: true, data } for a successful envelope.
 export async function fetchPublicJson(env, path, { cacheSeconds = CACHE_SECONDS } = {}) {
   const { origin, secret } = upstreamConfig(env)
+  if (isPreviewReadOnly(env) && !isPublicReadOnlyRequest('GET', new URL(path, origin).pathname)) throw new UpstreamError('preview_path_blocked')
+  const headers = { Accept: 'application/json' }
+  if (secret) headers['X-Gharone-Proxy-Secret'] = secret
   let response
   try {
     response = await fetch(new URL(path, origin), {
-      headers: { Accept: 'application/json', 'X-Gharone-Proxy-Secret': secret },
+      headers,
       redirect: 'manual',
       cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': cacheSeconds, 404: NOT_FOUND_CACHE_SECONDS, '400-599': 0 } },
     })
@@ -51,7 +57,10 @@ export async function fetchPublicJson(env, path, { cacheSeconds = CACHE_SECONDS 
     throw new UpstreamError('invalid_json')
   }
   if (body?.success !== true || body.data === undefined) throw new UpstreamError('bad_envelope')
-  return { found: true, data: body.data }
+  // The version the data was produced under, and how long the proxy has held this copy, when the origin reports them.
+  const version = response.headers.get('X-Cache-Version') || undefined
+  const age = Number(response.headers.get('Age'))
+  return { found: true, data: body.data, version, ageSeconds: Number.isFinite(age) && age >= 0 ? age : undefined }
 }
 
 async function loadSettings(env) {
@@ -206,8 +215,16 @@ export const renderServicePage = guarded(async ({ request, env }) => {
     alternates: serviceAlternates(site, slug, enabledLocales(service.locales)),
   })
   const body = serviceBody({ service, origin: site, brand, canonical, description, localities })
-  return renderShell({ request, env, shellPath: SERVICE_SHELL, status: 200, head, body, robots })
+  // The same public detail the browser would request next, labelled with its version and age, so the page can show
+  // it at once and check the version in the background. Only what this endpoint already makes public is included.
+  const embedded = detail.version ? serviceDataScript({ path: `/services/${slug}`, version: detail.version, ageSeconds: detail.ageSeconds, data: detail.data }) : ''
+  return renderShell({ request, env, shellPath: SERVICE_SHELL, status: 200, head: head + embedded, body, robots })
 })
+
+export const SERVICE_DATA_ID = 'gharone-service-data'
+export function serviceDataScript(payload) {
+  return `<script type="application/json" id="${SERVICE_DATA_ID}">${jsonForScript(payload)}</script>`
+}
 
 // Localized service page, e.g. /te/services/plumbing. It is published only while the locale is approved
 // and the translation is published and matches the current English revision; otherwise it is a 404.

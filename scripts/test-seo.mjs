@@ -514,3 +514,47 @@ test('locale Functions are read-only and stay 404 while a locale is pending revi
   }
 })
 
+
+const versioned = (data, headers = {}) => new Response(JSON.stringify({ success: true, data }), {
+  headers: { 'Content-Type': 'application/json', ...headers },
+})
+const embeddedPayload = (html) => {
+  const match = html.match(/<script type="application\/json" id="gharone-service-data">([\s\S]*?)<\/script>/)
+  return match && JSON.parse(match[1])
+}
+
+test('the service page embeds the same public detail with its version and age, and nothing else', async (t) => {
+  const hostile = { ...service, title: 'Plumbing </script><script>alert(1)</script> \u2028 & <!--', faqs: [['q', '</script>']] }
+  withFetch(t, {
+    '/api/services/plumbing': () => versioned(hostile, { 'X-Cache-Version': 'v-42', Age: '42' }),
+    '/api/settings': () => envelope({ businessName: 'Ghar One' }),
+  })
+  const html = await (await renderServicePage({ request: new Request('https://gharone.in/services/plumbing'), env: env() })).text()
+  const payload = embeddedPayload(html)
+  assert.deepEqual(Object.keys(payload).sort(), ['ageSeconds', 'data', 'path', 'version'])
+  assert.equal(payload.path, '/services/plumbing')
+  assert.equal(payload.version, 'v-42')
+  assert.equal(payload.ageSeconds, 42)
+  assert.deepEqual(payload.data, hostile, 'the embedded copy round-trips exactly')
+  const raw = html.match(/id="gharone-service-data">([\s\S]*?)<\/script>/)[1]
+  assert.doesNotMatch(raw, /<\/script|<!--|<script|\u2028|\u2029/)
+  assert.doesNotMatch(html, new RegExp(SECRET))
+})
+
+test('no embedded copy is written when the origin does not state a version', async (t) => {
+  withFetch(t, {
+    '/api/services/plumbing': () => envelope(service),
+    '/api/settings': () => envelope({ businessName: 'Ghar One' }),
+  })
+  const html = await (await renderServicePage({ request: new Request('https://gharone.in/services/plumbing'), env: env() })).text()
+  assert.equal(embeddedPayload(html), null)
+})
+
+test('a missing or invalid age is left out rather than guessed', async (t) => {
+  withFetch(t, {
+    '/api/services/plumbing': () => versioned(service, { 'X-Cache-Version': 'v-1', Age: 'not-a-number' }),
+    '/api/settings': () => envelope({ businessName: 'Ghar One' }),
+  })
+  const html = await (await renderServicePage({ request: new Request('https://gharone.in/services/plumbing'), env: env() })).text()
+  assert.equal(embeddedPayload(html).ageSeconds, undefined)
+})

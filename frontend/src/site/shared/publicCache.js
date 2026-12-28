@@ -1,9 +1,31 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { createResourceCache } from '../../shared/resourceCache.js'
 import { createCatalogueLoader } from './catalogueRequests.js'
 
 const cache = createResourceCache('public', { load: createCatalogueLoader() })
 const loading = { status: 'loading' }
+
+// The server-rendered service page carries the same public detail the page would request. Seed it before the first
+// render, so the page can show it at once; the cache then confirms its version in the background as usual.
+export function seedEmbeddedData(doc = globalThis.document, pathname = globalThis.location?.pathname) {
+  const element = doc?.getElementById?.('gharone-service-data')
+  if (!element) return false
+  let payload
+  try {
+    payload = JSON.parse(element.textContent)
+  } catch {
+    return false
+  }
+  const path = payload?.path
+  if (typeof path !== 'string' || !path.startsWith('/services/') || typeof payload.version !== 'string' || !payload.data) return false
+  if (pathname?.replace(/\/$/, '') !== path) return false
+  return cache.seed(path, payload.data, {
+    version: payload.version,
+    ageSeconds: Number.isFinite(payload.ageSeconds) ? payload.ageSeconds : undefined,
+    valid: (data) => typeof data?.title === 'string',
+  })
+}
+seedEmbeddedData()
 
 export const peekPublicData = cache.peek
 
@@ -20,6 +42,8 @@ export function usePublicData(path, valid, { fallback } = {}) {
   }
 
   const [result, setResult] = useState(initialResult)
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt((count) => count + 1), [])
 
   useEffect(() => {
     if (path === null) return
@@ -46,7 +70,7 @@ export function usePublicData(path, valid, { fallback } = {}) {
     refresh()
     const unwatch = cache.watch(refresh)
     return () => { sequence++; unwatch() }
-  }, [path, valid, fallback])
+  }, [path, valid, fallback, attempt])
 
-  return path === null ? { status: 'missing' } : result
+  return path === null ? { status: 'missing', retry } : { ...result, retry }
 }

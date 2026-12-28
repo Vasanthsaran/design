@@ -1,16 +1,19 @@
 const interval = 60_000
-const defaultPublicFreshMs = 60_000
+// Catalogue data is trusted for two hours after a data response confirmed its version. Version checks never extend it,
+// and nothing polls during that time.
+// Business settings (contact details) are confirmed by a version check at most every 15 minutes, on use.
+const contactFreshMs = 15 * 60 * 1000
+const contactPath = '/settings'
 const publicPrefix = 'gharone:public-cache:'
 const versionKey = 'gharone:public-version'
 const changeKey = 'gharone:cache-change'
 const entryLimit = 64
 const retryMs = 30_000
-
-// How long a checked public cache version is trusted before the next check. Configurable at build time.
-export function publicFreshMs() {
-  const configured = Number(import.meta.env?.VITE_PUBLIC_CACHE_FRESH_MS)
-  return Number.isFinite(configured) && configured >= 0 ? configured : defaultPublicFreshMs
-}
+// Hard ceiling for showing stored public data: after this long without a successful confirmation (a data response for
+// the catalogue, a version check for settings), stored copies are not shown.
+const maxStaleMs = 2 * 60 * 60 * 1000
+// Embedded pages may sit in the edge cache this long (s-maxage=300), which the browser cannot see.
+const embeddedEdgeMs = 5 * 60 * 1000
 
 function remember(entries, path, data) {
   entries.set(path, data)
@@ -27,12 +30,20 @@ function readPublicEntry(key, valid) {
 function readVersionRecord() {
   try {
     const record = JSON.parse(localStorage.getItem(versionKey))
-    if (typeof record?.version === 'string' && record.version && Number.isFinite(record.checkedAt)) return record
+    if (typeof record?.version === 'string' && record.version && Number.isFinite(record.checkedAt)) {
+      // Records written before settings had their own time use the one time for both.
+      const contactCheckedAt = Number.isFinite(record.contactCheckedAt) ? record.contactCheckedAt : record.checkedAt
+      return { version: record.version, checkedAt: record.checkedAt, contactCheckedAt }
+    }
   } catch { /* Ignore unavailable or corrupt storage. */ }
 }
 
-function writeVersionRecord(version, checkedAt) {
-  try { localStorage.setItem(versionKey, JSON.stringify({ version, checkedAt })) } catch { /* Memory state still works. */ }
+// A time that was never set (-Infinity) is stored as 0, which is also expired.
+function writeVersionRecord(version, checkedAt, contactCheckedAt) {
+  const time = (value) => (Number.isFinite(value) ? value : 0)
+  try {
+    localStorage.setItem(versionKey, JSON.stringify({ version, checkedAt: time(checkedAt), contactCheckedAt: time(contactCheckedAt) }))
+  } catch { /* Memory state still works. */ }
 }
 
 function removePublicEntries(keepVersion) {
@@ -90,7 +101,7 @@ function request(url, scope) {
   })
 }
 
-export function createResourceCache(scope, { load, freshMs = publicFreshMs(), now = Date.now } = {}) {
+export function createResourceCache(scope, { load, contactMs = contactFreshMs, now = Date.now } = {}) {
   const base = scope === 'public' ? '/api' : '/api/admin'
   const loadResource = (path) => request(base + path, scope)
   const entries = new Map()
@@ -98,20 +109,38 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
   const pending = new Map()
   const listeners = new Set()
   let version, checking, stopWatching, generation = 0
-  // Public-only state: when the version was last confirmed, and how many times the version changed.
-  let verifiedAt = -Infinity, versionChanges = 0, failedAt = -Infinity, pendingRefresh = false
+  // Public-only state. verifiedAt: when a data response last confirmed the catalogue's version. Only data responses set
+  // it, so a version check can never extend the catalogue's two hours. contactVerifiedAt: when a version check last
+  // confirmed the version for business settings, which is checked every 15 minutes on use.
+  let verifiedAt = -Infinity, contactVerifiedAt = -Infinity, versionChanges = 0, failedAt = -Infinity, pendingRefresh = false
 
   if (scope === 'public') {
     const record = readVersionRecord()
     if (record) {
       version = record.version
       verifiedAt = record.checkedAt
+      contactVerifiedAt = record.contactCheckedAt
     }
   }
 
-  function isFresh() {
-    const age = now() - verifiedAt
-    return version !== undefined && age >= 0 && age < freshMs
+  function isFresh(at, windowMs) {
+    const age = now() - at
+    return version !== undefined && age >= 0 && age < windowMs
+  }
+
+  const confirmedAt = (path) => (path === contactPath ? contactVerifiedAt : verifiedAt)
+
+  // Another tab may have confirmed or adopted a version since this one last looked. Its newer record is used here, so
+  // tabs share one confirmation instead of each checking.
+  function syncRecord() {
+    const record = readVersionRecord()
+    if (!record) return
+    if (record.version === version) {
+      if (record.checkedAt > verifiedAt) verifiedAt = record.checkedAt
+      if (record.contactCheckedAt > contactVerifiedAt) contactVerifiedAt = record.contactCheckedAt
+    } else if (record.checkedAt > verifiedAt || record.contactCheckedAt > contactVerifiedAt) {
+      adoptPublicVersion(record.version, record.checkedAt, record.contactCheckedAt)
+    }
   }
 
   function invalidate() {
@@ -120,6 +149,7 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
     pending.clear()
     version = undefined
     verifiedAt = -Infinity
+    contactVerifiedAt = -Infinity
     checking = undefined
   }
 
@@ -145,25 +175,30 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
 
   // Adopt a version the server has stated. Entries for other versions are removed, so nothing from an
   // older generation can be read under the new one.
-  function adoptPublicVersion(next, checkedAt) {
+  function adoptPublicVersion(next, checkedAt, contactCheckedAt) {
     const previous = version
     version = next
     verifiedAt = checkedAt
+    contactVerifiedAt = contactCheckedAt
     versionChanges++
     entries.clear()
     pending.clear()
     removePublicEntries(next)
-    writeVersionRecord(next, checkedAt)
+    writeVersionRecord(next, checkedAt, contactCheckedAt)
     // Components showing data from the previous version re-read, which is served from the new version.
     if (previous !== undefined) queueMicrotask(() => { for (const refresh of listeners) refresh() })
   }
 
-  function confirmPublicVersion(checkedAt) {
-    verifiedAt = checkedAt
-    writeVersionRecord(version, checkedAt)
+  // A data response confirms the version for the catalogue; a version check confirms it for business settings.
+  function confirmPublicVersion(checkedAt, path) {
+    if (path === contactPath) contactVerifiedAt = checkedAt
+    else verifiedAt = checkedAt
+    writeVersionRecord(version, verifiedAt, contactVerifiedAt)
   }
 
   function peek(path, valid = () => true) {
+    // Past the ceiling nothing is shown, not even on first paint.
+    if (scope === 'public' && now() - confirmedAt(path) >= maxStaleMs) return undefined
     const data = entries.get(path)
     if (data !== undefined && valid(data)) return data
     if (scope === 'admin') {
@@ -190,11 +225,10 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
       if (started !== generation) throw new DOMException('Cache invalidated', 'AbortError')
       if (typeof current !== 'string' || !current) throw new Error('Invalid cache version')
       if (scope === 'public') {
-        // A newer version was adopted while this check was in flight; this older answer is discarded, not adopted.
         // The version moved while this check was in flight, and this answer differs from it: discard, do not adopt.
         if (version !== versionAtStart && version !== current) throw new DOMException('Superseded check', 'AbortError')
-        if (version !== current) adoptPublicVersion(current, startedAt)
-        else confirmPublicVersion(startedAt)
+        if (version !== current) adoptPublicVersion(current, -Infinity, startedAt)
+        else confirmPublicVersion(startedAt, contactPath)
         failedAt = -Infinity
       } else if (version !== current) {
         entries.clear()
@@ -211,10 +245,13 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
     return task
   }
 
-  // Background check for public data. Concurrent callers share one request, and fresh versions are not re-checked.
-  function revalidate() {
+  // Background check for public data. Only business settings and page use are checked, every 15 minutes. Catalogue
+  // data is never confirmed by a version check: it expires two hours after its last data response.
+  function revalidate(path = '') {
+    if (path !== '' && path !== contactPath) return
+    syncRecord()
     // Without a known version there is nothing to confirm: the next read fetches data, which carries its version.
-    if (version === undefined || isFresh()) return
+    if (version === undefined || isFresh(contactVerifiedAt, contactMs)) return
     if (typeof document !== 'undefined' && document.hidden) return
     // After a failed check, wait before trying again so an offline visitor does not send a request per read.
     if (now() - failedAt < retryMs) return
@@ -222,16 +259,18 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
   }
 
   async function readPublic(path, { force, valid }) {
-    if (!force && version !== undefined) {
+    syncRecord()
+    const confirmedRecently = now() - confirmedAt(path) < maxStaleMs
+    if (!force && version !== undefined && confirmedRecently) {
       const memory = entries.get(path)
       if (memory !== undefined && valid(memory)) {
-        revalidate()
+        revalidate(path)
         return memory
       }
       const cached = readPublicEntry(publicPrefix + version + ':' + path, valid)
       if (cached !== undefined) {
         remember(entries, path, cached)
-        revalidate()
+        revalidate(path)
         return cached
       }
     }
@@ -264,8 +303,9 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
       // A version was adopted while this request was in flight and differs from this response: this response may be
       // older than the adopted version, so it is not stored. Try again.
       if (version !== undefined && current !== version && versionChanges !== changesBefore) continue
-      if (current !== version) adoptPublicVersion(current, startedAt)
-      else confirmPublicVersion(startedAt)
+      const settings = path === contactPath
+      if (current !== version) adoptPublicVersion(current, settings ? -Infinity : startedAt, settings ? startedAt : -Infinity)
+      else confirmPublicVersion(startedAt, path)
       remember(entries, path, result.data)
       try {
         localStorage.setItem(publicPrefix + current + ':' + path, JSON.stringify(result.data))
@@ -275,6 +315,23 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
       return result.data
     }
     throw new Error('The data changed while loading. Try again.')
+  }
+
+  // Seeds a public entry from data embedded in the server-rendered page. The copy is always shown at once and always
+  // confirmed in the background: the page's own age cannot be trusted, because the HTML can sit in an edge cache after
+  // the data was read. A seed never extends a confirmation, and it is used only when its version is the one this
+  // browser has confirmed, or when the browser has no version yet.
+  function seedPublic(path, data, { version: seeded, valid = () => true }) {
+    if (scope !== 'public' || typeof seeded !== 'string' || !seeded || !valid(data)) return false
+    // With no confirmed version, the copy is adopted as confirmed no earlier than the edge window before the ceiling,
+    // so a failing check can keep it on screen for at most the embedded-page window beyond the normal freshness.
+    if (version === undefined) adoptPublicVersion(seeded, now() - maxStaleMs + embeddedEdgeMs, -Infinity)
+    else if (seeded !== version) return false
+    remember(entries, path, data)
+    try {
+      localStorage.setItem(publicPrefix + seeded + ':' + path, JSON.stringify(data))
+    } catch { /* The in-memory copy is still usable. */ }
+    return true
   }
 
   async function read(path, { force = false, valid = () => true } = {}) {
@@ -340,33 +397,27 @@ export function createResourceCache(scope, { load, freshMs = publicFreshMs(), no
     }
   }
 
-  // Public: one check for all components. The timer runs only while the tab is visible, and a check happens
-  // only when the version is no longer fresh.
+  // Public: no timer. A check happens only when a visitor uses the page (focus, page show, or the tab becoming
+  // visible), and only when the stored version is no longer fresh for that data.
   function watchPublic() {
-    let timer
     const check = () => { if (!document.hidden) revalidate() }
-    const start = () => { if (timer === undefined && !document.hidden) timer = setInterval(check, interval) }
-    const stop = () => { clearInterval(timer); timer = undefined }
     const onVisibility = () => {
-      if (document.hidden) { stop(); return }
-      start()
+      if (document.hidden) return
       check()
       if (pendingRefresh) {
         pendingRefresh = false
         for (const listener of listeners) listener(false)
       }
     }
-    start()
     window.addEventListener('focus', check)
     window.addEventListener('pageshow', check)
     document.addEventListener('visibilitychange', onVisibility)
     return () => {
-      stop()
       window.removeEventListener('focus', check)
       window.removeEventListener('pageshow', check)
       document.removeEventListener('visibilitychange', onVisibility)
     }
   }
 
-  return { read, peek, watch, clear, currentVersion: () => version }
+  return { read, peek, watch, clear, seed: seedPublic, currentVersion: () => version }
 }

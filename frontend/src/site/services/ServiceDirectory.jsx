@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
+import RetryNotice from '../shared/RetryNotice.jsx'
 import { catalogueStatus, prefetchService, serviceUrl, useServiceCatalogue } from './useServiceCatalogue.js'
 import ServicePhoto from './ServicePhoto.jsx'
 import { ServiceIcon, serviceIcon } from './ServiceIcons.jsx'
@@ -10,7 +11,7 @@ import DetailTopbar from '../shared/DetailTopbar.jsx'
 import './premium-directory.css'
 
 function ServiceDirectory() {
-  const { services, status } = useServiceCatalogue()
+  const { services, status, retry } = useServiceCatalogue()
   const business = useBusinessSettings()
   const message = catalogueStatus(services, status)
   const initialHash = useRef(location.hash.slice(1))
@@ -29,7 +30,7 @@ function ServiceDirectory() {
       <div className="frame">
         <DetailTopbar businessName={business.businessName} />
         <div className="directory-heading"><h1>Our Services</h1><p>Construction, design and interiors for your space.</p></div>
-        {message && <p role="status">{message}</p>}
+        {status === 'error' ? <RetryNotice message="Services are temporarily unavailable. Check your connection, then try again." onRetry={retry} /> : message && <p role="status">{message}</p>}
         <nav className="detail-tabs" aria-label="Services">
           {services.map((s) => <a key={s.serviceId} href={`#${s.slug}`}><ServiceIcon name={serviceIcon(s.slug)} />{s.title}</a>)}
         </nav>

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ScrollCue } from './ScrollCue.jsx'
 import ServicePhoto from '../services/ServicePhoto.jsx'
 import { ServiceIcon } from '../services/ServiceIcons.jsx'
+import RetryNotice from '../shared/RetryNotice.jsx'
 import { catalogueStatus, prefetchService, serviceUrl, useServiceCatalogue } from '../services/useServiceCatalogue.js'
 import SiteFooter from '../shared/SiteFooter.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
@@ -17,7 +18,7 @@ import './home-project-sections.css'
 
 const navLinks = { Services: '#services', Projects: '/projects.html', About: '#about', Contact: '#contact' }
 export default function HomePage() {
-  const { services, status } = useServiceCatalogue()
+  const { services, status, retry } = useServiceCatalogue()
   const message = catalogueStatus(services, status)
   const business = useBusinessSettings()
   const previousContactTop = useRef()
@@ -121,7 +122,7 @@ export default function HomePage() {
         <section className="band recent home-services" id="services" aria-labelledby="services-heading">
           <div className="frame">
             <h2 className="section-heading" id="services-heading">Our <em>Services</em></h2>
-            {message && <p role="status">{message}</p>}
+            {status === 'error' ? <RetryNotice message="Services are temporarily unavailable. Check your connection, then try again." onRetry={retry} /> : message && <p role="status">{message}</p>}
             <div className="recent-grid" aria-busy={status === 'loading'}>
               {services.map((service) => (
                 <a key={service.serviceId} href={serviceUrl(service.slug)} onPointerEnter={prefetchService} onFocus={prefetchService} className="project-card reveal-card" data-reveal>
