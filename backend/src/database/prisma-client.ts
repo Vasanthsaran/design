@@ -4,7 +4,10 @@ import { Prisma, PrismaClient } from '../generated/prisma/client.ts'
 
 const schema = new URL(env.DATABASE_URL).searchParams.get('schema') ?? undefined
 
-export function databaseTable(name: 'AdminLoginLimit' | 'EnquiryRateLimit' | 'Project' | 'Service') {
+type TableName = 'AdminLoginLimit' | 'EnquiryRateLimit' | 'MediaAsset' | 'Project' | 'ProjectMedia' | 'ProjectService'
+  | 'Service' | 'ServiceMedia' | 'ServiceTranslation' | 'SubService' | 'SubServiceCategory'
+
+export function databaseTable(name: TableName) {
   // Prisma's schema option qualifies model queries, so raw queries also need the configured identifier.
   return Prisma.raw(schema ? `"${schema.replaceAll('"', '""')}"."${name}"` : `"${name}"`)
 }
