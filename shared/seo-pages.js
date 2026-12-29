@@ -1,5 +1,6 @@
 // Request handlers for crawlable service, project, localized and sitemap responses on Cloudflare Pages.
 // They read public catalogue data from the Render API through the same proxy secret as functions/api.
+import { createEdgeCache, edgeCacheEnabled } from './edge-cache.js'
 import { LOCALES, localeEnabled, strings } from './i18n.js'
 import { sortServices } from './service-order.js'
 import { PREVIEW_UPSTREAM_ORIGIN, isPreviewReadOnly, isPublicReadOnlyRequest, serverEnvFor } from './preview-public-api.js'
@@ -34,7 +35,8 @@ function upstreamConfig(env) {
 }
 
 // Returns { found: false } for a 404 and { found: true, data } for a successful envelope.
-export async function fetchPublicJson(env, path, { cacheSeconds = CACHE_SECONDS } = {}) {
+// With live set, the read bypasses the subrequest cache, because the edge cache keeps the copy and its age instead.
+export async function fetchPublicJson(env, path, { cacheSeconds = CACHE_SECONDS, live = false, signal } = {}) {
   const { origin, secret } = upstreamConfig(env)
   if (isPreviewReadOnly(env) && !isPublicReadOnlyRequest('GET', new URL(path, origin).pathname)) throw new UpstreamError('preview_path_blocked')
   const headers = { Accept: 'application/json' }
@@ -44,7 +46,10 @@ export async function fetchPublicJson(env, path, { cacheSeconds = CACHE_SECONDS 
     response = await fetch(new URL(path, origin), {
       headers,
       redirect: 'manual',
-      cf: { cacheEverything: true, cacheTtlByStatus: { '200-299': cacheSeconds, 404: NOT_FOUND_CACHE_SECONDS, '400-599': 0 } },
+      ...(signal && { signal }),
+      cf: live
+        ? { cacheTtlByStatus: { '200-599': -1 } }
+        : { cacheEverything: true, cacheTtlByStatus: { '200-299': cacheSeconds, 404: NOT_FOUND_CACHE_SECONDS, '400-599': 0 } },
     })
   } catch {
     throw new UpstreamError('fetch_failed')
@@ -64,9 +69,14 @@ export async function fetchPublicJson(env, path, { cacheSeconds = CACHE_SECONDS 
   return { found: true, data: body.data, version, ageSeconds: Number.isFinite(age) && age >= 0 ? age : undefined }
 }
 
-async function loadSettings(env) {
+// Reads through the edge cache when it is on for this request, and exactly as before when it is not.
+function readPublic(env, edge, path) {
+  return edge ? edge.read(path, (options) => fetchPublicJson(env, path, { ...options, live: true })) : fetchPublicJson(env, path)
+}
+
+async function loadSettings(env, edge) {
   try {
-    const result = await fetchPublicJson(env, '/api/settings')
+    const result = await readPublic(env, edge, '/api/settings')
     const name = result.found ? clean(result.data?.businessName, 80) : ''
     return name || BRAND_FALLBACK
   } catch {
@@ -75,9 +85,9 @@ async function loadSettings(env) {
 }
 
 // Localities are optional content: when they cannot be read, the area text simply names no neighbourhoods.
-async function loadLocalities(env) {
+async function loadLocalities(env, edge) {
   try {
-    const result = await fetchPublicJson(env, '/api/localities')
+    const result = await readPublic(env, edge, '/api/localities')
     return result.found && Array.isArray(result.data) ? result.data : []
   } catch {
     return []
@@ -165,9 +175,15 @@ async function unavailableDetail({ request, env, shellPath, label, brand, site }
 }
 
 // Wrap every handler so a missing shell or bad configuration becomes a 503 rather than an uncaught error.
-const guarded = (handler) => async (context) => {
+const guarded = (handler, { edgeCached = false } = {}) => async (context) => {
   try {
-    return await handler({ ...context, env: serverEnvFor(context.env, context.request) })
+    const env = serverEnvFor(context.env, context.request)
+    const response = await handler({ ...context, env })
+    // The edge cache holds the data and is purged on edits. A shared copy of the finished page would escape that.
+    if (edgeCached && edgeCacheEnabled(env, context.request) && response.headers.get('Cache-Control')?.includes('s-maxage')) {
+      response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate')
+    }
+    return response
   } catch {
     return unavailableResponse()
   }
@@ -177,8 +193,9 @@ const guarded = (handler) => async (context) => {
 // (a current published translation) comes from the API's `locales` list.
 const enabledLocales = (locales = []) => locales.filter((locale) => localeEnabled(locale) && LOCALES.includes(locale))
 
-export const renderServicePage = guarded(async ({ request, env }) => {
+export const renderServicePage = guarded(async ({ request, env, waitUntil }) => {
   const site = publicSite(env)
+  const edge = createEdgeCache({ env, request, waitUntil })
   const slug = new URL(request.url).pathname.match(/^\/services\/([^/]+)\/?$/)?.[1]
   if (!isServiceSlug(slug)) {
     return notFoundPage({ request, env, shellPath: SERVICE_SHELL, brand: BRAND_FALLBACK, label: 'Service', site })
@@ -189,7 +206,7 @@ export const renderServicePage = guarded(async ({ request, env }) => {
   let localities = []
   try {
     ;[detail, brand, localities] = await Promise.all([
-      fetchPublicJson(env, `/api/services/${slug}`), loadSettings(env), loadLocalities(env),
+      readPublic(env, edge, `/api/services/${slug}`), loadSettings(env, edge), loadLocalities(env, edge),
     ])
   } catch {
     return unavailableDetail({ request, env, shellPath: SERVICE_SHELL, label: 'Service', brand, site })
@@ -220,7 +237,7 @@ export const renderServicePage = guarded(async ({ request, env }) => {
   // it at once and check the version in the background. Only what this endpoint already makes public is included.
   const embedded = detail.version ? serviceDataScript({ path: `/services/${slug}`, version: detail.version, ageSeconds: detail.ageSeconds, data: detail.data }) : ''
   return renderShell({ request, env, shellPath: SERVICE_SHELL, status: 200, head: head + embedded, body, robots })
-})
+}, { edgeCached: true })
 
 export const SERVICE_DATA_ID = 'gharone-service-data'
 export function serviceDataScript(payload) {
@@ -229,11 +246,11 @@ export function serviceDataScript(payload) {
 
 // Localized service page, e.g. /te/services/plumbing. It is published only while the locale is approved
 // and the translation is published and matches the current English revision; otherwise it is a 404.
-async function renderLocalizedService({ request, env, locale, slug, site, brand }) {
+async function renderLocalizedService({ request, env, edge, locale, slug, site, brand }) {
   const t = strings(locale)
   const [detail, localities] = await Promise.all([
-    fetchPublicJson(env, `/api/services/${slug}?locale=${locale}`),
-    loadLocalities(env),
+    readPublic(env, edge, `/api/services/${slug}?locale=${locale}`),
+    loadLocalities(env, edge),
   ])
   if (!detail.found) {
     return notFoundPage({ request, env, shellPath: SERVICE_SHELL, brand, label: t.services, site, lang: locale, staticOnly: true })
@@ -277,10 +294,10 @@ function listingAlternates(site, kind) {
 }
 
 // Localized home and services directory. They are served only after the locale's interface strings are approved.
-async function renderLocalizedListing({ request, env, locale, kind, site, brand }) {
+async function renderLocalizedListing({ request, env, edge, locale, kind, site, brand }) {
   const t = strings(locale)
   const prefix = `/${locale}`
-  const result = await fetchPublicJson(env, '/api/services')
+  const result = await readPublic(env, edge, '/api/services')
   const services = sortServices((result.found && Array.isArray(result.data) ? result.data : [])
     .map(normaliseService)
     .filter((item) => isServiceSlug(item.slug) && item.seo.indexable))
@@ -324,23 +341,24 @@ async function renderLocalizedListing({ request, env, locale, kind, site, brand 
 // Dispatch for /te/... and /hi/... Only the service, home and directory pages are localized. Any other
 // path under a locale returns 404, so a locale never shows an English page under its own prefix.
 export function renderLocalized(locale) {
-  return guarded(async ({ request, env }) => {
+  return guarded(async ({ request, env, waitUntil }) => {
     const site = publicSite(env)
-    const brand = await loadSettings(env)
+    const edge = createEdgeCache({ env, request, waitUntil })
+    const brand = await loadSettings(env, edge)
     const rest = new URL(request.url).pathname.slice(`/${locale}`.length)
     const notEnabled = () => notFoundPage({
       request, env, shellPath: HOME_SHELL, brand, label: strings(locale).home, site, lang: locale, staticOnly: true,
     })
 
     if (!localeEnabled(locale)) return notEnabled()
-    if (rest === '' || rest === '/') return renderLocalizedListing({ request, env, locale, kind: 'home', site, brand })
+    if (rest === '' || rest === '/') return renderLocalizedListing({ request, env, edge, locale, kind: 'home', site, brand })
     if (rest === '/services' || rest === '/services/') {
-      return renderLocalizedListing({ request, env, locale, kind: 'directory', site, brand })
+      return renderLocalizedListing({ request, env, edge, locale, kind: 'directory', site, brand })
     }
     const slug = rest.match(/^\/services\/([^/]+)\/?$/)?.[1]
-    if (isServiceSlug(slug)) return renderLocalizedService({ request, env, locale, slug, site, brand })
+    if (isServiceSlug(slug)) return renderLocalizedService({ request, env, edge, locale, slug, site, brand })
     return notEnabled()
-  })
+  }, { edgeCached: true })
 }
 
 function projectBody({ project, brand, site }) {

@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { SERVICE_ORDER } from '../shared/service-order.js'
 import { renderProjectPage, renderServicePage, renderSitemap } from '../shared/seo-pages.js'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -65,17 +66,25 @@ for (const project of catalogue.projects) {
   report.push({ page: `/projects/${project.slug}`, status: response.status, problems })
 }
 
-// Unpublished services must not be indexable or expose content.
+// Pages that must not exist: a slug no service uses, and any main service the backend does not list as published.
 const published = new Set(catalogue.services.map((service) => service.slug))
-const draftResponse = await renderServicePage({ request: new Request(`${site}/services/tiles-and-granites`), env })
-report.push({ page: '/services/tiles-and-granites (unpublished)', status: draftResponse.status, problems: draftResponse.status === 404 && published.has('tiles-and-granites') ? ['still published'] : draftResponse.status === 404 ? [] : [`status ${draftResponse.status}`] })
+const hidden = ['no-such-service', ...SERVICE_ORDER.filter((slug) => !published.has(slug))]
+for (const slug of hidden) {
+  const response = await renderServicePage({ request: new Request(`${site}/services/${slug}`), env })
+  const problems = []
+  if (response.status !== 404) problems.push(`status ${response.status}`)
+  if (response.headers.get('X-Robots-Tag') !== 'noindex, nofollow') problems.push('indexable')
+  report.push({ page: `/services/${slug} (not published)`, status: response.status, problems })
+}
 
 const sitemap = await (await renderSitemap({ env })).text()
 const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])
 for (const service of catalogue.services) {
   if (!listed.includes(`${site}/services/${service.slug}`)) report.push({ page: `sitemap missing ${service.slug}`, problems: ['not in sitemap'] })
 }
-if (listed.includes(`${site}/services/tiles-and-granites`)) report.push({ page: 'sitemap', problems: ['unpublished service listed'] })
+for (const slug of hidden) {
+  if (listed.includes(`${site}/services/${slug}`)) report.push({ page: `sitemap lists ${slug}`, problems: ['unpublished service listed'] })
+}
 
 const failures = report.filter((row) => row.problems?.length)
 console.table(report.map(({ page, status, descriptionLength, subServices, problems }) => ({ page, status, descriptionLength, subServices, problems: problems?.join('; ') ?? '' })))

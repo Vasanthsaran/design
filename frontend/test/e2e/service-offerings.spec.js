@@ -67,6 +67,12 @@ test('Additional Services is hidden when every offering has an image card', asyn
     body.data.items = ['Wiring & rewiring', 'Switches & sockets', 'Lighting installation', 'Fan & appliance points']
     await route.fulfill({ response, json: body })
   })
+  // A server-rendered page carries its data and does not ask the API. Without that copy it does, on every server.
+  await page.route((url) => url.pathname === '/services/electrical', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace(/<script[^>]*id="gharone-service-data"[^>]*>[\s\S]*?<\/script>/, '')
+    await route.fulfill({ response, body })
+  })
   await page.goto('/services/electrical')
   await expect(page.getByRole('heading', { name: 'Service options' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Additional Services' })).toHaveCount(0)

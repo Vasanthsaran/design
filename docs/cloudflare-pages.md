@@ -23,6 +23,35 @@ Set `TRUST_PROXY_HOPS=0` on Render and leave `FRONTEND_ORIGIN` unset for Pages. 
 
 `_redirects` keeps the existing HTML URLs and rewrites `/services/:slug` to the service detail shell while preserving the requested path, query, and fragment in the browser. This also preserves the admin editor's `/service-detail.html?preview` iframe and the legacy home URL. `_routes.json` invokes Functions for the API, the owner workspace, retired admin URLs, `/services/*`, `/projects/*`, `/te/*` and `/hi/*` (Telugu and Hindi pages, which return 404 until their locale is approved in `shared/i18n.js`), and `/sitemap.xml`. The service, project and localized Functions return crawlable HTML from the live catalogue, and the sitemap is generated from the same data. `functions/_middleware.js` redirects `www.gharone.in` to the apex with a 301 for Function-served paths; the Cloudflare Redirect Rule in [search setup](SEO_SETUP.md) covers every path, including the static home page, and is the control to rely on. The `_redirects` rules that previously sent these paths to the shells were removed, so the Functions answer them. Check the routing with `wrangler pages dev` after changing either file. See [SEO audit](SEO_AUDIT.md) and [search setup](SEO_SETUP.md). Pages middleware returns an uncached HTTP 404 for `/admin`, `/admin.html` and their subpaths before static routing. `_headers` gives fingerprinted Vite assets one year of immutable browser caching. HTML and unversioned public assets use Pages revalidation. API subrequests bypass Cloudflare caching. The proxy permits private browser revalidation for anonymous requests when Render explicitly allows it and sets `no-store` for admin and credentialed requests, responses setting cookies, and other responses. Bypass zone-level caching for `/api` and `/api/*`. [Pages redirects](https://developers.cloudflare.com/pages/configuration/redirects/) · [Pages static caching](https://developers.cloudflare.com/pages/configuration/serving-pages/) · [Functions routing](https://developers.cloudflare.com/pages/functions/routing/)
 
+## Edge cache for service pages (optional, off by default)
+
+`shared/edge-cache.js` can keep the public data behind `/services/<slug>` (and the Telugu and Hindi pages) in each Cloudflare location. A copy is served without waiting for 60 seconds, then served while it is refreshed in the background, and never served once it is 5 minutes old. A successful admin change to services, projects, settings or localities purges the affected copies everywhere. It runs only on `gharone.in`: preview deployments, `*.pages.dev` and `www` never read, store or purge.
+
+| Name | Type | Value |
+| --- | --- | --- |
+| `EDGE_CACHE_ENABLED` | Variable | `true` turns the feature on. Any other value, or none, leaves it off. |
+| `CF_PURGE_ZONE_ID` | Secret | The 32-character Zone ID on the `gharone.in` overview page in Cloudflare. |
+| `CF_PURGE_API_TOKEN` | Secret | The API token described below. |
+
+Set these only in the **Production** environment, never in Preview, in a `VITE_` variable or in the repository. For local work use the ignored `.dev.vars` file with made-up values.
+
+1. In Cloudflare, open **My Profile → API Tokens → Create Token → Create Custom Token**.
+2. Add one permission: **Zone · Cache Purge · Purge**. Under **Zone Resources** choose **Include · Specific zone · gharone.in**. Add nothing else. Set an expiry date if you will renew it.
+3. In **Workers & Pages → your Pages project → Settings → Variables and Secrets → Production**, add the token and Zone ID, both encrypted. Leave `EDGE_CACHE_ENABLED` unset.
+4. Deploy, then set `EDGE_CACHE_ENABLED` to `true` and redeploy.
+5. Check the purge: open a service page twice, save a small edit to that service in the workspace, wait a few seconds and reload the page source. The edit must appear. Repeat from another network if you can. Look for `edge_cache_purge_failed` in the Function logs.
+
+**To turn it off,** remove `EDGE_CACHE_ENABLED` and redeploy. Stored copies are no longer read and expire by themselves. **To replace the token,** create a new one, update the secret, redeploy, then delete the old token.
+
+| Log event | Meaning |
+| --- | --- |
+| `edge_cache_purge_failed`, `not_configured` | The token or Zone ID is missing or malformed. |
+| `edge_cache_purge_failed`, `request_failed` | `status` 401 or 403: the token is wrong or lacks permission. 429: too many purges. 0: no answer. Copies still expire within 5 minutes. |
+| `edge_cache_refresh_failed` | A background refresh failed. The copy keeps its real age. |
+| `edge_cache_store_failed` | The location's cache could not be written. The page was still served. |
+
+Changes made directly in the database or by a script do not purge. They appear after the next background refresh, or within 5 minutes.
+
 ## Owner workspace URL
 
 1. Run `openssl rand -hex 16` locally and save the output in your password manager. This is the random part of the new address.

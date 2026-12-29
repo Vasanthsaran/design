@@ -1,3 +1,4 @@
+import { edgeCacheEnabled, purgeEdgeCache, purgeTagsFor } from '../../shared/edge-cache.js'
 import { PREVIEW_UPSTREAM_ORIGIN, isPreviewReadOnly, isPublicReadOnlyRequest, serverEnvFor } from '../../shared/preview-public-api.js'
 
 const requestHeaders = new Set([
@@ -44,7 +45,7 @@ async function previewRequest(request, incoming) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export async function onRequest({ request, env: bindings }) {
+export async function onRequest({ request, env: bindings, waitUntil }) {
   const env = serverEnvFor(bindings, request)
   const incoming = new URL(request.url)
   let reason = 'public_media_fetch_failed'
@@ -98,6 +99,12 @@ export async function onRequest({ request, env: bindings }) {
     })
     if (response.status >= 300 && response.status < 400 && response.status !== 304) {
       return unavailable('upstream_redirect', response.status)
+    }
+
+    // A saved admin change drops the edge copies it can affect. The response does not wait for the purge.
+    if (response.ok && waitUntil && edgeCacheEnabled(env, request)) {
+      const purgeTags = purgeTagsFor(request.method, incoming.pathname)
+      if (purgeTags.length) waitUntil(purgeEdgeCache({ env, purgeTags }))
     }
 
     reason = 'upstream_response_failed'
