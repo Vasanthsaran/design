@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { serviceUrl } from './useServiceCatalogue.js'
 
@@ -32,6 +32,7 @@ function describe(service, listTitle) {
     ['link[rel="canonical"]', 'href', url],
     ['meta[property="og:url"]', 'content', url],
     ['meta[property="og:title"]', 'content', service.title],
+    ['meta[property="og:description"]', 'content', service.seo?.description || service.summary],
     ['meta[name="description"]', 'content', service.seo?.description || service.summary],
   ]
   const restore = values.flatMap(([selector, name, value]) => {
@@ -47,7 +48,9 @@ function describe(service, listTitle) {
   }
 }
 
-export function useInstantService(services) {
+// `keepsListLinks`: links back to the list show the list already here. Without it they load the page, as the homepage
+// does, because a visitor who follows a link to it expects its top.
+export function useInstantService(services, { keepsListLinks = true } = {}) {
   const [service, setService] = useState(null)
   const list = useRef({ path: location.pathname, title: document.title, scroll: 0, tap: null })
 
@@ -70,6 +73,8 @@ export function useInstantService(services) {
     list.current.tap = { x: nativeEvent.clientX, y: nativeEvent.clientY, at: performance.now() }
     // The browser records the list's scroll position here, so this comes before the content changes.
     history.pushState(null, '', serviceUrl(next.slug))
+    // The homepage turns this off for its own entry, and a new entry would inherit that.
+    history.scrollRestoration = 'auto'
     show(next)
     scrollInstantly(0)
     return true
@@ -79,7 +84,7 @@ export function useInstantService(services) {
     function close() {
       flushSync(() => setService(null))
       scrollInstantly(list.current.scroll)
-      document.getElementById(service.slug)?.focus({ preventScroll: true })
+      document.querySelector(`main a[href="${serviceUrl(service.slug)}"]`)?.focus({ preventScroll: true })
     }
     function onPopState() {
       const slug = slugOf(location.pathname)
@@ -92,7 +97,7 @@ export function useInstantService(services) {
     // Links back to the directory show the list that is already here. A new history entry is added, as the link would.
     function onClick(event) {
       const link = event.target.closest?.('a')
-      if (!service || !link || link.target || event.defaultPrevented || !isPlain(event)) return
+      if (!keepsListLinks || !service || !link || link.target || event.defaultPrevented || !isPlain(event)) return
       if (link.origin !== location.origin || link.pathname !== list.current.path || link.hash) return
       event.preventDefault()
       history.pushState(null, '', list.current.path)
@@ -112,7 +117,14 @@ export function useInstantService(services) {
       window.removeEventListener('click', onRepeatedTap, true)
       document.removeEventListener('click', onClick)
     }
-  }, [service, services])
+  }, [service, services, keepsListLinks])
+
+  // Turns off the list page's own page-wide styles (home-page.css) before the service is painted.
+  useLayoutEffect(() => {
+    if (!service) return
+    document.documentElement.dataset.serviceOpen = ''
+    return () => { delete document.documentElement.dataset.serviceOpen }
+  }, [service])
 
   useEffect(() => (service ? describe(service, list.current.title) : undefined), [service])
 

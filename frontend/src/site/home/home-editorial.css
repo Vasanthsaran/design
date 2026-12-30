@@ -14,6 +14,8 @@
   font-family: 'Inter', 'Arimo', sans-serif;
 }
 
+.editorial-hero[hidden] { display: none; }
+
 .editorial-hero::after {
   content: '';
   position: absolute;
@@ -46,6 +48,8 @@
   .editorial-hero-copy > h1 { animation-delay: 240ms; }
   .editorial-hero-copy > .editorial-hero-description { animation-delay: 400ms; }
   .editorial-hero-copy > .editorial-actions { animation-delay: 560ms; }
+
+  .editorial-hero[data-entered] :is(.editorial-hero-photo img, .editorial-hero-copy > *) { animation: none; }
 
   @keyframes editorial-hero-zoom {
     from { transform: scale(1.14); }

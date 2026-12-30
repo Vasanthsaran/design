@@ -16,5 +16,9 @@ if (window.parent !== window && /^\/service-detail(?:\.html)?\/?$/.test(pathname
   root.render(<ServiceDetailPage slug={slug?.length <= 120 ? slug : null} />)
   // A service opened inside the directory and then reloaded shares its history with the directory: Back changes only
   // the address and leaves this page in place, so the page for that address is loaded.
-  window.addEventListener('popstate', () => { if (location.pathname !== pathname) location.reload() })
+  window.addEventListener('popstate', () => {
+    if (location.pathname === pathname) return
+    history.replaceState({ returning: true }, '')
+    location.reload()
+  })
 }

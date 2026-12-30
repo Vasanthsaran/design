@@ -15,6 +15,7 @@ import '../shared/site-theme.css'
 import '../services/service-catalogue.css'
 import '../services/service-card-loading.css'
 import { openServiceCard } from '../services/serviceCardNavigation.js'
+import { useInstantService } from '../services/instantService.js'
 import './home-page.css'
 import './home-editorial.css'
 import './home-project-sections.css'
@@ -32,8 +33,11 @@ export default function HomePage() {
   const [heroImageLoaded, setHeroImageLoaded] = useState(false)
   const heroRef = useRef(null)
   const [heroInView, setHeroInView] = useState(true)
+  const { service: opened, DetailPage, open } = useInstantService(services, { keepsListLinks: false })
 
   useLayoutEffect(() => {
+    // The opened service has a footer of its own in this one's place.
+    if (opened) return
     // Keep the jump in view when content above the target changes height.
     const anchor = document.getElementById('contact')
     const top = anchor.getBoundingClientRect().top
@@ -51,6 +55,11 @@ export default function HomePage() {
       window.scrollTo({ top: 0, behavior: 'instant' })
     }
   }, [])
+
+  useLayoutEffect(() => {
+    // Showing the hero again after a service would otherwise replay its entrance.
+    if (opened) heroRef.current.dataset.entered = ''
+  }, [opened])
 
   useEffect(() => {
     // Hide the scroll cue once the hero has fully left the viewport.
@@ -87,7 +96,8 @@ export default function HomePage() {
 
   return (
     <>
-      <header className="editorial-hero" id="top" ref={heroRef}>
+      {/* Kept in place while a service is open, so going back shows the same page at once. */}
+      <header className="editorial-hero" id={opened ? undefined : 'top'} ref={heroRef} hidden={Boolean(opened)}>
         <picture className="editorial-hero-photo">
           <source media="(max-width: 650px)" srcSet="/editorial-hero-home-mobile.webp" />
           <img src="/editorial-hero.webp" alt="" width="1600" height="1066" fetchPriority="high"
@@ -120,7 +130,7 @@ export default function HomePage() {
         <ScrollCue hidden={!heroInView} />
       </header>
 
-      <main ref={mainContent}>
+      <main ref={mainContent} hidden={Boolean(opened)}>
         <RecentWork projects={recentProjects} />
         <section className="band recent home-services" id="services" aria-labelledby="services-heading">
           <div className="frame">
@@ -128,7 +138,7 @@ export default function HomePage() {
             {status === 'error' ? <RetryNotice message="Services are temporarily unavailable. Check your connection, then try again." onRetry={retry} /> : message && <p role="status">{message}</p>}
             <div className="recent-grid" aria-busy={status === 'loading'}>
               {services.map((service) => (
-                <a key={service.serviceId} href={serviceUrl(service.slug)} onClick={openServiceCard} onPointerEnter={prefetchService} onFocus={prefetchService} className="project-card reveal-card" data-reveal>
+                <a key={service.serviceId} href={serviceUrl(service.slug)} onClick={(event) => { if (!open(event, service)) openServiceCard(event) }} onPointerEnter={prefetchService} onFocus={prefetchService} className="project-card reveal-card" data-reveal>
                   <ServicePhoto service={service} />
                   <div className="home-service-caption">
                     <h3 className="home-service-title">
@@ -167,8 +177,10 @@ export default function HomePage() {
         </section>
       </main>
 
-      <SiteFooter business={business} responsive hasRecentWork={recentProjects.length > 0} />
-      <StickyEstimateBar business={business} />
+      {opened ? <DetailPage key={opened.slug} slug={opened.slug} summary={opened} /> : <>
+        <SiteFooter business={business} responsive hasRecentWork={recentProjects.length > 0} />
+        <StickyEstimateBar business={business} />
+      </>}
     </>
   )
 }

@@ -1,31 +1,38 @@
-:root {
+/* The page-wide rules here stop applying while a service is open inside the homepage (instantService.js), so it looks
+   the same as on its own page. `:where` keeps their original weight. */
+:where(html:not([data-service-open])) {
   --rule: #dddddd;
   --margin-x: 25px;
   --ease-out-firm: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-*,
-*::before,
-*::after {
+:where(html:not([data-service-open])) *,
+:where(html:not([data-service-open])) *::before,
+:where(html:not([data-service-open])) *::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
 }
 
-html {
+html:where(:not([data-service-open])) {
   scroll-behavior: smooth;
   font-family: 'Arimo', -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-a {
+/* The service page's stylesheet, loaded in the background, sets another line height. */
+html:not([data-service-open]) body {
+  line-height: normal;
+}
+
+:where(html:not([data-service-open])) a {
   color: inherit;
   text-decoration: none;
 }
 
-img {
+:where(html:not([data-service-open])) img {
   display: block;
   max-width: 100%;
 }
@@ -149,7 +156,7 @@ html:has(#contact:target) {
 }
 
 @media (max-width: 760px) {
-  :root {
+  :where(html:not([data-service-open])) {
     --margin-x: 18px;
   }
 }

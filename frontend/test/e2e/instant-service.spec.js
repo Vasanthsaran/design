@@ -1,61 +1,16 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { ignoreEmbeddedData } from './embedded-data.js'
+import { count, fixture, hold, openList } from './instant-service-mocks.js'
 
 // A tap on a directory card opens the service inside the page. The API is mocked, so a test decides when the detail arrives.
-const fixture = (name) => JSON.parse(readFileSync(new URL(`./fixtures/public-cache/${name}.json`, import.meta.url), 'utf8'))
 const intro = fixture('detail').data.intro
 const option = 'Water Tank Cleaning'
 const card = (page, slug = 'plumbing') => page.locator(`a.premium-directory-card[href="/services/${slug}"]`)
 const heading = (page) => page.locator('.detail-hero h1')
 const estimate = (page) => page.locator('.sticky-bar-estimate')
 const canonical = (page) => page.locator('link[rel="canonical"]').getAttribute('href')
-const count = (seen, path) => seen.filter((item) => item === path).length
 
-async function openDirectory(page, state = {}) {
-  const seen = []
-  state.version ??= 'v-one'
-  page.on('request', (request) => {
-    const { pathname } = new URL(request.url())
-    if (request.isNavigationRequest()) seen.push('page ' + pathname)
-    else if (pathname.startsWith('/api/')) seen.push(pathname)
-    else if (pathname.startsWith('/services/')) seen.push('prefetch ' + pathname)
-  })
-  await ignoreEmbeddedData(page)
-  await page.route('**/api/**', async (route) => {
-    const { pathname } = new URL(route.request().url())
-    const reply = (status, body) => route.fulfill({
-      status, contentType: 'application/json', headers: { 'X-Cache-Version': state.version, 'Cache-Control': 'private, no-cache' }, body: JSON.stringify(body),
-    }).catch(() => {})
-    if (pathname === '/api/cache-version') return reply(200, { success: true, data: state.version })
-    if (pathname === '/api/settings') return reply(200, fixture('settings'))
-    if (pathname === '/api/catalogue') {
-      const body = fixture('catalogue')
-      if (state.photo) body.data.services.find(({ slug }) => slug === 'plumbing').imageUrl = state.photo
-      if (state.gone) body.data.services = body.data.services.filter(({ slug }) => slug !== 'plumbing')
-      return reply(200, body)
-    }
-    if (pathname === '/api/services/plumbing') {
-      if (state.hold) await state.hold
-      if (state.gone) return reply(404, { success: false, error: { code: 'NOT_FOUND', message: 'Not found' } })
-      if (state.fail) return reply(503, { success: false, error: { code: 'UNAVAILABLE', message: 'Unavailable' } })
-      return reply(200, fixture('detail'))
-    }
-    return reply(404, { success: false, error: { code: 'NOT_FOUND', message: 'Not found' } })
-  })
-  await page.goto('/services.html')
-  await card(page).waitFor()
-  await page.waitForLoadState('networkidle')
-  seen.length = 0
-  return seen
-}
-
-// Holds the detail response until the returned function is called.
-function hold(state) {
-  let release
-  state.hold = new Promise((resolve) => { release = resolve })
-  return release
-}
+const openDirectory = (page, state) => openList(page, '/services.html', card(page), state)
 
 test.describe('touch', () => {
   test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== 'mobile', 'touch only') })
