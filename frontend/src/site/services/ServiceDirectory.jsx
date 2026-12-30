@@ -12,12 +12,14 @@ import DetailTopbar from '../shared/DetailTopbar.jsx'
 import './premium-directory.css'
 import './service-card-loading.css'
 import { openServiceCard } from './serviceCardNavigation.js'
+import { useInstantService } from './instantService.js'
 
 function ServiceDirectory() {
   const { services, status, retry } = useServiceCatalogue()
   const business = useBusinessSettings()
   const message = catalogueStatus(services, status)
   const initialHash = useRef(location.hash.slice(1))
+  const { service: opened, DetailPage, open } = useInstantService(services)
 
   useEffect(() => {
     // The target may appear after the API response renders.
@@ -29,7 +31,8 @@ function ServiceDirectory() {
   }, [services])
 
   return (<>
-    <main className="recent services-directory" id="top">
+    {/* Kept in place while a service is open, so going back shows the same list at once. */}
+    <main className={opened ? undefined : 'recent services-directory'} id={opened ? undefined : 'top'} hidden={Boolean(opened)}>
       <div className="frame">
         <DetailTopbar businessName={business.businessName} />
         <div className="directory-heading"><h1>Our Services</h1><p>Construction, design and interiors for your space.</p></div>
@@ -38,15 +41,17 @@ function ServiceDirectory() {
           {services.map((s) => <a key={s.serviceId} href={`#${s.slug}`}><ServiceIcon name={serviceIcon(s.slug)} />{s.title}</a>)}
         </nav>
         <div className="premium-directory-grid">
-          {services.map((s) => <a key={s.serviceId} id={s.slug} className="premium-directory-card" href={serviceUrl(s.slug)} onClick={openServiceCard} onPointerEnter={prefetchService} onFocus={prefetchService}>
+          {services.map((s) => <a key={s.serviceId} id={s.slug} className="premium-directory-card" href={serviceUrl(s.slug)} onClick={(event) => { if (!open(event, s)) openServiceCard(event) }} onPointerEnter={prefetchService} onFocus={prefetchService}>
             <ServicePhoto service={s} />
             <div className="directory-card-copy"><ServiceIcon name={serviceIcon(s.slug)} /><h2>{s.title}</h2><p>{s.summary}</p><span>Explore service <span aria-hidden="true">→</span></span></div>
           </a>)}
         </div>
       </div>
     </main>
-    <SiteFooter business={business} responsive />
-    <StickyEstimateBar business={business} />
+    {opened ? <DetailPage key={opened.slug} slug={opened.slug} summary={opened} /> : <>
+      <SiteFooter business={business} responsive />
+      <StickyEstimateBar business={business} />
+    </>}
   </>)
 }
 

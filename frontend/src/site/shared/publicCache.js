@@ -33,6 +33,9 @@ export function prefetchPublicData(path, valid) {
   if (cache.peek(path, valid) === undefined) cache.read(path, { valid }).catch(() => {})
 }
 
+// Always asks the server, even when a copy is stored. Reads of the same path share one request.
+export const confirmPublicData = (path, valid) => cache.read(path, { force: true, valid })
+
 export function usePublicData(path, valid, { fallback } = {}) {
   function initialResult() {
     if (path === null) return loading

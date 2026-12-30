@@ -193,7 +193,7 @@ test('the published security policy allows speculation rules but no inline scrip
   expect(headers).toContain("script-src 'self' 'inline-speculation-rules';")
 })
 
-test('touch scrolling over cards sends nothing, and a tap loads the page once', async ({ page }, testInfo) => {
+test('touch scrolling over cards sends nothing, and a tap asks for the service once', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'touch only')
   const seen = track(page)
   await openDirectory(page)
@@ -210,5 +210,7 @@ test('touch scrolling over cards sends nothing, and a tap loads the page once', 
   expect(seen).toEqual([])
   await card(page).tap()
   await page.waitForURL('**/services/plumbing')
-  expect(seen.filter((path) => path === '/services/plumbing')).toHaveLength(1)
+  await expect(page.locator('.sub-tile').first()).toBeVisible()
+  // The service opens inside the page (instant-service.spec.js), so only its data is requested.
+  expect(seen).toEqual(['/api/services/plumbing'])
 })

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { sortServices } from '../../../../shared/service-order.js'
-import { peekPublicData, usePublicData } from '../shared/publicCache.js'
+import { confirmPublicData, peekPublicData, usePublicData } from '../shared/publicCache.js'
 
 const emptyCatalogue = []
 export const serviceUrl = (slug) => `/services/${encodeURIComponent(slug)}`
@@ -22,6 +22,9 @@ export function useServiceDetail(slug) {
   const { data: service, status, retry } = usePublicData(slug ? serviceUrl(slug) : null, validDetail, { fallback: catalogueDetail })
   return { service, status, retry }
 }
+
+export const confirmService = (slug) => confirmPublicData(serviceUrl(slug), validDetail)
+export const refreshCatalogue = () => confirmPublicData('/services', Array.isArray).catch(() => {})
 
 export function catalogueStatus(services, status) {
   if (status === 'loading') return 'Loading services…'

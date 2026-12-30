@@ -283,6 +283,9 @@ html:has(.detail-photo-preview[open]) {
 .detail-related .project-loc { margin: 0; font-size: 13px; line-height: 1.35; }
 .detail-empty .chip-btn { margin-top: 16px; }
 .detail-empty { min-height: 180px; }
+/* Holds the place of the details still on their way, so the footer does not jump. */
+.detail-confirming { min-height: 70vh; margin: 0; text-align: center; color: var(--muted); }
+.detail-hero h1:focus, .detail-empty h1:focus { outline: none; }
 @media (max-width: 760px) {
   .service-page .frame { width: auto; margin-inline: 14px; }
   .detail-process { grid-template-columns: minmax(0, 1fr); }

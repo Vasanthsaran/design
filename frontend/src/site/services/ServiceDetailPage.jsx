@@ -1,5 +1,4 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { createRoot } from 'react-dom/client'
 import SiteFooter from '../shared/SiteFooter.jsx'
 import StickyEstimateBar from '../shared/StickyEstimateBar.jsx'
 import { useBusinessSettings } from '../shared/useBusinessSettings.js'
@@ -7,7 +6,7 @@ import RelatedServiceCard from './RelatedServiceCard.jsx'
 import ServicePhoto from './ServicePhoto.jsx'
 import { ServiceIcon, serviceIcon, itemIcon } from './ServiceIcons.jsx'
 import SubServiceBrowser from './SubServiceBrowser.jsx'
-import { serviceUrl, useServiceCatalogue, useServiceDetail } from './useServiceCatalogue.js'
+import { confirmService, refreshCatalogue, serviceUrl, useServiceCatalogue, useServiceDetail } from './useServiceCatalogue.js'
 import { prefetchService } from './servicePagePrefetch.js'
 import { prefetchProject, projectUrl } from '../projects/projectData.js'
 import DetailTopbar from '../shared/DetailTopbar.jsx'
@@ -31,8 +30,6 @@ const serviceIllustrations = new Set([
   'construction-works', 'interior-designs', 'doors-and-windows', 'paint-works',
   'fabrication-works', 'electrical', 'plumbing', 'plans-and-design', 'services-and-material-supply',
 ])
-
-const slug = location.pathname.match(/^\/services\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/)?.[1]
 
 function ServiceSection({ title, children, id, eyebrow }) {
   const headingId = useId()
@@ -85,12 +82,13 @@ function PhotoPreview({ photo, close }) {
   </dialog>
 }
 
-function ServiceDetail({ service, preview, loading, tabs }) {
+function ServiceDetail({ service, preview, loading, confirming, fromCard, tabs }) {
   const { process = [], faqs = [], relatedServices = [], gallery = [], projects = [], subServices = [], subCategories = [] } = service
   const [photo, setPhoto] = useState(null)
   const [missing, setMissing] = useState([])
   const photos = gallery.filter(({ imageUrl }) => !missing.includes(imageUrl))
-  const additional = additionalOfferings(service)
+  // Which offerings are additional depends on the options, which a list entry does not carry.
+  const additional = confirming ? [] : additionalOfferings(service)
 
   useEffect(() => {
     // On direct fragment URLs the target may render after the browser looks for it.
@@ -102,9 +100,9 @@ function ServiceDetail({ service, preview, loading, tabs }) {
   return (
     <>
       <header className={`detail-hero${service.imageUrl ? '' : ' detail-hero--text'}`}>
-        {service.imageUrl && <ServicePhoto service={service} eager />}
+        {service.imageUrl && <ServicePhoto service={service} eager fromCard={fromCard} />}
         <div className="detail-hero-copy">
-          <h1 className="section-heading">{service.title}</h1>
+          <h1 className="section-heading" tabIndex={-1}>{service.title}</h1>
         </div>
       </header>
       {tabs}
@@ -186,13 +184,13 @@ function ServiceDetail({ service, preview, loading, tabs }) {
         </ServiceSection>
       )}
 
-      {loading && <p role="status">Loading service details…</p>}
+      {loading && <p role="status" className={confirming ? 'detail-confirming' : undefined}>Loading service details…</p>}
       {photo && <PhotoPreview photo={photo} close={() => setPhoto(null)} />}
     </>
   )
 }
 
-function DetailLayout({ service, status, retry, preview = false, businessName = 'Ghar One', services = [] }) {
+export function DetailLayout({ service, status, retry, confirming = false, fromCard = false, preview = false, businessName = 'Ghar One', services = [] }) {
   const uniqueServices = service ? new Map() : null
   if (uniqueServices) {
     for (const item of [service, ...services, ...(service.relatedServices ?? [])]) {
@@ -219,13 +217,13 @@ function DetailLayout({ service, status, retry, preview = false, businessName = 
         <DetailTopbar businessName={businessName} href="/services.html" label="All services">
           {service?.faqs?.length > 0 && <a className="detail-faq-link" href="#faq"><span aria-hidden="true">ⓘ</span> FAQ</a>}
         </DetailTopbar>
-        {service ? <ServiceDetail key={service.serviceId ?? service.slug} service={service} preview={preview} loading={status === 'loading'} tabs={<nav className="detail-tabs" aria-label="Browse services">
+        {service ? <ServiceDetail key={service.serviceId ?? service.slug} service={service} preview={preview} loading={status === 'loading'} confirming={confirming} fromCard={fromCard} tabs={<nav className="detail-tabs" aria-label="Browse services">
           {[...uniqueServices.values()].map((item) =>
             <a key={item.slug} href={serviceUrl(item.slug)} aria-current={item.slug === service.slug ? 'page' : undefined} onPointerEnter={preview ? undefined : prefetchService} onFocus={preview ? undefined : prefetchService}><ServiceIcon name={serviceIcon(item.slug)} />{item.title}</a>)}
           <a href="/services.html">All services ›</a>
         </nav>} /> : (
           <div className="detail-empty" role="status">
-            <h1 className="section-heading">{title}</h1>
+            <h1 className="section-heading" tabIndex={-1}>{title}</h1>
             {status === 'error' && <p>This service could not be loaded. Check your connection, then try again.</p>}
             {status === 'error' && !preview && <button type="button" className="chip-btn" onClick={retry}>Try again</button>}
             {!preview && status !== 'loading' && <a className="chip-btn" href="/services.html">Browse services</a>}
@@ -236,34 +234,74 @@ function DetailLayout({ service, status, retry, preview = false, businessName = 
   )
 }
 
-function ServiceDetailPage() {
-  const requestedSlug = slug?.length <= 120 ? slug : null
-  const { service, status, retry } = useServiceDetail(requestedSlug)
+// Following a link leaves this page running until the next one arrives, so a reload then would cancel the visitor's choice.
+const LEAVING_MS = 20_000
+
+// A service opened from a list entry is confirmed with the server before its options, prices or estimate link appear.
+function useConfirmation(slug, needed) {
+  const [state, setState] = useState(needed ? 'checking' : 'published')
+  useEffect(() => {
+    if (!needed) return
+    let left = false
+    let followedAt = -Infinity
+    let timer
+    function onClick(event) {
+      const link = event.target.closest?.('a[href]')
+      if (link && !event.defaultPrevented && !link.target && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+        /^https?:$/.test(link.protocol) && link.href.split('#')[0] !== location.href.split('#')[0]) followedAt = performance.now()
+    }
+    function loadNormalPage() {
+      if (left) return
+      const wait = followedAt + LEAVING_MS - performance.now()
+      if (wait > 0) timer = setTimeout(loadNormalPage, wait)
+      else location.reload()
+    }
+    function confirm() {
+      confirmService(slug).then(() => { if (!left) setState('published') }, (error) => {
+        if (left) return
+        // The stored data was dropped while this was in flight, for example by an owner's change in another tab.
+        if (error.name === 'AbortError') return confirm()
+        if (error.status !== 404) return loadNormalPage()
+        setState('missing')
+        refreshCatalogue()
+      })
+    }
+    window.addEventListener('click', onClick)
+    confirm()
+    return () => {
+      left = true
+      clearTimeout(timer)
+      window.removeEventListener('click', onClick)
+    }
+  }, [slug, needed])
+  return state
+}
+
+// `summary` is the list entry of a service opened without loading its page. It is shown until the detail arrives.
+export default function ServiceDetailPage({ slug, summary }) {
+  const confirmation = useConfirmation(slug, Boolean(summary))
+  const detail = useServiceDetail(confirmation === 'published' ? slug : null)
   const business = useBusinessSettings()
   const { services } = useServiceCatalogue()
+  const confirming = Boolean(summary) && (confirmation === 'checking' || detail.status === 'loading')
+  const service = confirming ? summary : detail.service
+  const status = confirming ? 'loading' : detail.status
+
+  useEffect(() => {
+    if (summary) document.querySelector('.service-page h1')?.focus({ preventScroll: true })
+  }, [summary, confirmation === 'missing'])
+
   return <>
-    <DetailLayout service={service} status={status} retry={retry} businessName={business.businessName} services={services} />
+    <DetailLayout service={service} status={status} retry={detail.retry} confirming={confirming} fromCard={Boolean(summary)} businessName={business.businessName} services={services} />
     <SiteFooter business={business} responsive />
-    <StickyEstimateBar business={business} serviceSlug={service?.slug ?? (status === 'loading' ? requestedSlug : undefined)} />
+    <StickyEstimateBar business={business} serviceSlug={confirming ? undefined : service?.slug ?? (status === 'loading' ? slug : undefined)} />
   </>
 }
 
-function ServicePagePreview({ service, services = [] }) {
+export function ServicePagePreview({ service, services = [] }) {
   const business = useBusinessSettings()
   return <>
     <DetailLayout service={service} services={services} businessName={business.businessName} preview />
     <StickyEstimateBar business={business} serviceSlug={service.slug} preview />
   </>
-}
-
-const root = createRoot(document.getElementById('root'))
-if (window.parent !== window && /^\/service-detail(?:\.html)?\/?$/.test(location.pathname) && new URLSearchParams(location.search).has('preview')) {
-  root.render(<DetailLayout status="loading" preview />)
-  window.addEventListener('message', (event) => {
-    if (event.origin !== location.origin || event.source !== window.parent ||
-      event.data?.type !== 'service-preview') return
-    root.render(<ServicePagePreview service={event.data.service} services={event.data.services} />)
-  })
-} else {
-  root.render(<ServiceDetailPage />)
 }

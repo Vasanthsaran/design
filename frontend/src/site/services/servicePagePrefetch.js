@@ -50,6 +50,8 @@ if (typeof window !== 'undefined') {
 // finger that starts a scroll cannot be told from a tap in time, and browsers hold timers back while it is down.
 export function prefetchService(event) {
   if (event.pointerType && event.pointerType !== 'mouse') return
+  // Focus returned to a card after a touch is not a visitor choosing it.
+  if (event.type === 'focus' && !event.currentTarget.matches(':focus-visible')) return
   if (!HTMLScriptElement.supports?.('speculationrules')) return
   const { connection } = navigator
   if (connection?.saveData || /2g$/.test(connection?.effectiveType ?? '')) return
