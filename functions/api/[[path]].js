@@ -91,21 +91,29 @@ export async function onRequest({ request, env: bindings, waitUntil }) {
     const visitor = request.headers.get('CF-Connecting-IP')
     if (visitor) forwarded.headers.set('X-Gharone-Client-IP', visitor)
 
+    // A saved admin change drops the edge copies it can affect. The response does not wait for the purge.
+    const purgeAfterChange = () => {
+      if (!waitUntil || !edgeCacheEnabled(env, request)) return
+      const purgeTags = purgeTagsFor(request.method, incoming.pathname)
+      if (purgeTags.length) waitUntil(purgeEdgeCache({ env, purgeTags }))
+    }
+
     // Avoid injecting Cache-Control: no-cache, which disables Express conditional responses.
     reason = 'upstream_fetch_failed'
     const response = await fetch(forwarded, {
       cf: { cacheTtlByStatus: { '200-599': -1 } },
       redirect: 'manual',
+    }).catch((error) => {
+      // The change may have been saved even though its answer was lost.
+      purgeAfterChange()
+      throw error
     })
     if (response.status >= 300 && response.status < 400 && response.status !== 304) {
       return unavailable('upstream_redirect', response.status)
     }
 
-    // A saved admin change drops the edge copies it can affect. The response does not wait for the purge.
-    if (response.ok && waitUntil && edgeCacheEnabled(env, request)) {
-      const purgeTags = purgeTagsFor(request.method, incoming.pathname)
-      if (purgeTags.length) waitUntil(purgeEdgeCache({ env, purgeTags }))
-    }
+    // A 5xx can also follow a saved change, such as a gateway timeout. A 4xx means nothing was saved.
+    if (response.ok || response.status >= 500) purgeAfterChange()
 
     reason = 'upstream_response_failed'
     const headers = new Headers(response.headers)

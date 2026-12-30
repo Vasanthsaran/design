@@ -25,7 +25,7 @@ Set `TRUST_PROXY_HOPS=0` on Render and leave `FRONTEND_ORIGIN` unset for Pages. 
 
 ## Edge cache for service pages (optional, off by default)
 
-`shared/edge-cache.js` can keep the public data behind `/services/<slug>` (and the Telugu and Hindi pages) in each Cloudflare location. A copy is served without waiting for 60 seconds, then served while it is refreshed in the background, and never served once it is 5 minutes old. A successful admin change to services, projects, settings or localities purges the affected copies everywhere. It runs only on `gharone.in`: preview deployments, `*.pages.dev` and `www` never read, store or purge.
+`shared/edge-cache.js` can keep the public data behind `/services/<slug>` (and the Telugu and Hindi pages) in each Cloudflare location. A copy is served without waiting for 60 seconds, then served while it is refreshed in the background, and never served once it is 5 minutes old. An admin change to services, projects, settings or localities purges the affected copies everywhere, also when the backend's answer was lost or was a 5xx, because the change may have been saved. It runs only on `gharone.in`: preview deployments, `*.pages.dev` and `www` never read, store or purge.
 
 | Name | Type | Value |
 | --- | --- | --- |

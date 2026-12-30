@@ -66,6 +66,7 @@ function world(t, { env: overrides } = {}) {
     if (path === '/api/settings') return reply({ businessName: 'Ghar One' })
     if (path === '/api/localities') return reply([])
     if (path === '/api/services') return reply(published ? [{ slug: 'plumbing', title, summary: 'Pipes', locales: ['te'] }] : [])
+    if (path.startsWith('/api/admin/') && state.adminStatus === 'network') throw new Error('connection lost')
     if (path.startsWith('/api/admin/')) return new Response('{"success":true}', { status: state.adminStatus ?? 200 })
     return published ? reply({ id: 'plumbing', slug: 'plumbing', title, summary: 'Pipes', intro: 'Pipes', items: [], process: [], faqs: [], subServices: [], relatedServices: [] })
       : new Response('{"success":false}', { status: 404 })
@@ -328,12 +329,24 @@ test('only successful admin changes to public content purge, and only the data t
   ])
   assert.deepEqual(purgeTagsFor('POST', '/api/services/plumbing/enquiries'), [])
   const w = world(t)
-  for (const status of [400, 401, 403, 409, 500]) {
+  for (const status of [400, 401, 403, 409]) {
     w.adminStatus = status
     assert.equal((await w.admin('PUT', 'services/x')).status, status)
   }
   await w.settle()
   assert.equal(w.purges.length, 0)
+})
+
+test('a change whose answer was lost still purges, because it may have been saved', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  for (const status of [500, 502, 504, 'network']) {
+    const w = world(t)
+    w.adminStatus = status
+    assert.equal((await w.admin('PUT', 'services/x')).status, status === 'network' ? 502 : status)
+    for (let i = 0; i < 20 && !w.purges.length; i++) await new Promise(setImmediate)
+    assert.equal(w.purges.length, 1, String(status))
+    assert.deepEqual(w.purges[0].tags, ['gharone-services'])
+  }
 })
 
 test('only public service data is ever stored', async (t) => {
