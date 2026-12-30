@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import './test/e2e/local-only.js'
 
 const origin = 'http://127.0.0.1:4173'
 
@@ -12,7 +13,10 @@ export default defineConfig({
     reducedMotion: 'reduce',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    launchOptions: { executablePath: process.env.VERIFY_BROWSER_EXECUTABLE },
+    launchOptions: {
+      executablePath: process.env.VERIFY_BROWSER_EXECUTABLE,
+      args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost'],
+    },
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },

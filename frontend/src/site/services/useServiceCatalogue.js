@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { sortServices } from '../../../../shared/service-order.js'
-import { peekPublicData, prefetchPublicData, usePublicData } from '../shared/publicCache.js'
+import { peekPublicData, usePublicData } from '../shared/publicCache.js'
 
 const emptyCatalogue = []
 export const serviceUrl = (slug) => `/services/${encodeURIComponent(slug)}`
@@ -10,10 +10,6 @@ const validDetail = (data) => typeof data?.title === 'string' && (data.projects 
 function catalogueDetail(path) {
   return peekPublicData('/services', Array.isArray)?.find((service) =>
     validDetail(service) && serviceUrl(service.slug) === path)
-}
-
-export function prefetchService(event) {
-  prefetchPublicData(event.currentTarget.pathname, validDetail)
 }
 
 export function useServiceCatalogue() {

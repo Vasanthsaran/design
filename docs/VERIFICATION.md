@@ -21,7 +21,7 @@ createdb -h 127.0.0.1 -p 5432 -U verification ghardone_verify_first
 VERIFY_DATABASE_URL=postgres://verification@127.0.0.1:5432/ghardone_verify_first node scripts/verify.mjs
 ```
 
-Use the credentials for that local test server where required. The command checks the loopback host, test database name and empty schema before migration. It builds frontend and backend, applies migrations and seeds, provisions a synthetic owner, runs the existing cache, Pages and backend suites, then runs desktop and mobile Chromium journeys. Keep port 4173 free. Fixture databases remain available for investigation. Use a new suffix for the next full run.
+Test processes and the test browser refuse connections to any other machine (`frontend/test/e2e/local-only.js` and the browser flag in `frontend/playwright.config.js`), so a test cannot reach the live site. This also applies to the interactive harness below, so image uploads to external storage do not work there. Use the credentials for that local test server where required. The command checks the loopback host, test database name and empty schema before migration. It builds frontend and backend, applies migrations and seeds, provisions a synthetic owner, runs the existing cache, Pages and backend suites, then runs desktop and mobile Chromium journeys. Keep port 4173 free. Fixture databases remain available for investigation. Use a new suffix for the next full run.
 
 For interactive owner verification, build and seed a dedicated development database using the steps above, then create its owner with the README's bootstrap command. Stop anything listening on port 4173 and launch the local workspace harness:
 

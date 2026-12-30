@@ -15,6 +15,8 @@ if (!url || !['postgres:', 'postgresql:'].includes(url.protocol) ||
 const require = createRequire(new URL('../backend/package.json', import.meta.url))
 const { Client } = require('pg')
 const database = new Client({ connectionString, connectionTimeoutMillis: 3000 })
+// Test processes may only connect to this machine. The browser suite imports the same guard.
+const localOnly = { NODE_OPTIONS: '--import=' + new URL('../frontend/test/e2e/local-only.js', import.meta.url) }
 const env = {
   PATH: process.env.PATH,
   HOME: process.env.HOME,
@@ -29,10 +31,10 @@ const env = {
 }
 for (const key of Object.keys(env)) if (env[key] === undefined) delete env[key]
 
-function run(directory, args, input) {
+function run(directory, args, input, extraEnv) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, args, {
-      cwd: root + directory, env, stdio: [input === undefined ? 'inherit' : 'pipe', 'inherit', 'inherit'],
+      cwd: root + directory, env: { ...env, ...extraEnv }, stdio: [input === undefined ? 'inherit' : 'pipe', 'inherit', 'inherit'],
     })
     child.on('error', reject)
     child.on('close', (code, signal) => {
@@ -64,8 +66,8 @@ try {
   await run('backend', ['node_modules/prisma/build/index.js', 'migrate', 'deploy'])
   await run('backend', ['src/database/seed-service-catalogue.ts'])
   await run('backend', ['src/database/create-super-admin.ts', env.ADMIN_TEST_EMAIL], env.ADMIN_TEST_PASSWORD)
-  await run('', ['--test', 'frontend/test/resource-cache.test.mjs', 'frontend/test/service-order.test.mjs', 'frontend/test/offering-coverage.test.mjs', 'scripts/test-pages-proxy.mjs', 'scripts/test-pages-workspace.mjs', 'scripts/test-seo.mjs', 'scripts/test-edge-cache.mjs'])
-  await run('backend', ['--test', '--test-concurrency=1', 'test/*.test.ts'])
+  await run('', ['--test', 'frontend/test/resource-cache.test.mjs', 'frontend/test/service-order.test.mjs', 'frontend/test/offering-coverage.test.mjs', 'scripts/test-pages-proxy.mjs', 'scripts/test-pages-workspace.mjs', 'scripts/test-seo.mjs', 'scripts/test-edge-cache.mjs'], undefined, localOnly)
+  await run('backend', ['--test', '--test-concurrency=1', 'test/*.test.ts'], undefined, localOnly)
   await run('frontend', ['node_modules/@playwright/test/cli.js', 'test'])
 } finally {
   await database.end()

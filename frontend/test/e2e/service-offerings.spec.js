@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { ignoreEmbeddedData } from './embedded-data.js'
 
 // Legacy offerings that have no image-based sub-service card, shown under "Additional Services".
 // Written out by hand from the reviewed mapping, so the page is checked against an independent list.
@@ -29,6 +30,8 @@ test.beforeEach(async ({ context, baseURL }) => {
 })
 
 test('each parent page shows its image sub-services first, then only the offerings without a card, in a compact list', async ({ page, isMobile }, info) => {
+  // Nine pages, each with a full-page screenshot.
+  test.slow()
   for (const [slug, expected] of Object.entries(additional)) {
     await page.goto(`/services/${slug}`)
     await expect(page.getByRole('heading', { name: 'Service options' })).toBeVisible()
@@ -67,12 +70,7 @@ test('Additional Services is hidden when every offering has an image card', asyn
     body.data.items = ['Wiring & rewiring', 'Switches & sockets', 'Lighting installation', 'Fan & appliance points']
     await route.fulfill({ response, json: body })
   })
-  // A server-rendered page carries its data and does not ask the API. Without that copy it does, on every server.
-  await page.route((url) => url.pathname === '/services/electrical', async (route) => {
-    const response = await route.fetch()
-    const body = (await response.text()).replace(/<script[^>]*id="gharone-service-data"[^>]*>[\s\S]*?<\/script>/, '')
-    await route.fulfill({ response, body })
-  })
+  await ignoreEmbeddedData(page)
   await page.goto('/services/electrical')
   await expect(page.getByRole('heading', { name: 'Service options' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Additional Services' })).toHaveCount(0)

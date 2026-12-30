@@ -1,5 +1,6 @@
 import ServicePhoto from './ServicePhoto.jsx'
-import { prefetchService, serviceUrl } from './useServiceCatalogue.js'
+import { serviceUrl } from './useServiceCatalogue.js'
+import { prefetchService } from './servicePagePrefetch.js'
 
 export default function RelatedServiceCard({ service, preview }) {
   const prefetch = preview ? undefined : prefetchService

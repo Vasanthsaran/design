@@ -1,13 +1,22 @@
 // Loopback adapter for the Pages workspace entry, with the normal Express API and static site.
+import './local-only.js'
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { app } from '../../../backend/dist/app.js'
 import { onRequest } from '../../../functions/workspace/[[path]].js'
 
 const origin = 'http://127.0.0.1:4173'
+// Cloudflare sends public/_headers with the static pages, so pages are tested under that policy, not Express's own.
+// Service and project pages come from a Pages Function, which does not add these headers: this is stricter than live.
+const headers = await readFile(new URL('../../public/_headers', import.meta.url), 'utf8')
+const pagePolicy = headers.match(/Content-Security-Policy: (.*)/)[1]
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, origin)
-  if (!url.pathname.startsWith('/workspace/')) return app(req, res)
+  if (!url.pathname.startsWith('/workspace/')) {
+    const setHeader = res.setHeader.bind(res)
+    res.setHeader = (name, value) => setHeader(name, name.toLowerCase() === 'content-security-policy' ? pagePolicy : value)
+    return app(req, res)
+  }
 
   try {
     const response = await onRequest({

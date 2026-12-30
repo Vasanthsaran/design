@@ -45,6 +45,7 @@ before(async () => {
     { id: ids.live, slug: name('live'), title: 'Live', published: true, position: 902, seoIndexable: false, ...text },
     { id: ids.second, slug: name('second'), title: 'Second', published: true, position: 901, ...text },
     { id: ids.hidden, slug: name('hidden'), title: 'Hidden', published: false, ...text },
+    // The database refuses a published archived service or a published upcoming project, so both are drafts here.
     { id: ids.archived, slug: name('archived'), title: 'Archived', published: false, archivedAt: new Date(), ...text },
     {
       id: ids.main, slug: name('main'), title: 'Main', published: true, position: 900, revision: 3, ...text,

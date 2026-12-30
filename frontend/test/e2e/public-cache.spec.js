@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { ignoreEmbeddedData } from './embedded-data.js'
 
 // Public API responses are mocked from captured production payloads, so request counts are deterministic.
 const fixture = (name) => readFileSync(new URL(`./fixtures/public-cache/${name}.json`, import.meta.url), 'utf8')
@@ -12,6 +13,7 @@ const routes = {
 
 function mockApi(page, state) {
   const requests = []
+  ignoreEmbeddedData(page)
   page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url())
     const path = url.pathname
@@ -33,12 +35,15 @@ function mockApi(page, state) {
 
 const apiCalls = (requests, path) => requests.filter((p) => p === path).length
 
+// Waits for the app's own page. Server-rendered HTML already has the same words before the app starts.
+const waitForService = (page) => page.waitForFunction(() => document.querySelector('.detail-hero') && document.body.innerText.includes('Water Tank Cleaning'))
+
 // Homepage → service card, as a visitor does it.
 async function openServiceFromHome(page) {
   await page.goto('/')
   await page.locator('#services a[href="/services/plumbing"]').first().waitFor()
   await page.locator('a[href="/services/plumbing"]').first().click()
-  await page.waitForFunction(() => document.body.innerText.includes('Water Tank Cleaning'))
+  await waitForService(page)
 }
 
 test.describe('public cache on homepage-to-service navigation', () => {
@@ -49,9 +54,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     const requests = mockApi(page, state)
     await openServiceFromHome(page)
     expect(apiCalls(requests, '/api/cache-version')).toBe(0)
-    // The hover prefetch on the homepage card can still be in flight when the click navigates away, so the
-    // service page may request the same detail once more. Never more than that.
-    expect(apiCalls(requests, '/api/services/plumbing')).toBeLessThanOrEqual(2)
+    expect(apiCalls(requests, '/api/services/plumbing')).toBe(1)
   })
 
   test('a warm return inside the freshness window makes no API requests', async ({ page }) => {
@@ -62,7 +65,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     await page.locator('#services a[href="/services/plumbing"]').first().waitFor()
     requests.length = 0
     await page.locator('a[href="/services/plumbing"]').first().click()
-    await page.waitForFunction(() => document.body.innerText.includes('Water Tank Cleaning'))
+    await waitForService(page)
     await page.waitForLoadState('networkidle')
     expect(requests).toEqual([])
   })
@@ -83,7 +86,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     requests.length = 0
     await page.locator('a[href="/services/plumbing"]').first().click()
     // The check is held open, yet the stored service content still appears.
-    await page.waitForFunction(() => document.body.innerText.includes('Water Tank Cleaning'))
+    await waitForService(page)
     expect(apiCalls(requests, '/api/services/plumbing')).toBe(0)
     await expect.poll(() => apiCalls(requests, '/api/cache-version')).toBe(1)
     release()
@@ -104,10 +107,8 @@ test.describe('public cache on homepage-to-service navigation', () => {
     await page.locator('#services a[href="/services/plumbing"]').first().waitFor()
     requests.length = 0
     await page.locator('a[href="/services/plumbing"]').first().click()
-    await page.waitForFunction(() => document.body.innerText.includes('Water Tank Cleaning'))
-    // The hover prefetch on the card can request the new detail before the click, so one or two requests are both correct.
-    await expect.poll(() => apiCalls(requests, '/api/services/plumbing')).toBeGreaterThanOrEqual(1)
-    expect(apiCalls(requests, '/api/services/plumbing')).toBeLessThanOrEqual(2)
+    await waitForService(page)
+    await expect.poll(() => apiCalls(requests, '/api/services/plumbing')).toBe(1)
     await expect.poll(() => page.evaluate(() => localStorage.getItem('gharone:public-version') && JSON.parse(localStorage.getItem('gharone:public-version')).version)).toBe('v-two')
     expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('gharone:public-cache:v-one:')).length)).toBe(0)
   })
@@ -169,7 +170,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     expect(apiCalls(requests, '/api/cache-version')).toBe(1)
     // The stored service copy still renders after the failed check.
     await page.locator('a[href="/services/plumbing"]').first().click()
-    await page.waitForFunction(() => document.body.innerText.includes('Water Tank Cleaning'))
+    await waitForService(page)
     expect(pageErrors).toEqual([])
   })
 
@@ -206,7 +207,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     await page.goto('/')
     await page.locator('#services a[href="/services/plumbing"]').first().waitFor()
     await page.locator('a[href="/services/plumbing"]').first().click()
-    await page.waitForFunction(() => document.body.innerText.includes('Water Tank Cleaning'))
+    await waitForService(page)
     await page.waitForLoadState('networkidle')
     // Inside the two-hour window the service list and detail are not requested again; projects were never stored in this test.
     expect(requests.filter((path) => path === '/api/services' || path.startsWith('/api/services/')).length).toBe(0)
@@ -218,7 +219,7 @@ test.describe('public cache on homepage-to-service navigation', () => {
     await page.goto('/')
     await page.locator('#services a[href="/services/plumbing"]').first().waitFor()
     await page.locator('a[href="/services/plumbing"]').first().click()
-    await page.waitForFunction(() => document.body.innerText.includes('Water Tank Cleaning'))
+    await waitForService(page)
     await page.waitForLoadState('networkidle')
     expect(apiCalls(requests, '/api/cache-version')).toBe(0)
     expect(requests.some((path) => path.startsWith('/api/catalogue'))).toBe(true)
@@ -282,6 +283,6 @@ test.describe('outage after the two-hour window', () => {
     await expect(page.locator('.detail-empty').getByRole('button', { name: 'Try again' })).toBeVisible()
     state.failData = false
     await page.locator('.detail-empty').getByRole('button', { name: 'Try again' }).click()
-    await page.waitForFunction(() => document.body.innerText.includes('Water Tank Cleaning'))
+    await waitForService(page)
   })
 })
