@@ -15,8 +15,9 @@ function loadDetailPage() {
   import('./ServiceDetailPage.jsx').then((module) => { DetailPage = module.default }, () => {})
 }
 
-// Some browsers do not say what caused a click, so the pointer that came before it is used. Keyboards have no detail.
-const isTap = ({ detail, pointerType }) => detail !== 0 && (pointerType || lastPointer) === 'touch'
+// The press before a click says what caused it. The click itself may not say, or may call a tap a mouse click, as WebKit
+// can. Keyboards have no detail.
+const isTap = ({ detail }) => detail !== 0 && lastPointer === 'touch'
 const isPlain = (event) => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
 // The second tap of a double tap would land on whatever the opened service shows in the card's place.
 const DOUBLE_TAP_MS = 350
@@ -118,6 +119,14 @@ export function useInstantService(services, { keepsListLinks = true } = {}) {
       document.removeEventListener('click', onClick)
     }
   }, [service, services, keepsListLinks])
+
+  // Forward to a service can arrive before this page listens for it, as after a reload and Back. The list would then stay
+  // under the service's address. A page that was loaded for that address is left alone, so this cannot repeat.
+  useEffect(() => {
+    const slug = slugOf(location.pathname)
+    const [loaded] = performance.getEntriesByType('navigation')
+    if (slug && loaded && slugOf(new URL(loaded.name).pathname) !== slug) location.reload()
+  }, [])
 
   // Turns off the list page's own page-wide styles (home-page.css) before the service is painted.
   useLayoutEffect(() => {

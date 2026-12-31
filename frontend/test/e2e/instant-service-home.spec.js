@@ -238,7 +238,9 @@ test.describe('touch', () => {
     const seen = await openHome(page)
     const before = await page.evaluate(() => history.length)
     await card(page).evaluate((link) => {
-      const tap = () => link.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, pointerType: 'touch' }))
+      const tap = () => {
+        for (const type of ['pointerdown', 'click']) link.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, detail: 1, pointerType: 'touch' }))
+      }
       tap()
       tap()
     })

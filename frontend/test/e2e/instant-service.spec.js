@@ -109,6 +109,18 @@ test.describe('touch', () => {
     await expect(card(page)).toBeHidden()
   })
 
+  for (const list of ['/services.html', '/']) {
+    test(`Forward to a service before the list at ${list} is ready opens the service, not the list`, async ({ page }) => {
+      const seen = await openList(page, list, page.locator('a[href="/services/plumbing"]').first())
+      // The address changes before any script of the page has run, as it does when Forward is pressed that early.
+      await page.addInitScript((path) => { if (location.pathname === path) history.pushState(null, '', '/services/plumbing') }, list)
+      await page.goto(list)
+      await expect(heading(page)).toHaveText('Plumbing')
+      await page.waitForLoadState('networkidle')
+      expect(seen.filter((item) => item.startsWith('page'))).toEqual([`page ${list}`, 'page /services/plumbing'])
+    })
+  }
+
   test('the link back to all services shows the list without loading it, and Back returns to the service', async ({ page }) => {
     const seen = await openDirectory(page)
     await card(page).tap()
@@ -197,7 +209,9 @@ test.describe('touch', () => {
     const seen = await openDirectory(page)
     const before = await page.evaluate(() => history.length)
     await card(page).evaluate((link) => {
-      for (let index = 0; index < 2; index += 1) link.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, pointerType: 'touch' }))
+      for (let index = 0; index < 2; index += 1) {
+        for (const type of ['pointerdown', 'click']) link.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, detail: 1, pointerType: 'touch' }))
+      }
     })
     await expect(page.getByText(option)).toBeVisible()
     expect(await page.evaluate(() => history.length)).toBe(before + 1)
@@ -299,6 +313,31 @@ test.describe('touch', () => {
     await expect(page.locator('.detail-additional')).toHaveCount(0)
     release()
     await expect(page.getByText(option)).toBeVisible()
+  })
+
+  test('a tap opens the service in the page even when the browser calls its click a mouse click', async ({ page }) => {
+    // WebKit does this in Playwright's iPhone emulation: the press is touch, and the click after it says mouse.
+    await page.addInitScript(() => {
+      const { get } = Object.getOwnPropertyDescriptor(PointerEvent.prototype, 'pointerType')
+      Object.defineProperty(PointerEvent.prototype, 'pointerType', { get() { return this.type === 'click' ? 'mouse' : get.call(this) } })
+    })
+    const seen = await openDirectory(page)
+    await card(page).tap()
+    await expect(heading(page)).toHaveText('Plumbing')
+    await expect(page.getByText(option)).toBeVisible()
+    expect(seen).toEqual(['/api/services/plumbing'])
+  })
+
+  test('after a touch, a mouse click or Enter on the same page still loads the service page', async ({ page }) => {
+    for (const act of [() => card(page).click(), async () => { await card(page).focus(); await page.keyboard.press('Enter') }]) {
+      const seen = await openDirectory(page)
+      await page.getByRole('heading', { level: 1 }).tap()
+      await act()
+      await expect.poll(() => count(seen, 'page /services/plumbing')).toBe(1)
+      await page.waitForURL('**/services/plumbing')
+      page.removeAllListeners('request')
+      await page.unrouteAll()
+    }
   })
 
   test('without the page code the tap follows the link', async ({ page }) => {
