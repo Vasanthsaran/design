@@ -2,13 +2,19 @@ import { expect, test } from '@playwright/test'
 
 // The workspace sign-in limit is shared per database (8 attempts per 5 minutes), so each project signs in once.
 const workspace = '/workspace/0123456789abcdef0123456789abcdef/'
-const widths = [360, 390, 430]
+const widths = [320, 360, 390, 430]
+// Route and the tab that is highlighted for it.
 const screens = [
-  ['dashboard', 'Overview'],
+  ['dashboard', 'Home'],
   ['services', 'Services'],
-  ['enquiries', 'Enquiries'],
+  ['services/new', 'Services'],
   ['projects', 'Projects'],
-  ['settings', 'Settings'],
+  ['projects/new', 'Projects'],
+  ['more', 'More'],
+  ['sub-services', 'More'],
+  ['enquiries', 'More'],
+  ['media', 'More'],
+  ['settings', 'More'],
 ]
 
 async function screenshot(page, info, name) {
@@ -23,7 +29,7 @@ async function signIn(page) {
   await page.getByLabel('Email address').fill(process.env.ADMIN_TEST_EMAIL)
   await page.getByLabel('Password').fill(process.env.ADMIN_TEST_PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: /^Hai,/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
 }
 
 async function expectScreensFitWidths(page, info) {
@@ -31,15 +37,16 @@ async function expectScreensFitWidths(page, info) {
     await page.setViewportSize({ width, height: 800 })
     for (const [route, label] of screens) {
       await page.goto(`${workspace}#${route}`)
-      await expect(page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name: label, exact: true })).toBeVisible()
-      await expect(page.locator('.admin-nav')).toBeVisible()
+      await expect(page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link')).toHaveText(['Home', 'Services', 'Projects', /^More/])
+      await expect(page.locator('.admin-nav a[aria-current]:visible')).toHaveText(new RegExp('^' + label))
+      await expect(page.locator('.loading, .skeleton')).toHaveCount(0)
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       expect(overflow, `${route} at ${width}px`).toBeLessThanOrEqual(0)
     }
   }
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`${workspace}#dashboard`)
-  await expect(page.getByRole('heading', { name: /^Hai,/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
   await screenshot(page, info, 'admin-dashboard-390')
 }
 

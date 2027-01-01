@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { subServicePrice } from '../../site/services/subServicePrice.js'
 import { adminApi } from '../adminApi.js'
 import { telHref, whatsappHref } from '../../shared/phoneLinks.js'
-import { AdminIcon, Badge, StatStrip } from '../admin-ui.jsx'
+import { AdminIcon, Badge, Photo, StatStrip } from '../admin-ui.jsx'
 import { DateTime, enquiryStatuses, Feedback, Field, Resource, useSave } from '../workspace-ui.jsx'
 
 const statusTone = { NEW: 'new', IN_PROGRESS: 'progress', CLOSED: 'closed' }
@@ -18,7 +18,7 @@ function Contact({ entry }) {
 function EnquiryCard({ entry, cover }) {
   return <li className="enquiry-card">
     <div className="enquiry-card-top">
-      <div className="thumb">{cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : <AdminIcon name="services" />}</div>
+      <div className="row-thumb"><Photo src={cover} icon="services" /></div>
       <div className="enquiry-card-copy">
         <div className="enquiry-card-meta"><Badge tone={statusTone[entry.status]}>{enquiryStatuses[entry.status] ?? entry.status}</Badge></div>
         <h2>{entry.name ?? 'Service enquiry'}</h2>
@@ -73,6 +73,30 @@ function EnquiryDetail({ entry, onExpired }) {
   </li>
 }
 
+function ServiceDemand({ enquiries }) {
+  const counts = new Map()
+  for (const { service } of enquiries) {
+    if (!service) continue
+    const previous = counts.get(service.id)
+    counts.set(service.id, { id: service.id, title: service.title, count: (previous?.count ?? 0) + 1 })
+  }
+  const demand = [...counts.values()].sort((a, b) => b.count - a.count || a.title.localeCompare(b.title))
+  return <section className="panel" aria-labelledby="demand-heading">
+    <div className="section-heading"><h2 id="demand-heading">Service in demand</h2></div>
+    {demand.length ? <div className="demand-list">{demand.map(({ id, title, count }) => (
+      <div className="demand-item" key={id}>
+        <div><span>{title}</span><span>{count}</span></div>
+        <div className="track" role="progressbar" aria-label={title} aria-valuemin={0} aria-valuemax={enquiries.length} aria-valuenow={count}>
+          <span style={{ width: `${count / enquiries.length * 100}%` }} />
+        </div>
+      </div>
+    ))}</div> : <div className="empty">
+      <strong>No service demand data yet.</strong>
+      <p>Once you receive enquiries, the most requested services will be shown here.</p>
+    </div>}
+  </section>
+}
+
 export function Enquiries({ onExpired, selectedId }) {
   const [filter, setFilter] = useState('')
   const matches = (entry) => !filter || filter === (entry.service?.id ?? 'unspecified')
@@ -80,7 +104,7 @@ export function Enquiries({ onExpired, selectedId }) {
     if (selectedId) {
       const entry = data.find((item) => item.id === selectedId)
       return <section className="stack">
-        <a href="#enquiries" className="section-heading"><span>← All enquiries</span></a>
+        <a href="#enquiries" className="back-button"><AdminIcon name="back" />All enquiries</a>
         {entry ? <ul className="enquiry-list"><EnquiryDetail entry={entry} onExpired={onExpired} /></ul>
           : <p className="empty">This enquiry could not be found.</p>}
       </section>
@@ -107,6 +131,7 @@ export function Enquiries({ onExpired, selectedId }) {
           <EnquiryCard key={entry.id} entry={entry} cover={covers.get(entry.service?.id)} />
         ))}</ul>
       )}</ServiceCovers>
+      <ServiceDemand enquiries={data} />
     </>
   }}</Resource>
 }
@@ -117,5 +142,3 @@ function ServiceCovers({ onExpired, children }) {
     services.map((service) => [service.id, service.coverImageUrl]).filter(([, url]) => url),
   ))}</Resource>
 }
-
-export { EnquiryCard }

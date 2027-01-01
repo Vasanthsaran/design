@@ -2,8 +2,8 @@ import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } f
 import { createRoot } from 'react-dom/client'
 import { adminApi, adminCache, prefetchAdminWorkspace } from './adminApi.js'
 import { watchCacheChanges } from '../shared/resourceCache.js'
-import { Failed, Feedback, Field, Loading, Notice, useSave } from './workspace-ui.jsx'
-import { adminDisplayName, AdminHeader, AdminIcon, AdminNav } from './admin-ui.jsx'
+import { Failed, Feedback, Field, Loading, Notice, useResource, useSave } from './workspace-ui.jsx'
+import { adminDisplayName, AdminHeader, AdminNav } from './admin-ui.jsx'
 import './admin-ui.css'
 import { useWebsiteStatus } from './useWebsiteStatus.js'
 
@@ -11,19 +11,21 @@ const BusinessSettings = lazy(() => import('./screens/BusinessSettings.jsx').the
 const Dashboard = lazy(() => import('./screens/Dashboard.jsx').then((module) => ({ default: module.Dashboard })))
 const Enquiries = lazy(() => import('./screens/Enquiries.jsx').then((module) => ({ default: module.Enquiries })))
 const MediaLibrary = lazy(() => import('./screens/MediaLibrary.jsx').then((module) => ({ default: module.MediaLibrary })))
+const More = lazy(() => import('./screens/More.jsx').then((module) => ({ default: module.More })))
 const ProjectEditor = lazy(() => import('./screens/ProjectEditor.jsx').then((module) => ({ default: module.ProjectEditor })))
+const SearchDialog = lazy(() => import('./SearchDialog.jsx').then((module) => ({ default: module.SearchDialog })))
 const Services = lazy(() => import('./screens/Services.jsx').then((module) => ({ default: module.Services })))
+const SubServiceIndex = lazy(() => import('./screens/SubServiceIndex.jsx').then((module) => ({ default: module.SubServiceIndex })))
 
 const pages = {
-  dashboard: {
-    title: null,
-    description: 'Manage your projects, services and customer enquiries in one place.',
-  },
-  projects: { title: 'Projects', description: 'Showcase your recent work, completed projects, and portfolio entries.' },
-  services: { title: 'Manage Services', description: 'Organize your services, sub-services and visibility in one place.' },
-  media: { title: 'Media Library', description: 'Store images for your projects and services.' },
-  enquiries: { title: 'Enquiries', description: 'View and respond to customer requests for your services.' },
-  settings: { title: 'Settings', description: 'Update the business details shown on your website.' },
+  dashboard: { title: 'Overview' },
+  projects: { title: 'Projects', description: 'Completed work, drafts and upcoming projects.' },
+  services: { title: 'Services', description: 'Everything in your service catalogue.' },
+  'sub-services': { title: 'Sub-services & pricing', description: 'Options and prices under each service.' },
+  media: { title: 'Media library', description: 'Photos for your projects and services.' },
+  enquiries: { title: 'Enquiries', description: 'Customer requests and their status.' },
+  settings: { title: 'Business settings', description: 'The business details shown on your website.' },
+  more: { title: 'More', description: 'Everything else in your workspace.' },
 }
 
 class ScreenBoundary extends Component {
@@ -50,14 +52,13 @@ function Login({ flash, onLogin }) {
   const [status, login] = useSave()
   return (
     <main className="login">
-      <section className="login-hero" aria-hidden="true">
-        <span className="admin-brand"><b>Ghar One</b></span>
-        <h1>Ghar One</h1>
-        <p>Admin workspace</p>
+      <section className="login-hero photo-blue" aria-hidden="true">
+        <img src="/admin-hero.webp" alt="" width="1000" height="750" fetchPriority="high" />
+        <div><strong>Ghar One</strong><p>Admin workspace</p></div>
       </section>
       <div className="login-body">
         <section className="panel login-panel">
-          <h2>Admin sign in</h2>
+          <h1>Admin sign in</h1>
           <p className="muted">Sign in to manage the Ghar One website.</p>
           {flash && <Notice>{flash}</Notice>}
           <form className="form" onSubmit={(event) => {
@@ -77,15 +78,36 @@ function Login({ flash, onLogin }) {
   )
 }
 
+// The counts come from the same cached lists as the sections below, and the banner keeps its size while they load.
+function OverviewBanner({ admin, heading, onExpired }) {
+  const services = useResource('/services', onExpired)
+  const projects = useResource('/projects', onExpired)
+  const total = (list) => list ? String(list.length).padStart(2, '0') : '–'
+  return <section className="overview photo-blue" aria-labelledby="admin-title">
+    <img src="/admin-hero.webp" alt="" width="1000" height="750" fetchPriority="high" />
+    <div className="overview-copy">
+      <p>Hai, {adminDisplayName(admin)}</p>
+      <h1 id="admin-title" ref={heading} tabIndex={-1}>Overview</h1>
+      <dl>
+        <div><dt>Total services</dt><dd>{total(services.data?.filter((service) => !service.archivedAt))}</dd></div>
+        <div><dt>Total projects</dt><dd>{total(projects.data)}</dd></div>
+      </dl>
+    </div>
+  </section>
+}
+
 function Workspace({ admin, onExpired, onLogout }) {
   const [route, setRoute] = useState(currentPage)
   const [hero, setHero] = useState(null)
+  const [searching, setSearching] = useState(false)
   const websiteStatus = useWebsiteStatus()
-  const [page] = route.split('/')
+  const enquiries = useResource('/enquiries', onExpired)
+  const newEnquiries = enquiries.data?.filter((entry) => entry.status === 'NEW').length ?? 0
+  const [page, target, section] = route.split('/')
   const [status, save] = useSave(onExpired)
   const heading = useRef()
   const focusOnNavigation = useRef(false)
-  const serviceGuard = useRef(null)
+  const editorGuard = useRef(null)
 
   useEffect(() => {
     let active = true
@@ -102,13 +124,13 @@ function Workspace({ admin, onExpired, onLogout }) {
   }, [onExpired])
 
   const confirmLeave = useCallback(() => {
-    const guard = serviceGuard.current
+    const guard = editorGuard.current
     return !guard?.busy && (!guard?.dirty || window.confirm('Discard your unsaved changes?'))
   }, [])
 
   useEffect(() => {
     function beforeUnload(event) {
-      if (!serviceGuard.current?.dirty && !serviceGuard.current?.busy) return
+      if (!editorGuard.current?.dirty && !editorGuard.current?.busy) return
       event.preventDefault()
       event.returnValue = ''
     }
@@ -130,6 +152,13 @@ function Workspace({ admin, onExpired, onLogout }) {
     return () => window.removeEventListener('hashchange', navigate)
   }, [route, confirmLeave])
 
+  // Leaves an editor that has saved or already confirmed, so it does not ask about unsaved changes again.
+  const leaveTo = useCallback((next) => {
+    history.pushState(null, '', '#' + next)
+    focusOnNavigation.current = true
+    setRoute(next)
+  }, [])
+
   useEffect(() => {
     if (!focusOnNavigation.current) return
     focusOnNavigation.current = false
@@ -137,8 +166,9 @@ function Workspace({ admin, onExpired, onLogout }) {
     heading.current?.focus()
   }, [route])
 
-  const config = hero ?? pages[page]
-  const title = page === 'dashboard' && !hero ? `Hai, ${adminDisplayName(admin)}` : config.title
+  const config = hero ?? (page === 'projects' && target
+    ? { title: target === 'new' ? 'Add Project' : 'Edit Project', description: 'Project details, cover photo and visibility.' }
+    : pages[page])
   const logout = () => confirmLeave() && save(async () => {
     await adminApi('/logout', { method: 'POST' })
     onLogout()
@@ -150,33 +180,32 @@ function Workspace({ admin, onExpired, onLogout }) {
         heading.current?.focus()
       }}>Skip to content</a>
       <div className="admin">
-        <section className="admin-hero" aria-label="Page header">
-          <div className="admin-hero-inner">
-            <AdminHeader admin={admin} busy={status.busy} logout={logout} websiteStatus={websiteStatus} />
-            <div className="admin-hero-copy">
-              <h1 ref={heading} tabIndex={-1}>{title}</h1>
+        <AdminNav page={page} newEnquiries={newEnquiries} websiteStatus={websiteStatus} busy={status.busy} logout={logout} />
+        <div className="admin-body">
+          <AdminHeader admin={admin} busy={status.busy} logout={logout} websiteStatus={websiteStatus} onSearch={() => setSearching(true)} />
+          <main id="admin-content" className={`admin-main page-${page}`}>
+            {page === 'dashboard' ? <OverviewBanner admin={admin} heading={heading} onExpired={onExpired} /> : <div className="page-head">
+              <h1 id="admin-title" ref={heading} tabIndex={-1}>{config.title}</h1>
               {config.description && <p>{config.description}</p>}
-              {config.actions && <div className="admin-hero-actions">
-                {config.actions.map(([href, label, icon]) => <a key={href} href={href}><AdminIcon name={icon} />{label}</a>)}
-              </div>}
-            </div>
-          </div>
-        </section>
-        <main id="admin-content" className="admin-main">
-          <Feedback state={status} />
-          <ScreenBoundary key={page}>
-            <Suspense fallback={<Loading />}>
-              {page === 'dashboard' && <Dashboard onExpired={onExpired} />}
-              {page === 'projects' && <ProjectEditor onExpired={onExpired} createNew={route === 'projects/new'} />}
-              {page === 'services' && <Services onExpired={onExpired} guard={serviceGuard} confirmLeave={confirmLeave} onHero={setHero} />}
-              {page === 'media' && <MediaLibrary onExpired={onExpired} />}
-              {page === 'enquiries' && <Enquiries onExpired={onExpired} selectedId={route.split('/')[1]} />}
-              {page === 'settings' && <BusinessSettings onExpired={onExpired} />}
-            </Suspense>
-          </ScreenBoundary>
-        </main>
-        <AdminNav page={page} route={route} />
+            </div>}
+            <Feedback state={status} />
+            <ScreenBoundary key={page}>
+              <Suspense fallback={<Loading />}>
+                {page === 'dashboard' && <Dashboard onExpired={onExpired} />}
+                {page === 'projects' && <ProjectEditor onExpired={onExpired} target={target} leaveTo={leaveTo} guard={editorGuard} confirmLeave={confirmLeave} />}
+                {page === 'services' && <Services onExpired={onExpired} target={target} openSub={section === 'sub'} leaveTo={leaveTo}
+                  guard={editorGuard} confirmLeave={confirmLeave} onHero={setHero} />}
+                {page === 'sub-services' && <SubServiceIndex onExpired={onExpired} />}
+                {page === 'media' && <MediaLibrary onExpired={onExpired} />}
+                {page === 'enquiries' && <Enquiries onExpired={onExpired} selectedId={target} />}
+                {page === 'settings' && <BusinessSettings onExpired={onExpired} />}
+                {page === 'more' && <More newEnquiries={newEnquiries} websiteStatus={websiteStatus} busy={status.busy} logout={logout} />}
+              </Suspense>
+            </ScreenBoundary>
+          </main>
+        </div>
       </div>
+      {searching && <Suspense fallback={null}><SearchDialog onExpired={onExpired} onClose={() => setSearching(false)} /></Suspense>}
     </>
   )
 }

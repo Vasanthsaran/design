@@ -3,13 +3,7 @@ import { adminApi } from '../adminApi.js'
 import { AdminIcon, IconTile } from '../admin-ui.jsx'
 import { Feedback, Field, ImageSelect, ImageUpload, imageName, slugFromTitle, useImageUpload, useSave } from '../workspace-ui.jsx'
 import { blankSubService, CategoryManager, SubServiceChecks, SubServiceList, SubServiceSheet } from './SubServices.jsx'
-import { categoryNames, CoverPreview, defaultCategories, MoveButtons, moved, servicePath } from './service-shared.jsx'
-
-const actions = {
-  unpublish: ['Unpublish', 'Unpublish this service and remove its page from the website?', 'Service unpublished.'],
-  archive: ['Archive', 'Archive this service and remove it from the website? You can restore it as a draft.', 'Service archived.'],
-  restore: ['Restore as draft', '', 'Service restored as a draft.'],
-}
+import { actionsFor, categoryNames, CoverPreview, defaultCategories, MoveButtons, moved, serviceActions, servicePath } from './service-shared.jsx'
 
 function initialValues(item) {
   const content = item.draft ?? item
@@ -39,12 +33,12 @@ const subServiceData = (option) => ({
   priceUnit: option.priceUnit?.trim() || null,
 })
 
-export function ServiceEditor({ item, services, library, onExpired, guard, confirmLeave, close, onSaved, onHero }) {
+export function ServiceEditor({ item, services, library, onExpired, guard, confirmLeave, close, onSaved, onHero, initialView = 'details' }) {
   const [values, setValues] = useState(() => initialValues(item))
   const [initialSnapshot] = useState(() => JSON.stringify(values))
   const [assets, setAssets] = useState(library.assets)
   const [preview, setPreview] = useState(null)
-  const [view, setView] = useState('details')
+  const [view, setView] = useState(initialView)
   const [sheet, setSheet] = useState(null)
   // Ids of sub-services whose image failed to load in this session; they are flagged, not removed.
   const [failedImages, setFailedImages] = useState([])
@@ -72,7 +66,7 @@ export function ServiceEditor({ item, services, library, onExpired, guard, confi
   }, [view, item.id, savedTitle, onHero])
 
   useEffect(() => {
-    document.querySelector('.admin-hero h1')?.focus()
+    document.getElementById('admin-title')?.focus()
   }, [view])
 
   const update = (key) => (event) => set(key, event.target.value)
@@ -110,7 +104,7 @@ export function ServiceEditor({ item, services, library, onExpired, guard, confi
   }
 
   async function changeStatus(action) {
-    const [, confirmation, success] = actions[action]
+    const [, confirmation, success] = serviceActions[action]
     const prompt = dirty ? `${confirmation} Unsaved edits will be discarded.` : confirmation
     if (prompt && !window.confirm(prompt)) return
     if (await save(() => adminApi(`/services/${item.id}`, {
@@ -159,9 +153,13 @@ export function ServiceEditor({ item, services, library, onExpired, guard, confi
 
   return (
     <form className="form service-editor" onSubmit={submit}>
-      <fieldset className="fieldset" disabled={archived || busy}>
+      {view === 'details'
+        ? <button type="button" className="back-button" disabled={busy} onClick={() => confirmLeave() && close()}><AdminIcon name="back" />Back to services</button>
+        : <button type="button" className="back-button" onClick={() => setView('details')}><AdminIcon name="back" />Back to service</button>}
+      {archived && <p className="notice notice-warn">This service is archived. Restore it as a draft to edit it.</p>}
+      <fieldset className={`fieldset editor-${view}`} disabled={archived || busy}>
         {view === 'details' ? <>
-          <section className="panel">
+          <section className="panel editor-side">
             <div className="section-heading">
               <h2>Cover image</h2>
               <button type="button" className="button small" onClick={showPreview}>Preview page</button>
@@ -186,6 +184,7 @@ export function ServiceEditor({ item, services, library, onExpired, guard, confi
             </>}
           </section>
 
+          <div className="editor-main">
           <section className="panel">
             <div className="section-heading"><h2>Details</h2></div>
             <Field label="Title">
@@ -252,8 +251,8 @@ export function ServiceEditor({ item, services, library, onExpired, guard, confi
               <textarea value={values.relatedSlugs} onChange={update('relatedSlugs')} rows={3} />
             </Field>
           </section>
+          </div>
         </> : <>
-          <button type="button" className="button small" onClick={() => setView('details')}><span aria-hidden="true">←</span> Back to service</button>
           <section className="panel panel-tight parent-card">
             <div className="parent-thumb">{values.cover ? <img src={imageUrl(values.cover)} alt="" loading="lazy" decoding="async" /> : <AdminIcon name="services" />}</div>
             <div>
@@ -276,20 +275,19 @@ export function ServiceEditor({ item, services, library, onExpired, guard, confi
         </>}
       </fieldset>
 
-      <Feedback state={state} />
-      {dirty && <p className="muted" role="status">You have unsaved changes.</p>}
-      <div className="form-footer">
-        {!archived && <>
-          <button className="button primary block" type="submit" value="draft" disabled={busy}>{state.busy ? 'Saving…' : 'Save draft'}</button>
-          <button className="button block" type="submit" value="publish" disabled={busy}>{item.published ? 'Publish changes' : 'Publish'}</button>
-        </>}
-        <button className="button block" type="button" disabled={busy} onClick={() => confirmLeave() && close()}>Back to services</button>
-      </div>
-      {item.id && <section className="panel panel-tight service-status-actions">
-        {(archived ? ['restore'] : item.published ? ['unpublish', 'archive'] : ['archive']).map((action) => (
-          <button className="button block" type="button" disabled={busy} key={action} onClick={() => changeStatus(action)}>{actions[action][0]}</button>
+      {!archived && <div className="form-footer">
+        <Feedback state={state} />
+        {dirty && !state.error && <p className="muted" role="status">You have unsaved changes.</p>}
+        <button className="button" type="submit" value="draft" disabled={busy}>{state.busy ? 'Saving…' : 'Save draft'}</button>
+        <button className="button primary" type="submit" value="publish" disabled={busy}>{item.published ? 'Publish changes' : 'Publish'}</button>
+      </div>}
+      {archived && <Feedback state={state} />}
+      {item.id && <section className="panel status-actions" aria-label="Visibility">
+        {item.published && !archived && <a className="button" href={servicePath(item.slug)} target="_blank" rel="noreferrer"><AdminIcon name="external" />View live page</a>}
+        {actionsFor(item).map((action) => (
+          <button className={action === 'archive' ? 'button danger' : 'button'} type="button" disabled={busy} key={action} onClick={() => changeStatus(action)}>
+            <AdminIcon name={serviceActions[action][3]} />{serviceActions[action][0]}</button>
         ))}
-        {item.published && <a className="button block" href={servicePath(item.slug)} target="_blank" rel="noreferrer">View live page</a>}
       </section>}
       {sheet && <SubServiceSheet key={sheet.draft.id} initial={sheet.draft} isNew={sheet.isNew} assets={assets} imageUrl={imageUrl}
         uploadsEnabled={library.uploadsEnabled} uploadImage={uploadImage} uploadState={upload} subCategories={values.subCategories}
