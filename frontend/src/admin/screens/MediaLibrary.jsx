@@ -9,7 +9,7 @@ function MediaThumbnail({ asset }) {
     {missing ? <span className="image-unavailable">Image unavailable</span> : (
       <img src={asset.publicPath || `/api/admin/media/${asset.id}`} alt="" loading="lazy" decoding="async" onError={() => setMissing(true)} />
     )}
-    <span>{imageName(asset)}</span>
+    <span className="media-name">{imageName(asset)}</span>
   </li>
 }
 
@@ -32,6 +32,7 @@ export function MediaLibrary({ onExpired }) {
       </form>}
       {!uploadsEnabled && <p className="muted">Image uploads are available after storage is configured.</p>}
       <Feedback state={state} />
+      <div className="section-heading"><h2>All images</h2><span>{assets.length}</span></div>
       {assets.length === 0 ? <p className="empty">No images in your library yet.</p> : (
         <ul className="media-grid">{assets.map((asset) => <MediaThumbnail key={asset.id} asset={asset} />)}</ul>
       )}

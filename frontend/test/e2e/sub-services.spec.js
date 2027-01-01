@@ -18,7 +18,7 @@ async function signIn(page) {
   await page.getByLabel('Email address').fill(process.env.ADMIN_TEST_EMAIL)
   await page.getByLabel('Password').fill(process.env.ADMIN_TEST_PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: /^Hai,/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
 }
 
 async function tileNames(panel) {

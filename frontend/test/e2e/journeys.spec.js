@@ -14,11 +14,16 @@ async function signIn(page) {
   await page.getByLabel('Email address').fill(process.env.ADMIN_TEST_EMAIL)
   await page.getByLabel('Password').fill(process.env.ADMIN_TEST_PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(page.getByRole('heading', { name: /^Hai,/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
 }
 
+// On phones, screens that are not one of the four tabs open from More.
 async function navigateWorkspace(page, name) {
-  await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name, exact: true }).click()
+  const nav = page.getByRole('navigation', { name: 'Admin navigation' })
+  const link = nav.getByRole('link', { name, exact: true })
+  if (await link.isVisible()) return link.click()
+  await nav.getByRole('link', { name: 'More', exact: true }).click()
+  await page.getByRole('main').getByRole('link', { name: new RegExp('^' + name) }).click()
 }
 
 test.beforeEach(async ({ context, baseURL }) => {

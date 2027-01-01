@@ -1,93 +1,102 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { adminApi } from '../adminApi.js'
-import { AdminIcon, Badge, StatStrip } from '../admin-ui.jsx'
-import { projectCoverUrl, projectStates, projectStatus } from '../adminFormat.js'
-import { Feedback, Field, ImageSelect, ImageUpload, Resource, slugFromTitle, useImageUpload, useSave } from '../workspace-ui.jsx'
+import { ActionMenu, AdminIcon, Badge, Photo, StatStrip } from '../admin-ui.jsx'
+import { projectCover, projectStates, projectStatus } from '../adminFormat.js'
+import { changeAndRefresh, Feedback, Field, ImageSelect, ImageUpload, Resource, slugFromTitle, useImageUpload, useOpened, useSave } from '../workspace-ui.jsx'
 
 const blank = { title: '', slug: '', position: 0, category: '', description: '', published: true }
+const path = '/projects'
+const projectPage = (item) => `/projects/${encodeURIComponent(item.slug)}`
 
-export function ProjectEditor({ onExpired, createNew = false }) {
-  const path = '/projects'
-  const [selected, setSelected] = useState(createNew ? blank : null)
+// Changes that do not need the full project: [label, confirmation, success, request].
+const projectActions = {
+  unpublish: (item) => [item.published ? 'Unpublish' : 'Move to draft', 'Move this project to draft and remove it from the website?', 'Project unpublished.',
+    () => adminApi(`${path}/${item.id}`, { method: 'PUT', data: { status: 'draft' } })],
+  remove: (item) => ['Delete project', 'Permanently delete this project? Its photos will remain in the media library.', 'Project deleted.',
+    () => adminApi(`${path}/${item.id}`, { method: 'DELETE' })],
+}
+
+function OpenProject({ id, projects, ...props }) {
+  const item = useOpened(id, projects)
+  if (id !== 'new' && !item) return <div className="empty"><p>This project could not be found.</p><a href="#projects">All projects</a></div>
+  return <ProjectForm item={item ?? blank} {...props} />
+}
+
+export function ProjectEditor({ onExpired, target, leaveTo, guard, confirmLeave }) {
   const [changed, setChanged] = useState('')
-  useEffect(() => {
-    setSelected(createNew ? blank : null)
-    if (createNew) setChanged('')
-  }, [createNew])
-
-  function closeForm() {
-    setSelected(null)
-    if (createNew) location.hash = '#projects'
-  }
+  useEffect(() => { if (target) setChanged('') }, [target])
 
   return (
     <>
       {changed && <Feedback state={{ success: changed }} />}
       <Resource path={path} onExpired={onExpired}>
-        {(data, reload) => selected ? (
+        {(data, reload) => (
           <Resource path="/media" onExpired={onExpired}>
-            {(library) => <Resource path="/services" onExpired={onExpired}>{(services) => (
-              <ProjectForm key={selected.id ?? 'new'} item={selected} library={library} services={services}
-                onExpired={onExpired} close={closeForm}
-                submit={(values) => adminApi(selected.id ? `${path}/${selected.id}` : path, {
-                  method: selected.id ? 'PUT' : 'POST', data: values,
+            {(library) => target ? <Resource path="/services" onExpired={onExpired}>{(services) => (
+              <OpenProject key={target} id={target} projects={data} library={library} services={services} guard={guard}
+                onExpired={onExpired} close={() => confirmLeave() && leaveTo('projects')}
+                submit={(values) => adminApi(target === 'new' ? path : `${path}/${target}`, {
+                  method: target === 'new' ? 'POST' : 'PUT', data: values,
                 })} onSaved={(message = 'Project saved.') => {
-                  closeForm()
+                  leaveTo('projects')
                   setChanged(message)
                   reload()
                 }} />
-            )}</Resource>}
+            )}</Resource> : <ProjectList data={data} assets={library.assets} onExpired={onExpired} clearMessage={() => setChanged('')} />}
           </Resource>
-        ) : (
-          <Resource path="/media" onExpired={onExpired}>{({ assets }) => (
-            <ProjectList data={data} assets={assets} onAdd={() => { setChanged(''); setSelected(blank) }} onEdit={(item) => { setChanged(''); setSelected(item) }} />
-          )}</Resource>
         )}
       </Resource>
     </>
   )
 }
 
-function ProjectList({ data, assets, onAdd, onEdit }) {
+function ProjectList({ data, assets, onExpired, clearMessage }) {
+  const [state, save] = useSave(onExpired)
   const published = data.filter((item) => projectStatus(item) === 'published').length
   const drafts = data.filter((item) => projectStatus(item) === 'draft').length
-  return <>
+  const open = (id) => { location.hash = `#projects/${id}` }
+  function run(item, action) {
+    const [, confirmation, success, request] = projectActions[action](item)
+    clearMessage()
+    if (window.confirm(confirmation)) save(() => changeAndRefresh(request, path), success)
+  }
+  return <section className="stack" aria-label="Project list">
     <StatStrip items={[
-      { icon: 'projects', value: String(data.length).padStart(2, '0'), label: 'Total projects', hint: 'All portfolio entries' },
-      { icon: 'check', value: String(published).padStart(2, '0'), label: 'Published', hint: 'Live on website' },
-      { icon: 'edit', value: String(drafts).padStart(2, '0'), label: 'Drafts', hint: 'In progress' },
+      { icon: 'projects', value: String(data.length).padStart(2, '0'), label: 'Total projects' },
+      { icon: 'check', value: String(published).padStart(2, '0'), label: 'Published' },
+      { icon: 'edit', value: String(drafts).padStart(2, '0'), label: 'Drafts' },
     ]} />
-    <section className="stack" aria-label="Project list">
-      <div className="section-heading">
-        <h2>Your projects</h2>
-        <button className="button primary small" onClick={onAdd}><AdminIcon name="plus" />Add project</button>
-      </div>
-      {data.length === 0 ? <p className="empty">No projects yet. Add a project to get started.</p> : (
-        <ul className="project-grid">{data.map((item) => {
-          const status = projectStatus(item)
-          const cover = projectCoverUrl(item, assets)
-          return <li className="project-card" key={item.id}>
-            <div className="project-card-photo">
-              {cover ? <img src={cover} alt="" loading="lazy" decoding="async" /> : <AdminIcon name="projects" />}
+    <button type="button" className="button primary add-button" onClick={() => open('new')}><AdminIcon name="plus" />Add project</button>
+    <Feedback state={state} />
+    {data.length === 0 ? <p className="empty">No projects yet. Add a project to get started.</p> : (
+      <ul className="project-grid">{data.map((item) => {
+        const status = projectStatus(item)
+        return <li className="tile project-tile" key={item.id}>
+          <div className="tile-photo"><Photo {...projectCover(item, assets)} icon="projects" /></div>
+          <div className="tile-copy">
+            <h2>{item.title}</h2>
+            <p>{item.category}</p>
+            <p className="slug">{item.slug}</p>
+            <div className="tile-status">
               <Badge tone={status}>{projectStates[status]}</Badge>
+              {item.published && !item.media?.length && <Badge tone="draft">Needs cover photo</Badge>}
             </div>
-            <div className="project-card-copy">
-              <h2>{item.title}</h2>
-              <span className="meta-row"><span>{item.category}</span></span>
-              <span className="slug">{item.slug}</span>
-              {item.published && !item.media?.length && <span className="meta-row"><span>Needs cover photo</span></span>}
-            </div>
-            <div className="project-card-actions">
-              <button className="button block-mobile" aria-label={`Edit ${item.title}`} onClick={() => onEdit(item)}><AdminIcon name="edit" />Edit</button>
-            </div>
-          </li>
-        })}</ul>
-      )}
-    </section>
-  </>
+          </div>
+          <button type="button" className="tile-open" aria-label={`Edit ${item.title}`} disabled={state.busy} onClick={() => open(item.id)} />
+          <ActionMenu title={item.title} disabled={state.busy} items={[
+            ['Edit project', 'edit', () => open(item.id)],
+            item.published && ['View project page', 'external', projectPage(item), { external: true }],
+            status !== 'draft' && [projectActions.unpublish(item)[0], 'eyeOff', () => run(item, 'unpublish')],
+            ['Delete project', 'trash', () => run(item, 'remove'), { danger: true }],
+          ]} />
+        </li>
+      })}</ul>
+    )}
+  </section>
 }
 
-function ProjectForm({ item, library, services, onExpired, close, submit, onSaved }) {
+function ProjectForm({ item, library, services, onExpired, guard, close, submit, onSaved }) {
+  const [dirty, setDirty] = useState(false)
   const [state, save] = useSave(onExpired)
   const [upload, uploadImage] = useImageUpload(onExpired)
   const [uploadedAssets, setUploadedAssets] = useState([])
@@ -96,6 +105,10 @@ function ProjectForm({ item, library, services, onExpired, close, submit, onSave
   const assets = [...uploadedAssets, ...library.assets.filter((asset) => !uploadedAssets.some(({ id }) => id === asset.id))]
   const selectedAsset = assets.find(({ id }) => id === assetId)
   const busy = state.busy || upload.busy
+  useLayoutEffect(() => {
+    guard.current = { dirty, busy }
+    return () => { guard.current = null }
+  }, [guard, dirty, busy])
   const linked = new Set(item.services?.map(({ serviceId }) => serviceId))
 
   function uploadCover(event) {
@@ -119,20 +132,19 @@ function ProjectForm({ item, library, services, onExpired, close, submit, onSave
     if (await save(() => submit(values), '')) onSaved()
   }
 
-  async function unpublish() {
-    if (busy || !window.confirm('Move this project to draft and remove it from the website? Unsaved edits will be discarded.')) return
-    if (await save(() => adminApi(`/projects/${item.id}`, { method: 'PUT', data: { status: 'draft' } }), '')) onSaved('Project unpublished.')
-  }
-
-  async function remove() {
-    if (busy || !window.confirm('Permanently delete this project? Its photos will remain in the media library.')) return
-    if (await save(() => adminApi(`/projects/${item.id}`, { method: 'DELETE' }), '')) onSaved('Project deleted.')
+  async function run(action) {
+    const [, confirmation, success, request] = projectActions[action](item)
+    if (busy || !window.confirm(action === 'unpublish' ? `${confirmation} Unsaved edits will be discarded.` : confirmation)) return
+    if (await save(request, '')) onSaved(success)
   }
 
   return (
-    <form className="form" onSubmit={handleSubmit}>
+    <form className="form" onSubmit={handleSubmit} onChange={() => setDirty(true)}>
+      <button type="button" className="back-button" disabled={busy} onClick={close}><AdminIcon name="back" />Back to projects</button>
+      <div className="editor-details">
+      <div className="editor-main">
       <section className="panel">
-        <div className="section-heading"><h2>{item.id ? 'Edit' : 'Add'} project</h2></div>
+        <div className="section-heading"><h2>Details</h2></div>
         <Field label="Title"><input name="title" defaultValue={item.title} required maxLength={150} onBlur={(event) => {
           if (!slug) setSlug(slugFromTitle(event.target.value))
         }} /></Field>
@@ -162,8 +174,10 @@ function ProjectForm({ item, library, services, onExpired, close, submit, onSave
         </fieldset>
       </section>
 
-      <section className="panel">
+      </div>
+      <section className="panel editor-side">
         <div className="section-heading"><h2>Cover photo</h2></div>
+        {!selectedAsset && <div className="cover-frame image-unavailable">No cover photo yet</div>}
         {selectedAsset && <img className="service-cover" src={selectedAsset.publicPath || `/api/admin/media/${selectedAsset.id}`} alt="Selected cover preview" loading="lazy" />}
         <ImageSelect label="Cover image from media library" assets={assets} value={assetId} disabled={busy} onChange={(event) => setAssetId(event.target.value)} />
         {!assetId && <p className="muted">Projects need a cover photo before they can appear on the homepage.</p>}
@@ -173,15 +187,17 @@ function ProjectForm({ item, library, services, onExpired, close, submit, onSave
         {assetId && <Field label="Image description" hint="Describe the image for people using screen readers."><input key={assetId} name="alt" defaultValue={assetId === item.media?.[0]?.assetId ? item.media[0].alt : ''} maxLength={250} required /></Field>}
       </section>
 
-      <Feedback state={state} />
-      <div className="form-footer">
-        <button className="button primary block" disabled={busy}>{state.busy ? 'Saving…' : 'Save changes'}</button>
-        <button type="button" className="button block" disabled={busy} onClick={close}>Cancel</button>
       </div>
-      {item.id && <section className="panel panel-tight">
-        {item.published && <a className="button block" href={`/projects/${encodeURIComponent(item.slug)}`} target="_blank" rel="noreferrer">View project page</a>}
-        {projectStatus(item) !== 'draft' && <button type="button" className="button block" disabled={busy} onClick={unpublish}>{item.published ? 'Unpublish' : 'Move to draft'}</button>}
-        <button type="button" className="button danger block" disabled={busy} onClick={remove}>Delete project</button>
+
+      <div className="form-footer">
+        <Feedback state={state} />
+        <button type="button" className="button" disabled={busy} onClick={close}>Cancel</button>
+        <button className="button primary" disabled={busy}>{state.busy ? 'Saving…' : 'Save changes'}</button>
+      </div>
+      {item.id && <section className="panel status-actions" aria-label="Visibility">
+        {item.published && <a className="button" href={projectPage(item)} target="_blank" rel="noreferrer"><AdminIcon name="external" />View project page</a>}
+        {projectStatus(item) !== 'draft' && <button type="button" className="button" disabled={busy} onClick={() => run('unpublish')}><AdminIcon name="eyeOff" />{projectActions.unpublish(item)[0]}</button>}
+        <button type="button" className="button danger" disabled={busy} onClick={() => run('remove')}><AdminIcon name="trash" />Delete project</button>
       </section>}
     </form>
   )

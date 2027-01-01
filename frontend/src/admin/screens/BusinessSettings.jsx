@@ -10,6 +10,12 @@ const fields = [
   ['instagramUrl', 'Instagram URL', 'url', 500], ['linkedinUrl', 'LinkedIn URL', 'url', 500],
 ]
 
+const groups = [
+  ['Business details', ['businessName', 'contactEmail', 'contactPhone', 'address']],
+  ['Legal and privacy', ['legalName', 'privacyEmail', 'grievanceName', 'grievanceEmail']],
+  ['Social links', ['instagramUrl', 'linkedinUrl']],
+]
+
 export function BusinessSettings({ onExpired }) {
   const [state, save] = useSave(onExpired)
   return <Resource path="/settings" onExpired={onExpired}>{(data, reload) => (
@@ -28,22 +34,24 @@ function SettingsForm({ data, state, save, reload }) {
     },
   })
   return (
-    <form className="panel form" onSubmit={async (event) => {
+    <form className="form" onSubmit={async (event) => {
       event.preventDefault()
       const form = new FormData(event.currentTarget)
       const values = Object.fromEntries(fields.map(([key]) => [key, form.get(key).trim() || null]))
       if (await save(() => adminApi('/settings', { method: 'PUT', data: values }), 'Business settings saved.')) reload()
     }}>
-      <div className="section-heading"><h2>Business details</h2></div>
-      <p className="muted">Confirm the address, email and phone for publication before adding the legal business name. Set a privacy requests email before launch. The privacy and grievance fields are public when provided.</p>
-      {fields.map(([key, label, type, maxLength]) => (
-        <Field label={label} key={key}>{key === 'address'
-          ? <textarea name={key} {...input(key)} rows={4} maxLength={maxLength} />
-          : <input name={key} {...input(key)} type={type} maxLength={maxLength} required={key === 'businessName'} />}</Field>
-      ))}
-      <Feedback state={state} />
-      <div className="form-footer">
-        <button className="button primary block" disabled={state.busy}>{state.busy ? 'Saving…' : 'Save business details'}</button>
+      <p className="page-note">Confirm the address, email and phone for publication before adding the legal business name. Set a privacy requests email before launch. The privacy and grievance fields are public when provided.</p>
+      {groups.map(([title, keys]) => <section className="panel" key={title}>
+        <div className="section-heading"><h2>{title}</h2></div>
+        {fields.filter(([key]) => keys.includes(key)).map(([key, label, type, maxLength]) => (
+          <Field label={label} key={key}>{key === 'address'
+            ? <textarea name={key} {...input(key)} rows={4} maxLength={maxLength} />
+            : <input name={key} {...input(key)} type={type} maxLength={maxLength} required={key === 'businessName'} />}</Field>
+        ))}
+      </section>)}
+      <div className="form-footer form-footer-single">
+        <Feedback state={state} />
+        <button className="button primary" disabled={state.busy}>{state.busy ? 'Saving…' : 'Save business details'}</button>
       </div>
     </form>
   )
